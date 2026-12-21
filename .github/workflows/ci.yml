@@ -138,9 +138,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: aarch64, compiler: gcc-aarch64-linux-gnu }
-          - { arch: s390x, compiler: gcc-s390x-linux-gnu }    # big-endian
-          - { arch: riscv64, compiler: gcc-riscv64-linux-gnu }
+          - { arch: aarch64, compiler: "gcc-aarch64-linux-gnu libc6-dev-arm64-cross" }
+          - { arch: s390x, compiler: "gcc-s390x-linux-gnu libc6-dev-s390x-cross" }    # big-endian
+          - { arch: riscv64, compiler: "gcc-riscv64-linux-gnu libc6-dev-riscv64-cross" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install cross toolchain and qemu-user
