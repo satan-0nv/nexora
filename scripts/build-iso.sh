@@ -124,6 +124,19 @@ for service in NetworkManager.service bluetooth.service "$DISPLAY_MANAGER.servic
     ln -sfn "$target" "$WANTS/$service"
 done
 
+# A live system writes into RAM, and archiso caps that space at 256 MB: a
+# browser cache or one installed package fills it and applications crash. Raise
+# the cap to half of the RAM on every boot entry (it is only used as needed).
+boot_configs=()
+for dir in syslinux grub efiboot/loader/entries; do
+    [[ -d "$BUILD_PROFILE/$dir" ]] || continue
+    while IFS= read -r file; do
+        boot_configs+=("$file")
+    done < <(grep -rl 'archisobasedir=' "$BUILD_PROFILE/$dir" || true)
+done
+(( ${#boot_configs[@]} )) || { echo "No boot entry found in the releng profile; cannot set cow_spacesize." >&2; exit 1; }
+sed -i -E '/archisobasedir=/ s/archisobasedir=/cow_spacesize=50% archisobasedir=/' "${boot_configs[@]}"
+
 bash -n "$BUILD_PROFILE/profiledef.sh"
 mkarchiso -v -r -w "$WORK_DIR" -o "$OUT_DIR" "$BUILD_PROFILE"
 printf '\nBuild complete. ISO output: %s\n' "$OUT_DIR"

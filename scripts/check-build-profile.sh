@@ -27,6 +27,12 @@ archinstall
 wpa_supplicant
 PACKAGES
 
+# The three kinds of boot entry the releng profile ships.
+mkdir -p "$PROFILE/syslinux" "$PROFILE/grub" "$PROFILE/efiboot/loader/entries"
+echo 'APPEND archisobasedir=%INSTALL_DIR% %KERNEL_PARAMS%' > "$PROFILE/syslinux/archiso_sys-linux.cfg"
+echo '    linux /vmlinuz-linux archisobasedir=%INSTALL_DIR% %KERNEL_PARAMS%' > "$PROFILE/grub/grub.cfg"
+echo 'options  archisobasedir=%INSTALL_DIR% %KERNEL_PARAMS%' > "$PROFILE/efiboot/loader/entries/01-archiso-linux.conf"
+
 cat > "$MOCK_BIN/unshare" <<'MOCK'
 #!/usr/bin/env bash
 # This stub only bypasses the user-namespace capability probe in this test.
@@ -55,6 +61,10 @@ done < <(nexora_edition_required_packages "$EDITION")
 grep -Fxq wpa_supplicant "$profile/packages.x86_64"
 for package in python python-pip python-virtualenv python-pipx; do
     ! grep -Fxq "$package" "$profile/packages.x86_64" || { echo "Python is not a default application: $package" >&2; exit 1; }
+done
+
+for entry in syslinux/archiso_sys-linux.cfg grub/grub.cfg efiboot/loader/entries/01-archiso-linux.conf; do
+    [[ "$(grep -o 'cow_spacesize=50%' "$profile/$entry" | wc -l)" -eq 1 ]] || { echo "cow_spacesize missing in $entry" >&2; exit 1; }
 done
 
 wants="$profile/airootfs/etc/systemd/system/multi-user.target.wants"
