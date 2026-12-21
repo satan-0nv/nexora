@@ -2,6 +2,9 @@
 # First screen of NEXORA: language, installation, look, drivers, updates.
 set -euo pipefail
 
+# yad refuses accented text when no UTF-8 language is set.
+if [[ "$(locale charmap 2>/dev/null)" != UTF-8 ]]; then export LC_ALL=C.UTF-8; fi
+
 marker="${XDG_CONFIG_HOME:-$HOME/.config}/nexora/welcome-done"
 [[ "${1:-}" != --autostart || ! -e "$marker" ]] || exit 0
 command -v yad >/dev/null 2>&1 || exit 0
@@ -38,7 +41,14 @@ while true; do
     action="$(yad --title="Bienvenue dans NEXORA" --window-icon=nexora-logo --list --center \
         --width=520 --height=460 --no-headers --text="<big><b>Bienvenue dans NEXORA</b></big>" \
         --column=action:HD --column=:IMG --column=choix --print-column=1 --separator="" "${rows[@]}" \
-        --button="Fermer:1" --button="Ouvrir:0")" || break
+        --button="Fermer:1" --button="Ouvrir:0")" || {
+        code=$?
+        # 1 and 252: closed by the user. Anything else is a real failure, and
+        # the screen must come back at the next login.
+        if (( code == 1 || code == 252 )); then break; fi
+        echo "nexora-welcome: yad failed (code $code)" >&2
+        exit 1
+    }
     case "$action" in
         language) choose_language ;;
         install) "$terminal" nexora-install ;;

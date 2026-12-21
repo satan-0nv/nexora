@@ -6,7 +6,7 @@
     <property name="use_compositing" type="bool" value="false"/>
     <property name="title_font" type="string" value="Inter Semi-Bold 10"/>
     <property name="title_alignment" type="string" value="center"/>
-    <property name="button_layout" type="string" value="O|HMC"/>
+    <property name="button_layout" type="string" value="|HMC"/>
     <property name="placement_mode" type="string" value="center"/>
     <property name="snap_to_border" type="bool" value="true"/>
     <property name="tile_on_move" type="bool" value="true"/>

@@ -16,7 +16,7 @@ pacman -S --noconfirm --needed xorg-server-xvfb imagemagick xdotool >/dev/null
 mkdir -p /run/dbus /shots
 dbus-daemon --system --fork
 install -d -m 700 -o tester -g tester /run/user/1000
-Xvfb :9 -screen 0 1600x900x24 -nolisten tcp >/dev/null 2>&1 &
+Xvfb :9 -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
 sleep 2
 as_user() { runuser -u tester -- env HOME=/home/tester DISPLAY=:9 XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=x11 \
     XDG_CURRENT_DESKTOP=XFCE DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "$@"; }
@@ -30,6 +30,8 @@ as_user dbus-daemon --session --address=unix:path=/run/user/1000/bus --fork
 as_user xfce4-session >/tmp/session.log 2>&1 &
 sleep 20
 check 'the welcome screen opens' 'running yad'
+running yad || { as_user timeout 5 nexora-welcome || true; }
+as_user xrandr | head -n 5
 shot welcome
 pkill -u tester -x yad || true
 sleep 8
@@ -48,11 +50,15 @@ check "the idle desktop stays under $max MB" '(( used <= max ))'
 as_user xfce4-popup-whiskermenu || true
 sleep 4; shot menu
 as_user xdotool key Escape
+as_user nexora-welcome >/dev/null 2>&1 &
+sleep 4; shot welcome-again
+pkill -u tester -x yad || true
 as_user thunar >/dev/null 2>&1 &
 as_user xfce4-terminal >/dev/null 2>&1 &
 sleep 7; shot windows
 as_user nexora-customize >/dev/null 2>&1 &
 sleep 4; shot customize
+check 'the customization menu opens' 'running yad'
 pkill -u tester -x yad || true
 
 panel="$(pgrep -u tester -x xfce4-panel | head -n1)"

@@ -6,6 +6,9 @@
 # every choice made here can also be changed in the normal XFCE settings.
 set -euo pipefail
 
+# yad refuses accented text when no UTF-8 language is set.
+if [[ "$(locale charmap 2>/dev/null)" != UTF-8 ]]; then export LC_ALL=C.UTF-8; fi
+
 title="Personnaliser NEXORA"
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
 channels="$config/xfce4/xfconf/xfce-perchannel-xml"
