@@ -81,7 +81,8 @@ nx_status nx_pci_list_resolve_names(nx_pci_list *list);
 /* ---------------------------------------------------------------- GPU --- */
 
 typedef struct {
-    nx_pci_device pci;
+    nx_pci_device pci; /* for platform GPUs only slot "platform" and driver are set */
+    int is_pci;        /* 0 for SoC / device-tree GPUs (Mali, V3D, Adreno, ...) */
     int boot_vga;      /* 1 primary display adapter, 0 not, -1 unknown */
     char drm_card[16]; /* "card0", "" if no DRM node */
 } nx_gpu;
@@ -93,6 +94,11 @@ typedef struct {
 
 /* Display controllers (PCI class 0x03) of an already scanned PCI list. */
 nx_status nx_gpu_from_pci(const nx_pci_list *pci, nx_gpu_list *out);
+/*
+ * Adds GPUs that are not on the PCI bus (ARM/RISC-V SoCs): DRM cards whose
+ * device is not a PCI function. Safe to call when /sys/class/drm is absent.
+ */
+nx_status nx_gpu_add_platform(nx_gpu_list *list);
 void nx_gpu_list_free(nx_gpu_list *list);
 
 /* ------------------------------------------------------- Power supply --- */

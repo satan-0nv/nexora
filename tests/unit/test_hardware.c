@@ -39,6 +39,52 @@ static void test_cpu(void)
     CHECK_INT(nx_cpu_detect(NULL), NX_ERR_INVALID);
 }
 
+static void test_other_architectures(void)
+{
+    nx_cpu_info cpu;
+    nx_hardware_report report;
+
+    /* ARM board: no "model name"; the device tree names the board. */
+    nx_test_use_fixture("arm-board");
+    CHECK_INT(nx_cpu_detect(&cpu), NX_OK);
+    CHECK_INT(cpu.logical_cpus, 4);
+    CHECK_STR(cpu.model, "Raspberry Pi 4 Model B Rev 1.4");
+    CHECK_STR(cpu.vendor, "");
+    CHECK_INT(cpu.min_freq_khz, -1);
+
+    /* No PCI bus, SoC GPU on DRM, USB-C as the only power supply. */
+    CHECK_INT(nx_hardware_detect(&report), NX_OK);
+    CHECK_INT(report.pci.count, 0);
+    CHECK_INT(report.gpus.count, 1);
+    if (report.gpus.count == 1) {
+        CHECK_INT(report.gpus.items[0].is_pci, 0);
+        CHECK_STR(report.gpus.items[0].pci.driver, "vc4-drm");
+        CHECK_STR(report.gpus.items[0].drm_card, "card0"); /* not card0-HDMI-A-1 */
+    }
+    CHECK_INT(report.power.battery_count, 0);
+    CHECK_INT(report.power.ac_adapters, 1);
+    CHECK_INT(report.power.ac_online, 1);
+    nx_hardware_report_free(&report);
+
+    /* s390x lists "processor N:" lines instead of "processor : N". */
+    nx_test_use_fixture("s390x");
+    CHECK_INT(nx_cpu_detect(&cpu), NX_OK);
+    CHECK_INT(cpu.logical_cpus, 2);
+    CHECK_STR(cpu.vendor, "IBM/S390");
+
+    /* RISC-V: the micro-architecture stands in for the model. */
+    nx_test_use_fixture("riscv");
+    CHECK_INT(nx_cpu_detect(&cpu), NX_OK);
+    CHECK_INT(cpu.logical_cpus, 2);
+    CHECK_STR(cpu.model, "sifive,u74-mc");
+
+    /* PowerPC uses the "cpu" key. */
+    nx_test_use_fixture("ppc64le");
+    CHECK_INT(nx_cpu_detect(&cpu), NX_OK);
+    CHECK_INT(cpu.logical_cpus, 2);
+    CHECK_STR(cpu.model, "POWER9 (raw), altivec supported");
+}
+
 static void test_memory(void)
 {
     nx_memory_info mem;
@@ -219,6 +265,7 @@ int main(int argc, char **argv)
     if (rc)
         return rc;
     test_cpu();
+    test_other_architectures();
     test_memory();
     test_pci_and_gpu();
     test_pci_ids_lookup();

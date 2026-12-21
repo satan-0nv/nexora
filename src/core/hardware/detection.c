@@ -32,6 +32,9 @@ nx_status nx_hardware_detect(nx_hardware_report *report)
     } else {
         nx_info("PCI scan: %s", nx_strerror(report->pci_status));
     }
+    /* SoC GPUs (ARM, RISC-V) are not on a PCI bus. */
+    if (nx_gpu_add_platform(&report->gpus) == NX_ERR_NOMEM)
+        goto nomem;
 
     report->power_status = nx_power_supply_scan(&report->power);
     if (report->power_status == NX_ERR_NOMEM)

@@ -3,7 +3,7 @@ project(
   'c',
   version: '2.0.0',
   license: 'GPL-3.0-or-later',
-  meson_version: '>=1.0.0',
+  meson_version: '>=0.61.0',
   default_options: [
     'c_std=c17',
     'warning_level=3',

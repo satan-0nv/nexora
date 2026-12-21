@@ -44,30 +44,6 @@ const char *nx_pci_class_name(unsigned class_code)
     return "Unassigned class";
 }
 
-/* Finds "KEY=value" in a uevent file body and copies value. */
-static void uevent_value(const char *uevent, const char *key, char *buf, size_t size)
-{
-    size_t key_len = strlen(key);
-    const char *line = uevent;
-
-    buf[0] = '\0';
-    while (line && *line) {
-        const char *eol = strchr(line, '\n');
-        size_t len = eol ? (size_t)(eol - line) : strlen(line);
-
-        if (len > key_len && strncmp(line, key, key_len) == 0 && line[key_len] == '=') {
-            size_t value_len = len - key_len - 1;
-
-            if (value_len >= size)
-                value_len = size - 1;
-            memcpy(buf, line + key_len + 1, value_len);
-            buf[value_len] = '\0';
-            return;
-        }
-        line = eol ? eol + 1 : NULL;
-    }
-}
-
 static nx_status read_device(const char *slot, nx_pci_device *dev)
 {
     unsigned long vendor, device, class_code;
@@ -91,7 +67,7 @@ static nx_status read_device(const char *slot, nx_pci_device *dev)
     dev->class_code = (unsigned)(class_code & 0xffffffu);
 
     if (nx_read_attr_multi(uevent, sizeof(uevent), "/sys/bus/pci/devices/%s/uevent", slot) == NX_OK)
-        uevent_value(uevent, "DRIVER", dev->driver, sizeof(dev->driver));
+        nx_uevent_value(uevent, "DRIVER", dev->driver, sizeof(dev->driver));
     return NX_OK;
 }
 

@@ -46,6 +46,9 @@ nx_status nx_read_attr(char *buf, size_t size, const char *fmt, ...) NX_PRINTF(3
  */
 nx_status nx_read_attr_multi(char *buf, size_t size, const char *fmt, ...) NX_PRINTF(3, 4);
 
+/* Value of KEY in a multi-line "KEY=value" body (uevent), or "" if absent. */
+void nx_uevent_value(const char *uevent, const char *key, char *buf, size_t size);
+
 /* Replaces control characters of a string in place with '?'. */
 void nx_clean(char *s);
 

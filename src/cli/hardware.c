@@ -71,6 +71,11 @@ static void print_text(const nx_hardware_report *r)
     for (size_t i = 0; i < r->gpus.count; i++) {
         const nx_gpu *g = &r->gpus.items[i];
 
+        if (!g->is_pci) {
+            printf("  %s GPU%s%s (%s)\n", g->pci.slot, g->pci.driver[0] ? ", driver " : "",
+                   g->pci.driver, g->drm_card);
+            continue;
+        }
         printf("  %s %s %s [%04x:%04x]%s%s\n", g->pci.slot,
                pci_label(g->pci.vendor_name, a, sizeof(a), g->pci.vendor_id),
                pci_label(g->pci.device_name, b, sizeof(b), g->pci.device_id), g->pci.vendor_id,
@@ -160,8 +165,8 @@ static void print_json(const nx_hardware_report *r)
 
         printf("%s{\"slot\":", i ? "," : "");
         cli_json_string(g->pci.slot);
-        printf(",\"vendor_id\":\"%04x\",\"device_id\":\"%04x\",\"vendor\":", g->pci.vendor_id,
-               g->pci.device_id);
+        printf(",\"pci\":%s,\"vendor_id\":\"%04x\",\"device_id\":\"%04x\",\"vendor\":",
+               g->is_pci ? "true" : "false", g->pci.vendor_id, g->pci.device_id);
         cli_json_string(g->pci.vendor_name);
         fputs(",\"name\":", stdout);
         cli_json_string(g->pci.device_name);

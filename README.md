@@ -17,6 +17,8 @@
 
 ## Compatibilité
 
+Voir [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) pour ce qui est testé, non testé et non pris en charge.
+
 La première cible est **x86_64**. NEXORA inclut les firmwares Linux et plusieurs composants graphiques libres pour couvrir beaucoup de PC Intel et AMD, ainsi que Nouveau pour une partie des GPU NVIDIA. Il n'existe pas de compatibilité universelle : certains Wi-Fi, GPU NVIDIA récents, portables hybrides et matériels propriétaires peuvent nécessiter des paquets ou réglages supplémentaires. Le pilote NVIDIA propriétaire n'est pas forcé dans l'ISO.
 
 ## Construire l'ISO

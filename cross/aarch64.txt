@@ -1,0 +1,11 @@
+# Cross build for aarch64, tests run under qemu-user.
+[binaries]
+c = 'aarch64-linux-gnu-gcc'
+strip = 'aarch64-linux-gnu-strip'
+exe_wrapper = ['qemu-aarch64', '-L', '/usr/aarch64-linux-gnu']
+
+[host_machine]
+system = 'linux'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'

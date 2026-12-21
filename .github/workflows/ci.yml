@@ -48,6 +48,12 @@ jobs:
         run: meson compile -C build
       - name: Test
         run: meson test -C build --print-errorlogs
+      - name: Smoke test on the real system
+        run: |
+          ./build/nexora hardware
+          ./build/nexora system
+          ./build/nexora hardware --json | jq -e . >/dev/null
+          ./build/nexora system --json | jq -e . >/dev/null
 
   sanitizers:
     name: AddressSanitizer + UBSan
@@ -102,3 +108,89 @@ jobs:
         run: |
           pkg="$(ls packaging/arch/nexora-*.pkg.tar.zst | head -n1)"
           bsdtar -tf "$pkg" | tee /dev/stderr | grep -q 'usr/bin/nexora'
+
+  old-toolchain:
+    name: Ubuntu 22.04 (Meson 0.61, GCC 11)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config libsystemd-dev jq
+          meson --version
+      - name: Build and test
+        run: |
+          meson setup build -Dwerror=true
+          meson compile -C build
+          meson test -C build --print-errorlogs
+      - name: Smoke test on the real system
+        run: |
+          ./build/nexora hardware
+          ./build/nexora system
+          ./build/nexora hardware --json | jq -e . >/dev/null
+          ./build/nexora system --json | jq -e . >/dev/null
+
+  cross:
+    name: ${{ matrix.arch }} under qemu-user
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: aarch64, compiler: gcc-aarch64-linux-gnu }
+          - { arch: s390x, compiler: gcc-s390x-linux-gnu }    # big-endian
+          - { arch: riscv64, compiler: gcc-riscv64-linux-gnu }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install cross toolchain and qemu-user
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config qemu-user ${{ matrix.compiler }}
+      - name: Cross build and run the unit tests
+        run: |
+          meson setup build --cross-file cross/${{ matrix.arch }}.txt -Dpower_backend=disabled -Dwerror=true
+          meson compile -C build
+          meson test -C build --suite unit --print-errorlogs
+
+  i386:
+    name: 32-bit x86
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install 32-bit toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config gcc-multilib jq
+      - name: Build and test as a 32-bit program
+        env:
+          CFLAGS: -m32
+          LDFLAGS: -m32
+        run: |
+          meson setup build -Dpower_backend=disabled -Dwerror=true
+          meson compile -C build
+          file build/nexora || true
+          meson test -C build --print-errorlogs
+      - name: Smoke test on the real system
+        run: |
+          ./build/nexora hardware
+          ./build/nexora system
+          ./build/nexora hardware --json | jq -e . >/dev/null
+          ./build/nexora system --json | jq -e . >/dev/null
+
+  musl:
+    name: Alpine (musl libc, BusyBox, no systemd)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build and test inside Alpine
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src alpine:3.20 sh -euc '
+            apk add --no-cache build-base meson samurai bash jq
+            meson setup build -Dpower_backend=disabled -Dwerror=true
+            meson compile -C build
+            meson test -C build --print-errorlogs
+            ./build/nexora hardware
+            ./build/nexora system
+            ./build/nexora hardware --json | jq -e . >/dev/null
+          '

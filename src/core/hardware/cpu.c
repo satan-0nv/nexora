@@ -14,6 +14,17 @@ typedef struct {
     long long core;
 } topo_pair;
 
+static int is_cpu_dir(const char *name)
+{
+    if (!nx_starts_with(name, "cpu") || !name[3])
+        return 0;
+    for (const char *p = name + 3; *p; p++) {
+        if (!isdigit((unsigned char)*p))
+            return 0;
+    }
+    return 1;
+}
+
 /* Splits "key<tabs>: value" in place. Returns 0 if the line has no colon. */
 static int split_cpuinfo_line(char *line, char **key, char **value)
 {
@@ -31,7 +42,8 @@ static nx_status parse_cpuinfo(nx_cpu_info *out)
 {
     char path[1024];
     char line[512];
-    char hardware[128] = "";
+    char board[128] = "";   /* "Hardware" / "Model": ARM boards and SoCs */
+    char fallback[128] = ""; /* RISC-V "uarch" */
     FILE *f;
     nx_status st = nx_path(path, sizeof(path), "/proc/cpuinfo");
 
@@ -46,15 +58,22 @@ static nx_status parse_cpuinfo(nx_cpu_info *out)
 
         if (!split_cpuinfo_line(line, &key, &value))
             continue;
-        if (strcmp(key, "processor") == 0) {
+        /* x86/ARM/RISC-V: "processor : N"; s390x: "processor N: version = ..." */
+        if (strcmp(key, "processor") == 0 ||
+            (nx_starts_with(key, "processor ") && isdigit((unsigned char)key[10]))) {
             out->logical_cpus++;
         } else if (strcmp(key, "vendor_id") == 0 && !out->vendor[0]) {
             nx_strlcpy(out->vendor, value, sizeof(out->vendor));
-        } else if (strcmp(key, "model name") == 0 && !out->model[0]) {
+        } else if ((strcmp(key, "model name") == 0 ||  /* x86, some ARM */
+                    strcmp(key, "cpu model") == 0 ||   /* MIPS */
+                    strcmp(key, "cpu") == 0) &&        /* PowerPC, SPARC */
+                   !out->model[0]) {
             nx_strlcpy(out->model, value, sizeof(out->model));
-        } else if (strcmp(key, "Hardware") == 0 && !hardware[0]) {
-            /* Many ARM kernels only name the SoC. */
-            nx_strlcpy(hardware, value, sizeof(hardware));
+        } else if ((strcmp(key, "Model") == 0 || strcmp(key, "Hardware") == 0) && !board[0]) {
+            /* Many ARM kernels only name the board or the SoC. */
+            nx_strlcpy(board, value, sizeof(board));
+        } else if (strcmp(key, "uarch") == 0 && !fallback[0]) {
+            nx_strlcpy(fallback, value, sizeof(fallback));
         }
     }
     if (ferror(f)) {
@@ -63,23 +82,34 @@ static nx_status parse_cpuinfo(nx_cpu_info *out)
     }
     fclose(f);
 
-    if (!out->model[0] && hardware[0])
-        nx_strlcpy(out->model, hardware, sizeof(out->model));
+    if (!out->model[0]) {
+        /* The device tree names the board precisely; /proc/cpuinfo may not. */
+        char dt[128];
+
+        if (nx_read_attr(dt, sizeof(dt), "/sys/firmware/devicetree/base/model") == NX_OK && dt[0])
+            nx_strlcpy(out->model, dt, sizeof(out->model));
+        else if (board[0])
+            nx_strlcpy(out->model, board, sizeof(out->model));
+        else if (fallback[0])
+            nx_strlcpy(out->model, fallback, sizeof(out->model));
+    }
     /* /proc/cpuinfo text is displayed to users: no terminal escapes. */
     nx_clean(out->vendor);
     nx_clean(out->model);
-    return out->logical_cpus > 0 ? NX_OK : NX_ERR_PARSE;
-}
 
-static int is_cpu_dir(const char *name)
-{
-    if (!nx_starts_with(name, "cpu") || !name[3])
-        return 0;
-    for (const char *p = name + 3; *p; p++) {
-        if (!isdigit((unsigned char)*p))
-            return 0;
+    if (out->logical_cpus == 0) {
+        /* An unknown cpuinfo layout: count the CPUs the kernel exposes instead. */
+        nx_dirlist dirs;
+
+        if (nx_list_dir(&dirs, "/sys/devices/system/cpu") == NX_OK) {
+            for (size_t i = 0; i < dirs.count; i++) {
+                if (is_cpu_dir(dirs.names[i]))
+                    out->logical_cpus++;
+            }
+            nx_dirlist_free(&dirs);
+        }
     }
-    return 1;
+    return out->logical_cpus > 0 ? NX_OK : NX_ERR_PARSE;
 }
 
 static int contains_pair(const topo_pair *pairs, size_t count, topo_pair p, int compare_core)

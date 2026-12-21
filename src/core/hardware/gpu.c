@@ -79,6 +79,7 @@ nx_status nx_gpu_from_pci(const nx_pci_list *pci, nx_gpu_list *out)
             continue;
         gpu = &out->items[out->count++];
         gpu->pci = pci->items[i];
+        gpu->is_pci = 1;
         gpu->boot_vga = -1;
         if (nx_read_attr_ll(&boot_vga, "/sys/bus/pci/devices/%s/boot_vga", gpu->pci.slot) == NX_OK)
             gpu->boot_vga = boot_vga ? 1 : 0;
@@ -86,6 +87,49 @@ nx_status nx_gpu_from_pci(const nx_pci_list *pci, nx_gpu_list *out)
     }
     nx_dirlist_free(&cards);
     return NX_OK;
+}
+
+nx_status nx_gpu_add_platform(nx_gpu_list *out)
+{
+    nx_dirlist cards;
+    nx_status st;
+
+    if (!out)
+        return NX_ERR_INVALID;
+    st = nx_list_dir(&cards, "/sys/class/drm");
+    if (st == NX_ERR_NOT_FOUND)
+        return NX_OK;
+    if (st != NX_OK)
+        return st;
+
+    for (size_t i = 0; i < cards.count; i++) {
+        char uevent[1024];
+        nx_gpu *grown, *gpu;
+
+        if (!is_card_node(cards.names[i]))
+            continue;
+        if (nx_read_attr_multi(uevent, sizeof(uevent), "/sys/class/drm/%s/device/uevent",
+                               cards.names[i]) != NX_OK)
+            continue;
+        if (strstr(uevent, "PCI_SLOT_NAME=") != NULL)
+            continue; /* a PCI GPU: already listed by nx_gpu_from_pci */
+
+        grown = realloc(out->items, (out->count + 1) * sizeof(*grown));
+        if (!grown) {
+            st = NX_ERR_NOMEM;
+            break;
+        }
+        out->items = grown;
+        gpu = &out->items[out->count++];
+        memset(gpu, 0, sizeof(*gpu));
+        gpu->is_pci = 0;
+        gpu->boot_vga = -1;
+        nx_strlcpy(gpu->pci.slot, "platform", sizeof(gpu->pci.slot));
+        nx_uevent_value(uevent, "DRIVER", gpu->pci.driver, sizeof(gpu->pci.driver));
+        nx_strlcpy(gpu->drm_card, cards.names[i], sizeof(gpu->drm_card));
+    }
+    nx_dirlist_free(&cards);
+    return st;
 }
 
 void nx_gpu_list_free(nx_gpu_list *list)

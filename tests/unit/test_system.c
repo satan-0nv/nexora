@@ -28,6 +28,12 @@ static void test_collect(void)
     CHECK_STR(info.product_name, "");
     CHECK(!nx_chassis_is_portable(info.chassis_type));
 
+    /* ARM board: no DMI, the device tree gives the product name. */
+    nx_test_use_fixture("arm-board");
+    CHECK_INT(nx_system_info_collect(&info), NX_OK);
+    CHECK_STR(info.product_name, "Raspberry Pi 4 Model B Rev 1.4");
+    CHECK_STR(info.sys_vendor, "");
+
     nx_test_use_fixture("bare");
     CHECK_INT(nx_system_info_collect(&info), NX_OK);
     CHECK_STR(info.os_name, "");

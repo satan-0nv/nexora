@@ -1,0 +1,11 @@
+# Cross build for riscv64, tests run under qemu-user.
+[binaries]
+c = 'riscv64-linux-gnu-gcc'
+strip = 'riscv64-linux-gnu-strip'
+exe_wrapper = ['qemu-riscv64', '-L', '/usr/riscv64-linux-gnu']
+
+[host_machine]
+system = 'linux'
+cpu_family = 'riscv64'
+cpu = 'riscv64'
+endian = 'little'

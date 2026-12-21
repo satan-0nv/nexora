@@ -136,6 +136,8 @@ nx_status nx_power_supply_scan(nx_power_supply_info *out)
 {
     nx_dirlist supplies;
     nx_status st;
+    unsigned usb_supplies = 0;
+    int usb_online = 0;
 
     if (!out)
         return NX_ERR_INVALID;
@@ -169,6 +171,11 @@ nx_status nx_power_supply_scan(nx_power_supply_info *out)
                 out->ac_online = 1;
             else if (out->ac_online < 0)
                 out->ac_online = 0;
+        } else if (nx_starts_with(type, "USB")) {
+            /* USB / USB_C / USB_PD ...: laptops charged only over USB-C. */
+            usb_supplies++;
+            if (nx_read_attr_ll(&online, PS "/%s/online", name) == NX_OK && online > 0)
+                usb_online = 1;
         } else if (strcmp(type, "Battery") == 0) {
             /* Mice, keyboards and headsets expose scope "Device". */
             if (nx_read_attr(scope, sizeof(scope), PS "/%s/scope", name) == NX_OK &&
@@ -178,6 +185,12 @@ nx_status nx_power_supply_scan(nx_power_supply_info *out)
         }
     }
     nx_dirlist_free(&supplies);
+
+    /* Heuristic: only when no Mains adapter exists, USB supplies tell AC state. */
+    if (out->ac_adapters == 0 && usb_supplies > 0) {
+        out->ac_adapters = usb_supplies;
+        out->ac_online = usb_online;
+    }
 
     if (out->battery_count == 0) {
         free(out->batteries);

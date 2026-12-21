@@ -116,6 +116,9 @@ nx_status nx_system_info_collect(nx_system_info *out)
     /* DMI is world-readable for these fields; serial numbers are not read. */
     nx_read_attr(out->sys_vendor, sizeof(out->sys_vendor), "/sys/class/dmi/id/sys_vendor");
     nx_read_attr(out->product_name, sizeof(out->product_name), "/sys/class/dmi/id/product_name");
+    if (!out->product_name[0]) /* ARM / RISC-V boards have no DMI: use the device tree */
+        nx_read_attr(out->product_name, sizeof(out->product_name),
+                     "/sys/firmware/devicetree/base/model");
     if (nx_read_attr_ll(&chassis, "/sys/class/dmi/id/chassis_type") == NX_OK && chassis >= 0 &&
         chassis < 256)
         out->chassis_type = (int)chassis;

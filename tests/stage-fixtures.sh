@@ -98,3 +98,34 @@ for n in 0 1 2 3 4 5 6 7; do
     printf '%s\n' '-1' >"$u/sys/devices/system/cpu/cpu$n/topology/core_id"
     printf 'processor\t: %s\nmodel name\t: Virtual CPU\n\n' "$n" >>"$u/proc/cpuinfo"
 done
+
+# ---------------------------------------------------------------------------
+# Other architectures: layouts that differ from x86 (no PCI, no DMI, different
+# /proc/cpuinfo keys, device-tree board name, SoC GPU, USB-C power only).
+# ---------------------------------------------------------------------------
+a="$dst/arm-board"
+mkdir -p "$a/proc" "$a/sys/firmware/devicetree/base" "$a/sys/class/drm/card0/device" \
+    "$a/sys/class/drm/card0-HDMI-A-1" "$a/sys/class/power_supply/usbc0"
+for n in 0 1 2 3; do
+    printf 'processor\t: %s\nBogoMIPS\t: 108.00\nFeatures\t: fp asimd\nCPU implementer\t: 0x41\nCPU part\t: 0xd08\n\n' "$n" >>"$a/proc/cpuinfo"
+done
+printf 'Hardware\t: BCM2835\nRevision\t: d03114\nSerial\t\t: 10000000deadbeef\nModel\t\t: Raspberry Pi 4 Model B Rev 1.4\n' >>"$a/proc/cpuinfo"
+printf 'MemTotal: 3884108 kB\nMemFree: 3000000 kB\nMemAvailable: 3500000 kB\n' >"$a/proc/meminfo"
+printf 'Raspberry Pi 4 Model B Rev 1.4\0' >"$a/sys/firmware/devicetree/base/model" # NUL-terminated, as on real boards
+printf 'DRIVER=vc4-drm\nOF_NAME=gpu\n' >"$a/sys/class/drm/card0/device/uevent"
+printf 'USB_C\n' >"$a/sys/class/power_supply/usbc0/type"
+printf '1\n' >"$a/sys/class/power_supply/usbc0/online"
+
+s="$dst/s390x"
+mkdir -p "$s/proc"
+printf 'vendor_id       : IBM/S390\n# processors    : 2\nbogomips per cpu: 3033.00\nprocessor 0: version = FF,  identification = 0AB123,  machine = 3906\nprocessor 1: version = FF,  identification = 0AB123,  machine = 3906\n' >"$s/proc/cpuinfo"
+
+r="$dst/riscv"
+mkdir -p "$r/proc"
+for n in 0 1; do
+    printf 'processor\t: %s\nhart\t\t: %s\nisa\t\t: rv64imafdc\nmmu\t\t: sv39\nuarch\t\t: sifive,u74-mc\n\n' "$n" "$n" >>"$r/proc/cpuinfo"
+done
+
+ppc="$dst/ppc64le"
+mkdir -p "$ppc/proc"
+printf 'processor\t: 0\ncpu\t\t: POWER9 (raw), altivec supported\nclock\t\t: 2500.000000MHz\n\nprocessor\t: 1\ncpu\t\t: POWER9 (raw), altivec supported\n' >"$ppc/proc/cpuinfo"

@@ -358,6 +358,30 @@ void nx_dirlist_free(nx_dirlist *list)
     list->count = 0;
 }
 
+/* Finds "KEY=value" in a (multi-line) uevent body; copies value, or "" if absent. */
+void nx_uevent_value(const char *uevent, const char *key, char *buf, size_t size)
+{
+    size_t key_len = strlen(key);
+    const char *line = uevent;
+
+    buf[0] = '\0';
+    while (line && *line) {
+        const char *eol = strchr(line, '\n');
+        size_t len = eol ? (size_t)(eol - line) : strlen(line);
+
+        if (len > key_len && strncmp(line, key, key_len) == 0 && line[key_len] == '=') {
+            size_t value_len = len - key_len - 1;
+
+            if (value_len >= size)
+                value_len = size - 1;
+            memcpy(buf, line + key_len + 1, value_len);
+            buf[value_len] = '\0';
+            return;
+        }
+        line = eol ? eol + 1 : NULL;
+    }
+}
+
 char *nx_fgets_line(char *buf, size_t size, FILE *f)
 {
     size_t n = 0;
