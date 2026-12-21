@@ -1,0 +1,9 @@
+/.build/
+/out/
+*.iso
+*.iso.sig
+*.sha256
+*.torrent
+
+.DS_Store
+Thumbs.db

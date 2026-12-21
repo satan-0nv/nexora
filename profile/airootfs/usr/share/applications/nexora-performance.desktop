@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Performance
+Comment=Choose a power profile supported by this device
+Exec=xfce4-terminal --title="NEXORA Performance" --command="nexora-performance menu"
+Icon=preferences-system-power
+Terminal=false
+Categories=Settings;System;

@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'HELP'
+NEXORA Performance
+Usage: nexora-performance [auto|balanced|performance|power-saver|status|menu]
+
+Profiles are provided by power-profiles-daemon and depend on hardware support.
+HELP
+}
+
+require_powerprofilesctl() {
+    command -v powerprofilesctl >/dev/null 2>&1 || {
+        echo "powerprofilesctl not found. Install and start power-profiles-daemon." >&2
+        exit 1
+    }
+}
+
+set_profile() {
+    local profile="$1"
+    require_powerprofilesctl
+    powerprofilesctl set "$profile"
+    printf 'Active profile: '
+    powerprofilesctl get
+}
+
+auto_profile() {
+    local online=""
+    local supply
+    local supply_root="${NEXORA_POWER_SUPPLY_ROOT:-/sys/class/power_supply}"
+    require_powerprofilesctl
+    for supply in "$supply_root"/*; do
+        [[ -r "$supply/type" ]] || continue
+        if [[ "$(<"$supply/type")" == "Mains" && -r "$supply/online" ]]; then
+            online="$(<"$supply/online")"
+            break
+        fi
+    done
+    # Balanced on AC/desktops; power saver when running on battery.
+    if [[ "$online" == "0" ]]; then set_profile power-saver; else set_profile balanced; fi
+}
+
+menu() {
+    local choice
+    printf '\nNEXORA Performance\n1) Balanced\n2) Performance\n3) Power saver\n4) Automatic (check AC/battery now)\n5) Status\nq) Quit\n'
+    read -r -p '> ' choice
+    case "$choice" in
+        1) set_profile balanced ;;
+        2) set_profile performance ;;
+        3) set_profile power-saver ;;
+        4) auto_profile ;;
+        5) require_powerprofilesctl; powerprofilesctl get ;;
+        q|Q) exit 0 ;;
+        *) echo 'Unknown choice.'; return 2 ;;
+    esac
+}
+
+case "${1:-menu}" in
+    auto) auto_profile ;;
+    balanced|performance|power-saver) set_profile "$1" ;;
+    status) require_powerprofilesctl; powerprofilesctl get ;;
+    menu) menu ;;
+    -h|--help|help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

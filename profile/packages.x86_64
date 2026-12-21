@@ -1,0 +1,59 @@
+# Desktop and user applications
+firefox
+python
+python-pip
+python-virtualenv
+python-pipx
+archinstall
+git
+base-devel
+
+# XFCE desktop and display manager
+xorg-server
+xorg-xwayland
+xfce4
+xfce4-goodies
+xfce4-terminal
+lightdm
+lightdm-gtk-greeter
+polkit
+polkit-gnome
+
+# Network, Bluetooth and storage
+networkmanager
+network-manager-applet
+iwd
+bluez
+bluez-utils
+udisks2
+gvfs
+gvfs-mtp
+gvfs-smb
+xdg-user-dirs
+
+# Common graphics support
+mesa
+vulkan-intel
+vulkan-radeon
+vulkan-nouveau
+
+# Audio
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+pavucontrol
+
+# Power management and diagnostics
+power-profiles-daemon
+upower
+cpupower
+lm_sensors
+
+# Everyday utilities and fonts
+file-roller
+thunar-archive-plugin
+mousepad
+ristretto
+noto-fonts
+noto-fonts-emoji

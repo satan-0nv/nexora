@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+username="nexora-live"
+if id "$username" >/dev/null 2>&1; then
+    exit 0
+fi
+
+# Optional groups differ slightly between installations and Arch derivatives.
+groups=()
+for group in wheel audio video storage optical; do
+    if getent group "$group" >/dev/null 2>&1; then
+        groups+=("$group")
+    fi
+done
+
+if (( ${#groups[@]} )); then
+    joined_groups="$(IFS=,; printf '%s' "${groups[*]}")"
+    useradd --create-home --groups "$joined_groups" --shell /bin/bash "$username"
+else
+    useradd --create-home --shell /bin/bash "$username"
+fi

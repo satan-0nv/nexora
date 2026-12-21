@@ -1,0 +1,12 @@
+[Unit]
+Description=Create the temporary NEXORA live user
+After=local-fs.target
+Before=lightdm.service display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/nexora/create-live-user
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
