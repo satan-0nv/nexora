@@ -58,7 +58,7 @@ fi
 bash tests/integration/live_user.sh profile/airootfs/usr/local/lib/nexora/create-live-user
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
-    find profile -name '*.desktop' -print0 \
+    find profile -type f -name '*.desktop' -print0 \
         | xargs -0 -r -n1 desktop-file-validate
     echo "OK desktop entries"
 else
