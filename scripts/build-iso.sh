@@ -8,16 +8,24 @@ BUILD_PROFILE="$BUILD_ROOT/profile"
 WORK_DIR="$BUILD_ROOT/work"
 OUT_DIR="$ROOT/out"
 
+# Building as root is refused unless explicitly allowed. NEXORA_ALLOW_ROOT=1 is
+# meant only for disposable CI containers where user namespaces are unavailable.
+as_root=0
 if [[ "$EUID" -eq 0 ]]; then
-    echo "Do not run this script with sudo. mkarchiso supports unprivileged builds." >&2
-    exit 1
+    if [[ "${NEXORA_ALLOW_ROOT:-0}" != 1 ]]; then
+        echo "Do not run this script with sudo. mkarchiso supports unprivileged builds." >&2
+        exit 1
+    fi
+    as_root=1
 fi
 
-for command in mkarchiso unshare awk sed; do
+required_commands=(mkarchiso awk sed)
+(( as_root )) || required_commands+=(unshare)
+for command in "${required_commands[@]}"; do
     command -v "$command" >/dev/null 2>&1 || { echo "Missing $command. Install archiso and the required base tools." >&2; exit 1; }
 done
 
-if ! unshare --user --map-root-user true >/dev/null 2>&1; then
+if (( ! as_root )) && ! unshare --user --map-root-user true >/dev/null 2>&1; then
     echo "User namespaces are unavailable. Enable unprivileged user namespaces or consult the Archiso build documentation." >&2
     exit 1
 fi

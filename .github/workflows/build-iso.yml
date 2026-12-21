@@ -1,0 +1,47 @@
+name: Build ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [iso-build]
+
+permissions:
+  contents: read
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build the ISO in an Arch Linux container
+        run: |
+          docker run --rm --privileged -v "$PWD:/src" -w /src archlinux:latest bash -euxc '
+            pacman-key --init
+            pacman-key --populate archlinux
+            pacman -Syu --noconfirm --needed archiso git
+            NEXORA_ALLOW_ROOT=1 ./scripts/build-iso.sh
+          '
+
+      - name: Checksums
+        run: |
+          cd out
+          sudo chown -R "$USER" .
+          ls -lh
+          sha256sum *.iso | tee SHA256SUMS
+
+      - name: Upload the ISO
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nexora-iso
+          path: |
+            out/*.iso
+            out/SHA256SUMS
+          retention-days: 7
+          compression-level: 0
