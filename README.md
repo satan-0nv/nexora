@@ -1,3 +1,4 @@
+# made with claude btw
 # NEXORA Linux
 
 **NEXORA Linux** est un prototype de distribution GNU/Linux basée sur Arch Linux. Le dépôt contient un profil Archiso personnalisé pour produire une ISO live x86_64 avec XFCE, un bureau complet prêt à l'emploi et un ensemble de pilotes/firmwares libres courants.
