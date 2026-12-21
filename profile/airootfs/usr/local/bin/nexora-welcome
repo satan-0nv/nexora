@@ -39,7 +39,7 @@ rows+=(firewall security-high "Pare-feu : voir l'état"
 
 while true; do
     action="$(yad --title="Bienvenue dans NEXORA" --window-icon=nexora-logo --list --center \
-        --width=520 --height=460 --no-headers --text="<big><b>Bienvenue dans NEXORA</b></big>" \
+        --width=480 --height=340 --no-headers --text="<big><b>Bienvenue dans NEXORA</b></big>" \
         --column=action:HD --column=:IMG --column=choix --print-column=1 --separator="" "${rows[@]}" \
         --button="Fermer:1" --button="Ouvrir:0")" || {
         code=$?

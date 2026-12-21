@@ -98,7 +98,7 @@ toggle_effects() {
 }
 
 while true; do
-    action="$(yad --title="$title" --window-icon=nexora-logo --list --center --width=560 --height=460 --no-headers \
+    action="$(yad --title="$title" --window-icon=nexora-logo --list --center --width=520 --height=350 --no-headers \
         --text="<b>Tout est modifiable.</b> Choisis ce que tu veux changer." \
         --column=action:HD --column=:IMG --column=Réglage --print-column=1 --separator="" \
         layout   preferences-desktop        "Disposition des barres des tâches" \
