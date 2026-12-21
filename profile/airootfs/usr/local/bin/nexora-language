@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Sets the system language and keyboard.
+#   nexora-language --list | CODE
+set -euo pipefail
+
+etc=/etc
+[[ "${NEXORA_TEST:-0}" != 1 ]] || etc="$NEXORA_ETC"
+
+# code | locale | X layout | X variant | console keymap | name
+table='fr|fr_FR|fr||fr-latin1|Français (AZERTY)
+fr-be|fr_BE|be||be-latin1|Français (Belgique)
+fr-ch|fr_CH|ch|fr|fr_CH-latin1|Français (Suisse)
+fr-ca|fr_CA|ca||cf|Français (Canada)
+en|en_US|us||us|English (US)
+en-gb|en_GB|gb||uk|English (UK)
+es|es_ES|es||es|Español
+de|de_DE|de||de-latin1|Deutsch
+it|it_IT|it||it|Italiano
+pt|pt_PT|pt||pt-latin1|Português
+pt-br|pt_BR|br||br-abnt2|Português (Brasil)'
+
+if [[ "${1:-}" == --list ]]; then
+    while IFS='|' read -r code _ _ _ _ name; do printf '%s\t%s\n' "$code" "$name"; done <<<"$table"
+    exit 0
+fi
+row="$(awk -F'|' -v code="${1:-}" '$1 == code' <<<"$table")"
+[[ -n "$row" ]] || { echo "Usage: nexora-language --list | CODE" >&2; exit 2; }
+IFS='|' read -r _ locale layout variant keymap name <<<"$row"
+
+run=(); if (( EUID != 0 )) && [[ "${NEXORA_TEST:-0}" != 1 ]]; then run=(sudo); fi
+if ! grep -Eq "^${locale}\.UTF-8 UTF-8" "$etc/locale.gen" 2>/dev/null; then
+    echo "$locale.UTF-8 UTF-8" | "${run[@]}" tee -a "$etc/locale.gen" >/dev/null
+fi
+"${run[@]}" locale-gen
+"${run[@]}" localectl set-locale "LANG=$locale.UTF-8"
+"${run[@]}" localectl --no-convert set-keymap "$keymap"
+"${run[@]}" localectl --no-convert set-x11-keymap "$layout" pc105 "$variant"
+
+# Apply the keyboard to the running session as well.
+if [[ "${XDG_SESSION_TYPE:-}" == x11 ]] && command -v setxkbmap >/dev/null 2>&1; then
+    setxkbmap -layout "$layout" -variant "$variant" || true
+elif command -v kwriteconfig6 >/dev/null 2>&1; then
+    kwriteconfig6 --file kxkbrc --group Layout --key Use --type bool true
+    kwriteconfig6 --file kxkbrc --group Layout --key LayoutList "$layout"
+    kwriteconfig6 --file kxkbrc --group Layout --key VariantList "$variant"
+fi
+echo "$name : clavier et langue réglés. La langue change à la prochaine ouverture de session."

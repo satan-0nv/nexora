@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Optional gaming set: Steam (with Proton), GameMode, MangoHud, Gamescope.
+set -euo pipefail
+
+conf=/etc/pacman.conf live=/run/archiso
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then
+    conf="$NEXORA_PACMAN_CONF" live="${NEXORA_LIVE_MARKER:-/nonexistent}"
+fi
+[[ ! -d "$live" ]] || { echo "Installe d'abord NEXORA sur le disque." >&2; exit 1; }
+if [[ "${1:-}" != --yes ]]; then
+    (( EUID == 0 )) || exec sudo -- "$0" "$@"
+    echo "Ceci installe Steam (logiciel propriétaire), GameMode, MangoHud et Gamescope,"
+    echo "et active le dépôt officiel Arch « multilib » (programmes 32 bits)."
+    read -rp "Continuer ? [o/N] " answer
+    [[ "$answer" == [oOyY]* ]] || exit 0
+fi
+
+# Uncomment the [multilib] section that Arch ships disabled; nothing else.
+if ! grep -q '^\[multilib\]' "$conf"; then
+    grep -q '^#\[multilib\]' "$conf" || { echo "Section [multilib] introuvable dans $conf." >&2; exit 1; }
+    cp -p -- "$conf" "$conf.nexora-backup"
+    sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' "$conf"
+fi
+packages=(steam gamemode lib32-gamemode mangohud lib32-mangohud gamescope
+          lib32-mesa lib32-vulkan-intel lib32-vulkan-radeon)
+if pacman -Q nvidia-utils >/dev/null 2>&1; then packages+=(lib32-nvidia-utils); fi
+pacman -Syu --needed --noconfirm "${packages[@]}"
+cat <<'TEXT'
+Prêt. Dans Steam : Paramètres > Compatibilité, active Steam Play pour tous les
+jeux (Proton). Options de lancement utiles : gamemoderun mangohud %command%
+TEXT

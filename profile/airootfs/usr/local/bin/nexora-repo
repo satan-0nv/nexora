@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Adds the signed NEXORA package repository to pacman.
+#   nexora-repo URL KEY_FILE FINGERPRINT
+# Signatures stay mandatory (SigLevel = Required). The key is refused unless it
+# has exactly the fingerprint you were given through another channel.
+set -euo pipefail
+
+(( $# == 3 )) || { echo "Usage: nexora-repo URL KEY_FILE FINGERPRINT" >&2; exit 2; }
+(( EUID == 0 )) || exec sudo -- "$0" "$@"
+url="$1" key="$2" fingerprint="${3^^}"
+[[ "$url" =~ ^(https|file)://[A-Za-z0-9._~:/%+-]+$ ]] || { echo "L'adresse doit commencer par https://" >&2; exit 2; }
+[[ "$fingerprint" =~ ^[0-9A-F]{40}$ && -r "$key" ]] || { echo "Clé ou empreinte invalide." >&2; exit 2; }
+
+found="$(gpg --batch --show-keys --with-colons "$key" | awk -F: '$1 == "pub" { want = 1 } $1 == "fpr" && want { print $10; want = 0 }')"
+[[ "$found" == "$fingerprint" ]] || { echo "La clé ne correspond pas à l'empreinte. Rien n'a été modifié." >&2; exit 1; }
+
+pacman-key --add "$key"
+pacman-key --lsign-key "$fingerprint"
+if ! grep -q '^\[nexora\]' /etc/pacman.conf; then
+    cp -p /etc/pacman.conf /etc/pacman.conf.nexora-backup
+    printf '\n[nexora]\nSigLevel = Required\nServer = %s\n' "$url" >>/etc/pacman.conf
+fi
+pacman -Sy

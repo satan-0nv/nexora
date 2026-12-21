@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Opens a NEXORA command in the terminal of the current desktop and keeps the
+# window open until the user has read the result.
+set -euo pipefail
+(( $# )) || exit 2
+runner='"$@"; code=$?; echo; (( code == 0 )) || echo "La commande a échoué (code $code)."; read -rp "Entrée pour fermer. " _'
+if command -v konsole >/dev/null 2>&1; then
+    exec konsole -e bash -c "$runner" nexora "$@"
+fi
+exec xfce4-terminal --disable-server -x bash -c "$runner" nexora "$@"

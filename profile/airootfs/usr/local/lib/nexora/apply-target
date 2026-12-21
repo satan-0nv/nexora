@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Turns a freshly installed Arch system into a NEXORA edition.
+#   apply-target TARGET EDITION
+# TARGET is the mounted root of the new system. Packages come from the signed
+# Arch repositories; the two NEXORA packages come from the live image.
+set -euo pipefail
+
+target="${1:?target}"
+edition="${2:?edition}"
+data="${NEXORA_DATA:-/usr/share/nexora}"
+
+case "$edition" in
+    lite|standard) display_manager=lightdm other_manager=sddm ;;
+    full) display_manager=sddm other_manager=lightdm ;;
+    *) echo "Unknown edition: $edition" >&2; exit 2 ;;
+esac
+target="$(realpath -e -- "$target")"
+[[ "$target" != / && -x "$target/usr/bin/pacman" ]] || { echo "Not an installed system: $target" >&2; exit 2; }
+list="$data/lists/$edition.list"
+[[ -s "$list" ]] || { echo "Missing package list: $list" >&2; exit 1; }
+shopt -s nullglob
+packages=("$data/packages"/nexora-[0-9]*.pkg.tar.zst "$data/packages/nexora-desktop-$edition"-[0-9]*.pkg.tar.zst)
+(( ${#packages[@]} == 2 )) || { echo "Expected 2 NEXORA packages in $data/packages, found ${#packages[@]}" >&2; exit 1; }
+
+in_target() { arch-chroot "$target" "$@"; }
+
+echo "==> Desktop and applications ($edition)"
+mapfile -t names <"$list"
+in_target pacman -Syu --needed --noconfirm "${names[@]}"
+
+echo "==> NEXORA configuration"
+staging="$(mktemp -d "$target/var/cache/nexora.XXXXXX")"
+trap 'rm -rf -- "$staging"' EXIT
+chmod 755 "$staging"
+cp -- "${packages[@]}" "$staging/"
+inner=()
+for package in "${packages[@]}"; do inner+=("${staging#"$target"}/${package##*/}"); done
+in_target pacman -U --needed --noconfirm "${inner[@]}"
+
+# archinstall writes its own zram settings when swap is enabled there.
+if [[ ! -e "$target/etc/systemd/zram-generator.conf" ]]; then
+    install -Dm644 "$target/usr/share/nexora/zram-generator.conf" "$target/etc/systemd/zram-generator.conf"
+fi
+# Keep the keyboard chosen in the live session.
+keyboard=/etc/X11/xorg.conf.d/00-keyboard.conf
+if [[ -f "$keyboard" && ! -e "$target$keyboard" ]]; then
+    install -Dm644 "$keyboard" "$target$keyboard"
+fi
+
+echo "==> Users"
+# archinstall created the users before the NEXORA defaults were in /etc/skel.
+# Copy as the user, and never over a file that already exists.
+while IFS=: read -r name _ uid _ _ home _; do
+    (( uid >= 1000 && uid < 60000 )) || continue
+    [[ -d "$target$home" ]] || continue
+    in_target runuser -u "$name" -- cp -r --update=none /etc/skel/. "$home/"
+    echo "    $name"
+done <"$target/etc/passwd"
+
+echo "==> Services"
+in_target systemctl disable "$other_manager.service" >/dev/null 2>&1 || true
+in_target systemctl enable "$display_manager.service" bluetooth.service power-profiles-daemon.service \
+    nexora-auto-performance.service nexora-firewall.service
+# Respect another network setup if one was chosen in archinstall.
+if ! in_target systemctl is-enabled systemd-networkd.service >/dev/null 2>&1; then
+    in_target systemctl enable NetworkManager.service
+fi
+in_target systemctl set-default graphical.target
+echo "==> NEXORA $edition is installed in $target"

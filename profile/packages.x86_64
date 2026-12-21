@@ -11,6 +11,7 @@ base-devel
 
 # Web browser (every edition)
 firefox
+firefox-i18n-fr
 
 # Display server (X11 + XWayland for the XFCE editions and the SDDM greeter)
 xorg-server
@@ -50,6 +51,7 @@ pipewire
 pipewire-alsa
 pipewire-pulse
 wireplumber
+pipewire-jack
 
 # Power management and diagnostics
 power-profiles-daemon
@@ -58,6 +60,11 @@ cpupower
 lm_sensors
 fastfetch
 btop
+
+# NEXORA tools: dialogs, firewall, snapshots before updates
+yad
+nftables
+timeshift
 
 # NEXORA look: fonts, icons and cursor shared by every edition
 noto-fonts

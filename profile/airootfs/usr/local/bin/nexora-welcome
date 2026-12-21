@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# First screen of NEXORA: language, installation, look, drivers, updates.
+set -euo pipefail
+
+marker="${XDG_CONFIG_HOME:-$HOME/.config}/nexora/welcome-done"
+[[ "${1:-}" != --autostart || ! -e "$marker" ]] || exit 0
+command -v yad >/dev/null 2>&1 || exit 0
+terminal=/usr/local/lib/nexora/run-in-terminal
+live=0; [[ ! -d "${NEXORA_LIVE_MARKER:-/run/archiso}" ]] || live=1
+
+choose_language() {
+    local rows=() code name choice
+    while IFS=$'\t' read -r code name; do rows+=("$code" "$name"); done < <(nexora-language --list)
+    choice="$(yad --title="NEXORA" --list --center --width=380 --height=420 --no-headers \
+        --text="Langue et clavier / Language and keyboard" --column=code:HD --column=langue \
+        --print-column=1 --separator="" "${rows[@]}")" || return 0
+    [[ -z "$choice" ]] || "$terminal" nexora-language "$choice"
+}
+customize() {
+    if command -v nexora-customize >/dev/null 2>&1; then nexora-customize; else systemsettings; fi
+}
+
+rows=(language preferences-desktop-locale "Langue et clavier / Language")
+if (( live )); then
+    rows+=(install system-software-install "Installer NEXORA sur ce PC")
+fi
+rows+=(look preferences-desktop-theme "Personnaliser : barres, couleurs, fond d'écran")
+if (( ! live )); then
+    rows+=(update system-software-update "Mettre à jour (avec sauvegarde)"
+           rollback edit-undo "Revenir à une sauvegarde"
+           drivers video-display "Pilote NVIDIA"
+           gaming applications-games "Mode jeu : Steam et Proton")
+fi
+rows+=(firewall security-high "Pare-feu : voir l'état"
+       power preferences-system-power "Performances et énergie")
+
+while true; do
+    action="$(yad --title="Bienvenue dans NEXORA" --window-icon=nexora-logo --list --center \
+        --width=520 --height=460 --no-headers --text="<big><b>Bienvenue dans NEXORA</b></big>" \
+        --column=action:HD --column=:IMG --column=choix --print-column=1 --separator="" "${rows[@]}" \
+        --button="Fermer:1" --button="Ouvrir:0")" || break
+    case "$action" in
+        language) choose_language ;;
+        install) "$terminal" nexora-install ;;
+        look) customize ;;
+        update) "$terminal" nexora-update ;;
+        rollback) "$terminal" nexora-update --rollback ;;
+        drivers) "$terminal" nexora-drivers ;;
+        gaming) "$terminal" nexora-gaming ;;
+        firewall) "$terminal" nexora-firewall status ;;
+        power) "$terminal" nexora-performance menu ;;
+        *) break ;;
+    esac || true
+done
+mkdir -p -- "${marker%/*}"
+: >"$marker"

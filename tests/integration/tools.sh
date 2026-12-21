@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Checks the NEXORA command line tools against fixtures and stub programs.
+set -euo pipefail
+
+bin="$1"
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+failed=0
+check() { if eval "$2"; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$1" >&2; failed=1; fi; }
+
+stubs="$work/stubs"
+export LOG="$work/log" NEXORA_TEST=1
+mkdir -p "$stubs"
+for tool in sudo pacman timeshift flatpak locale-gen localectl nft systemctl; do
+    printf '#!/usr/bin/env bash\nprintf "%s %%s\\n" "$*" >>"$LOG"\n' "$tool" >"$stubs/$tool"
+done
+printf '#!/usr/bin/env bash\nprintf "sudo %%s\\n" "$*" >>"$LOG"\nexec "$@"\n' >"$stubs/sudo"
+printf '#!/usr/bin/env bash\n[[ "${1:-}" != -Q ]] || exit 1\nprintf "pacman %%s\\n" "$*" >>"$LOG"\n' >"$stubs/pacman"
+printf '#!/usr/bin/env bash\nprintf "timeshift %%s\\n" "$*" >>"$LOG"\n[[ "${STUB_TIMESHIFT_FAIL:-0}" != 1 ]]\n' >"$stubs/timeshift"
+printf '#!/usr/bin/env bash\n[[ "${1:-}" != list ]] || exit 1\nprintf "nft %%s\\n" "$*" >>"$LOG"\n' >"$stubs/nft"
+chmod +x "$stubs"/*
+PATH="$stubs:$PATH"
+
+# --- drivers
+export NEXORA_PCI="$work/pci" NEXORA_MODULES="$work/modules" NEXORA_PACMAN_CONF="$work/pacman.conf"
+card() { mkdir -p "$NEXORA_PCI/$1"; echo "$2" >"$NEXORA_PCI/$1/vendor"; echo "$3" >"$NEXORA_PCI/$1/class"; echo "$4" >"$NEXORA_PCI/$1/device"; }
+mkdir -p "$NEXORA_PCI" "$NEXORA_MODULES/6.1"; echo linux >"$NEXORA_MODULES/6.1/pkgbase"; : >"$NEXORA_PACMAN_CONF"
+check 'drivers: no card' '[[ "$(bash "$bin/nexora-drivers" --status)" == none ]]'
+card intel 0x8086 0x030000 0x4c8a
+check 'drivers: Intel is not NVIDIA' '[[ "$(bash "$bin/nexora-drivers" --status)" == none ]]'
+card audio 0x10de 0x040300 0x228b
+check 'drivers: NVIDIA audio is not a graphics card' '[[ "$(bash "$bin/nexora-drivers" --status)" == none ]]'
+card old 0x10de 0x030000 0x1c03
+check 'drivers: GTX 1060 is legacy' '[[ "$(bash "$bin/nexora-drivers" --status)" == nvidia-legacy ]]'
+check 'drivers: nothing installed on legacy cards' '! bash "$bin/nexora-drivers" --install --yes 2>/dev/null'
+card new 0x10de 0x030200 0x2504
+check 'drivers: RTX 3060 is supported' '[[ "$(bash "$bin/nexora-drivers" --status)" == nvidia-supported ]]'
+: >"$LOG"; bash "$bin/nexora-drivers" --install --yes >/dev/null
+check 'drivers: standard kernel uses the prebuilt module' 'grep -q "nvidia-open$" "$LOG" && ! grep -q dkms "$LOG"'
+mkdir -p "$NEXORA_MODULES/6.2"; echo linux-zen >"$NEXORA_MODULES/6.2/pkgbase"
+: >"$LOG"; bash "$bin/nexora-drivers" --install --yes >/dev/null
+check 'drivers: other kernels use DKMS and headers' 'grep -q "nvidia-open-dkms.*linux-zen-headers" "$LOG"'
+
+# --- gaming
+cat >"$NEXORA_PACMAN_CONF" <<'CONF'
+[core]
+Include = /etc/pacman.d/mirrorlist
+
+#[multilib-testing]
+#Include = /etc/pacman.d/mirrorlist
+
+#[multilib]
+#Include = /etc/pacman.d/mirrorlist
+
+#[custom]
+#SigLevel = Optional TrustAll
+CONF
+bash "$bin/nexora-gaming" --yes >/dev/null
+check 'gaming: multilib is enabled' 'grep -A1 "^\[multilib\]$" "$NEXORA_PACMAN_CONF" | grep -q "^Include"'
+check 'gaming: nothing else is enabled' '[[ "$(grep -c "^\[" "$NEXORA_PACMAN_CONF")" == 2 ]] && grep -q "^#SigLevel" "$NEXORA_PACMAN_CONF"'
+check 'gaming: Steam is installed' 'grep -q "^pacman .* steam " "$LOG"'
+mkdir -p "$work/live"
+check 'gaming: refused on the live image' '! NEXORA_LIVE_MARKER="$work/live" bash "$bin/nexora-gaming" --yes 2>/dev/null'
+
+# --- firewall
+export NEXORA_PORTS="$work/etc/firewall.ports"
+fw() { bash "$bin/nexora-firewall" "$@"; }
+check 'firewall: incoming is dropped by default' 'fw rules | grep -q "policy drop"'
+fw allow 22/tcp >/dev/null; fw allow 1714-1764/udp >/dev/null; fw allow 22/tcp >/dev/null
+check 'firewall: ports are opened once' '[[ "$(fw rules | grep -c "tcp dport 22 accept")" == 1 ]] && fw rules | grep -q "udp dport 1714-1764 accept"'
+fw deny 22/tcp >/dev/null
+check 'firewall: ports are closed again' '! fw rules | grep -q "dport 22 "'
+for bad in 0/tcp 70000/tcp 20-10/udp 22 '22/tcp accept' '22/tcp;' ''; do
+    check "firewall: refuses '$bad'" '! fw allow "$bad" 2>/dev/null'
+done
+echo '22/tcp accept } evil' >>"$NEXORA_PORTS"
+check 'firewall: a damaged line never reaches the rules' '! fw rules 2>/dev/null | grep -q evil'
+
+# --- language
+export NEXORA_ETC="$work/etc"
+: >"$NEXORA_ETC/locale.gen"; : >"$LOG"
+XDG_SESSION_TYPE=tty bash "$bin/nexora-language" fr >/dev/null
+XDG_SESSION_TYPE=tty bash "$bin/nexora-language" fr >/dev/null
+check 'language: locale is generated once' '[[ "$(grep -c "^fr_FR.UTF-8 UTF-8$" "$NEXORA_ETC/locale.gen")" == 1 ]]'
+check 'language: AZERTY keyboard' 'grep -q "set-x11-keymap fr pc105" "$LOG" && grep -q "set-keymap fr-latin1" "$LOG"'
+check 'language: unknown code refused' '! bash "$bin/nexora-language" "xx" 2>/dev/null'
+check 'language: every entry is complete' '[[ "$(bash "$bin/nexora-language" --list | awk -F"\t" "NF == 2 && \$2 != \"\"" | wc -l)" == 11 ]]'
+
+# --- update
+: >"$LOG"; bash "$bin/nexora-update" >/dev/null
+check 'update: snapshot comes before the update' '[[ "$(grep -nm1 "^timeshift --create" "$LOG" | cut -d: -f1)" -lt "$(grep -nm1 "^pacman -Syu" "$LOG" | cut -d: -f1)" ]]'
+: >"$LOG"
+check 'update: stops when the snapshot fails and the user says no' '! STUB_TIMESHIFT_FAIL=1 bash "$bin/nexora-update" <<<n >/dev/null 2>&1 && ! grep -q "^pacman" "$LOG"'
+check 'update: refused on the live image' '! NEXORA_LIVE_MARKER="$work/live" bash "$bin/nexora-update" 2>/dev/null'
+
+exit "$failed"

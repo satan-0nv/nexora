@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Real installation test, without a virtual machine. Run as root in a
+# disposable privileged Arch container, with /target being a mount point:
+#   install_target.sh EDITION
+# It builds the packages, publishes them in a repository signed by a throwaway
+# key, installs a base system and turns it into a NEXORA edition.
+set -euo pipefail
+
+edition="$1"
+src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+[[ "$EUID" -eq 0 && -f /.dockerenv ]] || { echo "Only for disposable containers." >&2; exit 1; }
+check() { if eval "$2"; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$1" >&2; failed=1; fi; }
+failed=0
+
+echo "::group::Build the packages"
+pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs arch-install-scripts nftables gnupg
+useradd -m builder
+cp -r "$src" /home/builder/src
+chown -R builder: /home/builder/src
+runuser -u builder -- /home/builder/src/scripts/build-packages.sh
+echo "::endgroup::"
+
+echo "::group::Signed repository"
+as_builder() { runuser -u builder -- env HOME=/home/builder "$@"; }
+check 'an unsigned repository is refused' '! as_builder /home/builder/src/scripts/build-repo.sh 2>/dev/null'
+as_builder gpg --batch --passphrase '' --quick-gen-key 'NEXORA throwaway test key' ed25519 sign 1d
+key="$(as_builder gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
+as_builder NEXORA_GPG_KEY="$key" /home/builder/src/scripts/build-repo.sh
+cp -r /home/builder/src/out/repo /srv/repo
+pacman-key --init
+pacman-key --populate archlinux
+tool="$src/profile/airootfs/usr/local/bin/nexora-repo"
+check 'a wrong fingerprint is refused' '! bash "$tool" file:///srv/repo /srv/repo/nexora.asc 0000000000000000000000000000000000000000'
+check 'nothing was added to pacman' '! grep -q "^\[nexora\]" /etc/pacman.conf'
+bash "$tool" file:///srv/repo /srv/repo/nexora.asc "$key"
+check 'the repository lists the 4 packages' '[[ "$(pacman -Sl nexora | wc -l)" == 4 ]]'
+check 'a signed package installs' 'pacman -S --noconfirm nexora && nexora --version'
+pacman -R --noconfirm nexora
+rm -f /var/cache/pacman/pkg/nexora-*
+printf 'x' >>/srv/repo/nexora-2.0.0-1-x86_64.pkg.tar.zst
+check 'a modified package is refused' '! pacman -S --noconfirm nexora'
+sed -i '/^\[nexora\]/,$d' /etc/pacman.conf
+echo "::endgroup::"
+
+echo "::group::Base system"
+pacstrap -K /target base sudo
+arch-chroot /target useradd -m -G wheel tester
+install -d -o 1000 -g 1000 /target/home/tester/.config
+echo mine >/target/home/tester/.config/kwinrc
+# What archinstall leaves behind when swap is enabled.
+echo '[zram0]' >/target/etc/systemd/zram-generator.conf
+echo "::endgroup::"
+
+echo "::group::Turn it into NEXORA $edition"
+source "$src/scripts/editions.sh"
+export NEXORA_DATA=/tmp/nexora-data
+mkdir -p "$NEXORA_DATA/lists" "$NEXORA_DATA/packages"
+nexora_edition_target_packages "$src" "$edition" >"$NEXORA_DATA/lists/$edition.list"
+cp /home/builder/src/out/packages/nexora-[0-9]*.pkg.tar.zst "/home/builder/src/out/packages/nexora-desktop-$edition"-*.pkg.tar.zst "$NEXORA_DATA/packages/"
+bash "$src/profile/airootfs/usr/local/lib/nexora/apply-target" /target "$edition"
+echo "::endgroup::"
+
+in_target() { arch-chroot /target "$@"; }
+manager="$(nexora_edition_display_manager "$edition")"
+session="$(nexora_edition_session "$edition")"
+home=/target/home/tester
+check 'both NEXORA packages are installed' 'in_target pacman -Q nexora "nexora-desktop-$edition"'
+check 'no dependency is missing' 'in_target pacman -Dk'
+check 'the native tool runs' 'in_target nexora --version'
+check "the $manager login screen starts at boot" '[[ "$(readlink /target/etc/systemd/system/display-manager.service)" == *"/$manager.service" ]]'
+check 'graphical boot' '[[ "$(in_target systemctl get-default)" == graphical.target ]]'
+check 'the desktop session exists' '[[ -f "/target/usr/share/xsessions/$session.desktop" || -f "/target/usr/share/wayland-sessions/$session.desktop" ]]'
+for service in NetworkManager bluetooth power-profiles-daemon nexora-firewall nexora-auto-performance; do
+    check "$service is enabled" 'in_target systemctl is-enabled "$service.service" >/dev/null'
+done
+check 'systemd accepts the NEXORA units' 'in_target systemd-analyze verify /etc/systemd/system/nexora-firewall.service /etc/systemd/system/nexora-auto-performance.service'
+check 'the user has the NEXORA settings' '[[ -f "$home/.config/autostart/nexora-welcome.desktop" ]]'
+check 'the user owns the files' '[[ -z "$(find "$home" ! -uid 1000)" ]]'
+check 'existing user files are kept' '[[ "$(cat "$home/.config/kwinrc")" == mine ]]'
+check 'zram settings from archinstall are kept' '[[ "$(cat /target/etc/systemd/zram-generator.conf)" == "[zram0]" ]]'
+check 'no live user, autologin or passwordless sudo' '! grep -q nexora-live /target/etc/passwd && ! grep -rqs "NOPASSWD\|autologin-user=\|^\[Autologin\]" /target/etc/sudoers.d /target/etc/lightdm/lightdm.conf.d /target/etc/sddm.conf.d'
+check 'no live-only file' '[[ ! -e /target/usr/local/bin/nexora-install && ! -e /target/usr/local/lib/nexora/create-live-user ]]'
+check 'no installer leftovers' '[[ -z "$(find /target/var/cache -maxdepth 1 -name "nexora.*")" ]]'
+if [[ "$session" == xfce ]]; then
+    check 'every panel plugin exists' '
+        missing=0
+        for plugin in $(sed -n "s/.*name=\"plugin-[0-9]*\" type=\"string\" value=\"\([a-z-]*\)\".*/\1/p" "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" /target/usr/share/nexora/layouts/*.xml 2>/dev/null | sort -u); do
+            [[ -f "/target/usr/share/xfce4/panel/plugins/$plugin.desktop" ]] || { echo "missing plugin: $plugin"; missing=1; }
+        done; (( missing == 0 ))'
+    check 'theme, icons and cursor exist' '[[ -d /target/usr/share/themes/Materia-dark-compact && -d /target/usr/share/icons/Papirus-Dark && -d /target/usr/share/icons/capitaine-cursors ]]'
+fi
+missing_apps=0
+while IFS='=' read -r _ app; do
+    [[ -z "$app" || -f "/target/usr/share/applications/$app" ]] || { echo "missing: $app"; missing_apps=1; }
+done < <(grep -v '^[#[]' /target/etc/xdg/mimeapps.list)
+check 'every default application exists' '(( missing_apps == 0 ))'
+
+echo "--- firewall, drivers and gaming packages"
+check 'the kernel accepts the firewall rules' 'in_target /usr/local/bin/nexora-firewall apply && nft list table inet nexora | grep -q "policy drop"'
+check 'the rules can be applied twice' 'in_target /usr/local/bin/nexora-firewall apply'
+check 'the firewall can be removed' 'in_target /usr/local/bin/nexora-firewall clear && ! nft list table inet nexora 2>/dev/null'
+sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /target/etc/pacman.conf
+if ! grep -q '^\[multilib\]' /target/etc/pacman.conf; then printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >>/target/etc/pacman.conf; fi
+in_target pacman -Sy
+check 'NVIDIA packages resolve' 'in_target pacman -Sp nvidia-open nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils >/dev/null && in_target pacman -Sp nvidia-open-dkms linux-headers >/dev/null'
+check 'gaming packages resolve' 'in_target pacman -Sp $(sed -n "/^packages=(/,/)/p" "$src/profile/airootfs/usr/local/bin/nexora-gaming" | tr -d "()" | sed "s/packages=//") >/dev/null'
+check 'French locale can be generated' 'echo "fr_FR.UTF-8 UTF-8" >>/target/etc/locale.gen && in_target locale-gen >/dev/null'
+
+(( failed == 0 )) && echo "Installation test passed ($edition)."
+exit "$failed"

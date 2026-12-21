@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# NEXORA firewall: blocks incoming connections, allows everything outgoing.
+#   nexora-firewall status | on | off | allow PORT/PROTO | deny PORT/PROTO
+# It owns one nftables table (inet nexora) and leaves all others alone.
+set -euo pipefail
+
+ports=/etc/nexora/firewall.ports
+[[ "${NEXORA_TEST:-0}" != 1 ]] || ports="$NEXORA_PORTS"
+
+valid() {
+    [[ "$1" =~ ^([0-9]{1,5})(-([0-9]{1,5}))?/(tcp|udp)$ ]] || return 1
+    local first=$((10#${BASH_REMATCH[1]})) last
+    last=$((10#${BASH_REMATCH[3]:-$first}))
+    (( first >= 1 && last <= 65535 && first <= last ))
+}
+
+rules() {
+    # Creating then deleting makes the replacement work whether or not the
+    # table exists; nft applies the whole file at once or not at all.
+    cat <<'NFT'
+table inet nexora {}
+delete table inet nexora
+table inet nexora {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+        iif lo accept
+        meta l4proto { icmp, ipv6-icmp } accept
+        udp sport 67 udp dport 68 accept
+        ip6 saddr fe80::/10 udp dport 546 accept
+        udp dport 5353 accept
+NFT
+    local entry
+    if [[ -r "$ports" ]]; then
+        while IFS= read -r entry; do
+            [[ -n "$entry" && "$entry" != \#* ]] || continue
+            valid "$entry" || { echo "Ligne ignorée dans $ports : $entry" >&2; continue; }
+            printf '        %s dport %s accept\n' "${entry#*/}" "${entry%/*}"
+        done <"$ports"
+    fi
+    printf '    }\n}\n'
+}
+apply() { rules | nft -f -; }
+
+command="${1:-status}"
+case "$command" in
+    rules) rules; exit 0 ;;
+    status|on|off|allow|deny|apply|clear) ;;
+    *) echo "Usage: nexora-firewall status | on | off | allow PORT/PROTO | deny PORT/PROTO" >&2; exit 2 ;;
+esac
+if [[ "$command" == allow || "$command" == deny ]]; then
+    valid "${2:-}" || { echo "Port invalide. Exemples : 22/tcp, 1714-1764/udp" >&2; exit 2; }
+fi
+if (( EUID != 0 )) && [[ "${NEXORA_TEST:-0}" != 1 ]]; then exec sudo -- "$0" "$@"; fi
+
+case "$command" in
+    apply) apply ;;
+    clear) if nft list table inet nexora >/dev/null 2>&1; then nft delete table inet nexora; fi ;;
+    on) systemctl enable --now nexora-firewall.service; apply; echo "Pare-feu activé." ;;
+    off) systemctl disable --now nexora-firewall.service; echo "Pare-feu désactivé." ;;
+    status)
+        if nft list table inet nexora >/dev/null 2>&1; then
+            echo "Pare-feu actif. Ports ouverts :"
+            grep -v '^#' "$ports" 2>/dev/null || echo "aucun"
+        else
+            echo "Pare-feu inactif."
+        fi ;;
+    allow|deny)
+        mkdir -p -- "${ports%/*}"; touch "$ports"
+        kept="$(grep -Fxv -- "$2" "$ports" || true)"
+        { [[ -z "$kept" ]] || printf '%s\n' "$kept"; [[ "$command" == deny ]] || printf '%s\n' "$2"; } >"$ports"
+        if nft list table inet nexora >/dev/null 2>&1; then apply; fi
+        echo "Fait : $command $2" ;;
+esac

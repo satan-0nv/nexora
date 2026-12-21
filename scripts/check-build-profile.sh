@@ -27,6 +27,13 @@ archinstall
 wpa_supplicant
 PACKAGES
 
+# Stand-ins for the NEXORA packages the ISO carries for the installer.
+mkdir -p "$PROJECT/out/packages" "$TEMP_ROOT/pkg/usr/bin"
+echo native > "$TEMP_ROOT/pkg/usr/bin/nexora"
+for name in nexora-2.0.0-1-x86_64 nexora-desktop-{lite,standard,full}-2.0.0-1-any; do
+    tar -cf "$PROJECT/out/packages/$name.pkg.tar.zst" -C "$TEMP_ROOT/pkg" usr
+done
+
 # The three kinds of boot entry the releng profile ships.
 mkdir -p "$PROFILE/syslinux" "$PROFILE/grub" "$PROFILE/efiboot/loader/entries"
 echo 'APPEND archisobasedir=%INSTALL_DIR% %KERNEL_PARAMS%' > "$PROFILE/syslinux/archiso_sys-linux.cfg"
@@ -62,6 +69,15 @@ grep -Fxq wpa_supplicant "$profile/packages.x86_64"
 for package in python python-pip python-virtualenv python-pipx; do
     ! grep -Fxq "$package" "$profile/packages.x86_64" || { echo "Python is not a default application: $package" >&2; exit 1; }
 done
+
+data="$profile/airootfs/usr/share/nexora"
+[[ "$(ls "$data/packages" | wc -l)" -eq 2 && -f "$data/packages/nexora-desktop-$EDITION-2.0.0-1-any.pkg.tar.zst" ]]
+grep -Fxq firefox "$data/lists/$EDITION.list"
+! grep -Fxq archinstall "$data/lists/$EDITION.list"
+[[ -f "$profile/airootfs/usr/bin/nexora" ]]
+grep -Fq '["/usr/local/bin/nexora-install"]="0:0:755"' "$profile/profiledef.sh"
+grep -Fq '["/usr/local/lib/nexora/shim/reboot"]="0:0:755"' "$profile/profiledef.sh"
+grep -Fq '["/usr/bin/nexora"]="0:0:755"' "$profile/profiledef.sh"
 
 for entry in syslinux/archiso_sys-linux.cfg grub/grub.cfg efiboot/loader/entries/01-archiso-linux.conf; do
     [[ "$(grep -o 'cow_spacesize=50%' "$profile/$entry" | wc -l)" -eq 1 ]] || { echo "cow_spacesize missing in $entry" >&2; exit 1; }

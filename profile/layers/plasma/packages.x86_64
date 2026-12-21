@@ -32,6 +32,7 @@ print-manager
 
 # Office, graphics, video and internet
 libreoffice-fresh
+libreoffice-fresh-fr
 gimp
 krita
 kdenlive
@@ -42,5 +43,4 @@ thunderbird
 qbittorrent
 
 # System
-timeshift
 pavucontrol

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stands in for reboot while archinstall runs (see nexora-install).
+echo "Le redémarrage se fera à la fin de l'installation de NEXORA."
+exit 0

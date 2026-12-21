@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Performance
+Name[fr]=Performances NEXORA
+Exec=/usr/local/lib/nexora/run-in-terminal nexora-performance menu
+Icon=preferences-system-power
+Terminal=false
+Categories=System;

@@ -1,0 +1,57 @@
+# Maintainer: NEXORA Linux Project
+#
+# One package per edition with the NEXORA look, defaults and tools. In-tree:
+# it packages the files of this checkout. Build with scripts/build-packages.sh.
+pkgbase=nexora-desktop
+pkgname=('nexora-desktop-lite' 'nexora-desktop-standard' 'nexora-desktop-full')
+pkgver=2.0.0
+pkgrel=1
+arch=('any')
+url='https://github.com/satanbruleur2juif/nexora'
+license=('MIT')
+options=('!strip')
+
+_install_edition() {
+    local edition="$1" root layer path
+    root="$(cd -- "$startdir/../.." && pwd)"
+    source "$root/scripts/editions.sh"
+
+    cp -r --no-preserve=ownership,mode "$root/profile/airootfs/." "$pkgdir/"
+    while IFS= read -r layer; do
+        [[ ! -d "$root/profile/layers/$layer/airootfs" ]] \
+            || cp -r --no-preserve=ownership,mode "$root/profile/layers/$layer/airootfs/." "$pkgdir/"
+    done < <(nexora_edition_layers "$edition")
+
+    # Live-only files never reach an installed system.
+    for path in "${NEXORA_LIVE_ONLY[@]}"; do rm -rf -- "${pkgdir:?}$path"; done
+    # archinstall may already have written this one; the installer handles it.
+    install -Dm644 "$pkgdir/etc/systemd/zram-generator.conf" "$pkgdir/usr/share/nexora/zram-generator.conf"
+    rm -f -- "$pkgdir/etc/systemd/zram-generator.conf"
+
+    install -d "$pkgdir/etc/nexora"
+    nexora_edition_conf "$edition" >"$pkgdir/etc/nexora/edition.conf"
+    find "$pkgdir" -type d -exec chmod 755 {} +
+    find "$pkgdir" -type f -exec chmod 644 {} +
+    find "$pkgdir/usr/local/bin" -type f -exec chmod 755 {} +
+    [[ ! -d "$pkgdir/usr/local/lib/nexora" ]] || find "$pkgdir/usr/local/lib/nexora" -type f -exec chmod 755 {} +
+    install -Dm644 "$root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+
+package_nexora-desktop-lite() {
+    pkgdesc='NEXORA Lite: light XFCE desktop settings and tools'
+    depends=('nexora' 'xfce4-panel' 'lightdm' 'yad' 'nftables')
+    provides=('nexora-desktop'); conflicts=('nexora-desktop')
+    _install_edition lite
+}
+package_nexora-desktop-standard() {
+    pkgdesc='NEXORA Standard: modern XFCE desktop settings and tools'
+    depends=('nexora' 'xfce4-panel' 'xfce4-docklike-plugin' 'lightdm' 'yad' 'nftables')
+    provides=('nexora-desktop'); conflicts=('nexora-desktop')
+    _install_edition standard
+}
+package_nexora-desktop-full() {
+    pkgdesc='NEXORA Full: KDE Plasma desktop settings and tools'
+    depends=('nexora' 'plasma-desktop' 'sddm' 'yad' 'nftables')
+    provides=('nexora-desktop'); conflicts=('nexora-desktop')
+    _install_edition full
+}

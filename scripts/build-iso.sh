@@ -79,8 +79,29 @@ done
 # Tells create-live-user which session to log into, and the user which edition
 # is running.
 mkdir -p "$BUILD_PROFILE/airootfs/etc/nexora"
-printf 'EDITION=%s\nDISPLAY_MANAGER=%s\nSESSION=%s\n' "$EDITION" "$DISPLAY_MANAGER" "$SESSION" \
-    > "$BUILD_PROFILE/airootfs/etc/nexora/edition.conf"
+nexora_edition_conf "$EDITION" > "$BUILD_PROFILE/airootfs/etc/nexora/edition.conf"
+
+# What the installer needs: the package list and the NEXORA packages.
+PACKAGES_DIR="${NEXORA_PACKAGES_DIR:-$ROOT/out/packages}"
+shopt -s nullglob
+find_packages() {
+    nexora_packages=("$PACKAGES_DIR"/nexora-[0-9]*.pkg.tar.zst "$PACKAGES_DIR/nexora-desktop-$EDITION"-[0-9]*.pkg.tar.zst)
+}
+find_packages
+if (( ${#nexora_packages[@]} == 0 && ! as_root )); then
+    "$ROOT/scripts/build-packages.sh"
+    find_packages
+fi
+(( ${#nexora_packages[@]} == 2 )) || {
+    echo "Expected the nexora and nexora-desktop-$EDITION packages in $PACKAGES_DIR. Run scripts/build-packages.sh first." >&2
+    exit 1
+}
+DATA="$BUILD_PROFILE/airootfs/usr/share/nexora"
+mkdir -p "$DATA/lists" "$DATA/packages"
+nexora_edition_target_packages "$ROOT" "$EDITION" > "$DATA/lists/$EDITION.list"
+cp -- "${nexora_packages[@]}" "$DATA/packages/"
+# The native `nexora` tool also runs in the live session.
+tar -xf "${nexora_packages[0]}" -C "$BUILD_PROFILE/airootfs" usr
 
 # Preserve current upstream releng permissions and extend them for NEXORA files.
 profiledef="$BUILD_PROFILE/profiledef.sh"
@@ -98,13 +119,11 @@ set_profile_value iso_application "NEXORA Linux Live/Install Image (${EDITION})"
 set_profile_value iso_version 2.0.0
 set_profile_value install_dir nexora
 
-executables=(
-    /usr/local/lib/nexora/create-live-user
-    /usr/local/bin/nexora-performance
-    /usr/local/bin/nexora-xfce-wallpaper
-    /usr/local/bin/nexora-customize
-    /usr/local/bin/nexora-plasma-firstrun
-)
+executables=(/usr/bin/nexora)
+while IFS= read -r path; do
+    executables+=("${path#"$BUILD_PROFILE/airootfs"}")
+done < <(find "$BUILD_PROFILE/airootfs/usr/local/bin" "$BUILD_PROFILE/airootfs/usr/local/lib/nexora" -type f -name '[a-z]*' \
+    -not -name '*.sh' | sort)
 {
     printf '\n# NEXORA-specific permissions.\nfile_permissions+=(\n'
     for path in "${executables[@]}"; do
@@ -117,9 +136,9 @@ executables=(
 
 WANTS="$BUILD_PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
 mkdir -p "$WANTS"
-for service in NetworkManager.service bluetooth.service "$DISPLAY_MANAGER.service" power-profiles-daemon.service nexora-live-user.service nexora-auto-performance.service; do
+for service in NetworkManager.service bluetooth.service "$DISPLAY_MANAGER.service" power-profiles-daemon.service nexora-live-user.service nexora-auto-performance.service nexora-firewall.service; do
     case "$service" in
-        nexora-live-user.service|nexora-auto-performance.service) target="/etc/systemd/system/$service" ;;
+        nexora-*.service) target="/etc/systemd/system/$service" ;;
         *) target="/usr/lib/systemd/system/$service" ;;
     esac
     ln -sfn "$target" "$WANTS/$service"

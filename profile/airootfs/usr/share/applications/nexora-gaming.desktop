@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA gaming mode
+Name[fr]=Mode jeu NEXORA
+Exec=/usr/local/lib/nexora/run-in-terminal nexora-gaming
+Icon=applications-games
+Terminal=false
+Categories=System;

@@ -11,6 +11,16 @@
 NEXORA_EDITIONS=(lite standard full)
 NEXORA_DEFAULT_EDITION=standard
 
+# Files that only make sense on the live image; packages leave them out.
+NEXORA_LIVE_ONLY=(
+    /usr/local/lib/nexora/create-live-user
+    /usr/local/lib/nexora/apply-target
+    /usr/local/lib/nexora/shim
+    /usr/local/bin/nexora-install
+    /usr/share/applications/nexora-installer.desktop
+    /etc/systemd/system/nexora-live-user.service
+)
+
 # Prints the layers of an edition, one per line. Fails for unknown names.
 nexora_edition_layers() {
     case "$1" in
@@ -66,4 +76,15 @@ nexora_edition_packages() {
         $0 == "" || /^#/ { next }
         !seen[$0]++ { print }
     ' "${files[@]}"
+}
+
+# Contents of /etc/nexora/edition.conf.
+nexora_edition_conf() {
+    printf 'EDITION=%s\nDISPLAY_MANAGER=%s\nSESSION=%s\n' "$1" \
+        "$(nexora_edition_display_manager "$1")" "$(nexora_edition_session "$1")"
+}
+
+# Packages the installer puts on the target: everything but the installer.
+nexora_edition_target_packages() {
+    nexora_edition_packages "$1" "$2" | grep -Fxv archinstall
 }

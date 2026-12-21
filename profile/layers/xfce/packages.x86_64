@@ -32,5 +32,5 @@ xfce4-notifyd
 materia-gtk-theme
 xorg-xrandr
 
-# Dialogs of the nexora-customize tool
-yad
+# Applies a keyboard layout to the running session
+xorg-setxkbmap

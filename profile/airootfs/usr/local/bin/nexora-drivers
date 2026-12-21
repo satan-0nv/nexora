@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Detects NVIDIA cards and installs the driver from the Arch repositories.
+#   nexora-drivers [--status | --install [--yes]]
+# Intel and AMD need nothing: their drivers are part of every edition.
+set -euo pipefail
+
+sys=/sys/bus/pci/devices modules=/usr/lib/modules pacman_conf=/etc/pacman.conf live=/run/archiso
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then
+    sys="$NEXORA_PCI" modules="$NEXORA_MODULES" pacman_conf="$NEXORA_PACMAN_CONF" live="${NEXORA_LIVE_MARKER:-/nonexistent}"
+fi
+
+# Prints none, nvidia-supported or nvidia-legacy.
+status() {
+    local device vendor class id result=none
+    for device in "$sys"/*; do
+        [[ -r "$device/vendor" && -r "$device/class" && -r "$device/device" ]] || continue
+        read -r vendor <"$device/vendor"; read -r class <"$device/class"; read -r id <"$device/device"
+        [[ "$vendor" == 0x10de && "$class" == 0x03* && "$id" =~ ^0x[0-9a-f]{4}$ ]] || continue
+        # nvidia-open needs a GSP: Turing (GTX 16xx, RTX 20xx) and newer, whose
+        # device numbers start at 0x1e00.
+        if (( id >= 0x1e00 )); then echo nvidia-supported; return; fi
+        result=nvidia-legacy
+    done
+    echo "$result"
+}
+
+case "${1:-}" in
+    --status) status; exit 0 ;;
+    --install) ;;
+    '')
+        case "$(status)" in
+            none) echo "Aucune carte NVIDIA détectée. Les pilotes Intel et AMD sont déjà installés."; exit 0 ;;
+            nvidia-legacy) echo "Carte NVIDIA trop ancienne pour le pilote officiel d'Arch. Le pilote libre nouveau est utilisé."; exit 0 ;;
+        esac
+        echo "Carte NVIDIA compatible détectée." ;;
+    *) echo "Usage: nexora-drivers [--status | --install [--yes]]" >&2; exit 2 ;;
+esac
+
+[[ "$(status)" == nvidia-supported ]] || { echo "Aucune carte NVIDIA compatible : rien à installer." >&2; exit 1; }
+[[ ! -d "$live" ]] || { echo "Installe d'abord NEXORA sur le disque : un pilote ajouté au live disparaît au redémarrage." >&2; exit 1; }
+if [[ "${2:-}" != --yes ]]; then
+    read -rp "Installer le pilote NVIDIA ? [o/N] " answer
+    [[ "$answer" == [oOyY]* ]] || exit 0
+fi
+
+# The prebuilt module only fits the standard kernel; others need DKMS and
+# their headers.
+kernels=()
+for file in "$modules"/*/pkgbase; do
+    [[ -r "$file" ]] || continue
+    read -r kernel <"$file"
+    kernels+=("$kernel")
+done
+packages=(nvidia-utils nvidia-settings nvidia-prime)
+if [[ "${kernels[*]:-linux}" == linux ]]; then
+    packages+=(nvidia-open)
+else
+    packages+=(nvidia-open-dkms)
+    for kernel in "${kernels[@]}"; do packages+=("$kernel-headers"); done
+fi
+if grep -q '^\[multilib\]' "$pacman_conf"; then packages+=(lib32-nvidia-utils); fi
+
+run=(); (( EUID == 0 )) || run=(sudo)
+"${run[@]}" pacman -Syu --needed --noconfirm "${packages[@]}"
+echo "Pilote installé. Redémarre pour l'utiliser."

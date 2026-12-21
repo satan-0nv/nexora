@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Updates NEXORA, with a Timeshift snapshot first so it can be undone.
+#   nexora-update              snapshot, then update
+#   nexora-update --rollback   choose a snapshot and restore it
+#   nexora-update --list       show the snapshots
+set -euo pipefail
+
+live=/run/archiso
+[[ "${NEXORA_TEST:-0}" != 1 ]] || live="${NEXORA_LIVE_MARKER:-/nonexistent}"
+[[ ! -d "$live" ]] || { echo "Le live ne se met pas à jour. Installe d'abord NEXORA." >&2; exit 1; }
+run=(); (( EUID == 0 )) || run=(sudo)
+
+case "${1:-}" in
+    --rollback) exec "${run[@]}" timeshift --restore ;;
+    --list) exec "${run[@]}" timeshift --list ;;
+    '') ;;
+    *) echo "Usage: nexora-update [--rollback | --list]" >&2; exit 2 ;;
+esac
+
+echo "==> Sauvegarde du système (tes fichiers personnels n'en font pas partie)"
+if ! "${run[@]}" timeshift --create --scripted --comments "NEXORA avant mise à jour"; then
+    echo "La sauvegarde a échoué : tu ne pourras pas revenir en arrière." >&2
+    read -rp "Mettre à jour quand même ? [o/N] " answer
+    [[ "$answer" == [oOyY]* ]] || { echo "Mise à jour annulée."; exit 1; }
+fi
+
+echo "==> Mise à jour"
+if ! "${run[@]}" pacman -Syu; then
+    echo "La mise à jour a échoué. Pour revenir en arrière : nexora-update --rollback" >&2
+    exit 1
+fi
+if command -v flatpak >/dev/null 2>&1; then
+    flatpak update || echo "Les applications Flatpak n'ont pas été mises à jour." >&2
+fi
+if [[ ! -d "/usr/lib/modules/$(uname -r)" ]]; then
+    echo "Le noyau a changé : redémarre l'ordinateur."
+fi
+echo "Terminé. En cas de problème : nexora-update --rollback"

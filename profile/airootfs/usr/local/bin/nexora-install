@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# NEXORA installer. archinstall handles the disk, the base system and the user;
+# nexora-apply-target then turns that base into the running NEXORA edition.
+#   nexora-install            full installation
+#   nexora-install --resume   only the NEXORA part, on a system already in /mnt
+set -euo pipefail
+
+lib=/usr/local/lib/nexora
+target=/mnt
+
+if [[ ! -d /run/archiso ]]; then
+    echo "L'installateur ne fonctionne que depuis l'ISO live NEXORA." >&2
+    exit 1
+fi
+(( EUID == 0 )) || exec sudo -- "$0" "$@"
+
+edition="$(sed -n 's/^EDITION=//p' /etc/nexora/edition.conf)"
+case "$edition" in
+    lite|standard|full) ;;
+    *) echo "Édition inconnue dans /etc/nexora/edition.conf." >&2; exit 1 ;;
+esac
+
+resume=0
+[[ "${1:-}" != --resume ]] || resume=1
+
+if (( ! resume )); then
+    if mountpoint -q "$target"; then
+        echo "$target est déjà monté. Termine avec « nexora-install --resume »," >&2
+        echo "ou démonte-le (umount -R $target) pour recommencer." >&2
+        exit 1
+    fi
+    cat <<TEXT
+Installation de NEXORA ($edition)
+
+L'assistant suivant prépare le disque et le système de base.
+  - Choisis le disque avec soin : ce qu'il contient peut être effacé.
+  - Crée au moins un utilisateur avec les droits administrateur (sudo).
+  - Laisse « Profile » vide : NEXORA installe son propre bureau ensuite.
+
+TEXT
+    read -rp "Entrée pour continuer, Ctrl+C pour annuler. " _
+
+    config="$(mktemp)"
+    trap 'rm -f -- "$config"' EXIT
+    lang="$(sed -n 's/^LANG=\([A-Za-z_]*\).*/\1/p' /etc/locale.conf 2>/dev/null | head -n1)"
+    keymap="$(sed -n 's/^KEYMAP=\([A-Za-z0-9_-]*\).*/\1/p' /etc/vconsole.conf 2>/dev/null | head -n1)"
+    [[ "$lang" == *_* ]] || lang=en_US
+    cat >"$config" <<JSON
+{
+  "hostname": "nexora",
+  "kernels": ["linux"],
+  "locale_config": {"kb_layout": "${keymap:-us}", "sys_enc": "UTF-8", "sys_lang": "$lang"},
+  "network_config": {"type": "nm"},
+  "ntp": true,
+  "swap": {"enabled": true, "algorithm": "zstd"}
+}
+JSON
+    # archinstall offers to reboot when it is done, which would skip the NEXORA
+    # part. The shim only records that wish; this script reboots at the end.
+    PATH="$lib/shim:$PATH" archinstall --config "$config" || {
+        echo "archinstall a échoué. Rien de NEXORA n'a été installé." >&2
+        exit 1
+    }
+fi
+
+if ! mountpoint -q "$target" || [[ ! -s "$target/etc/fstab" || ! -x "$target/usr/bin/pacman" ]]; then
+    echo "Aucun système installé dans $target : installation annulée ou incomplète." >&2
+    exit 1
+fi
+
+if ! "$lib/apply-target" "$target" "$edition"; then
+    cat >&2 <<TEXT
+
+La partie NEXORA n'est pas terminée. Le système Arch de base est installé.
+Vérifie la connexion internet, puis relance : nexora-install --resume
+TEXT
+    exit 1
+fi
+
+case "$(nexora-drivers --status 2>/dev/null || true)" in
+    nvidia-supported)
+        read -rp "Carte NVIDIA récente détectée. Installer le pilote NVIDIA ? [O/n] " answer
+        if [[ "$answer" != [nN]* ]]; then
+            arch-chroot "$target" /usr/local/bin/nexora-drivers --install --yes \
+                || echo "Le pilote n'a pas été installé. Réessaie plus tard avec nexora-drivers." >&2
+        fi ;;
+    nvidia-legacy)
+        echo "Carte NVIDIA ancienne : le pilote libre nouveau est utilisé." ;;
+esac
+
+sync
+echo
+echo "NEXORA est installé. Retire l'ISO ou la clé USB au redémarrage."
+read -rp "Redémarrer maintenant ? [O/n] " answer
+[[ "$answer" == [nN]* ]] || systemctl reboot

@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=NEXORA Performance
-Comment=Choose a power profile supported by this device
-Exec=konsole -p tabtitle="NEXORA Performance" -e nexora-performance menu
-Icon=preferences-system-power
-Terminal=false
-Categories=Settings;System;

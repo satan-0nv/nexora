@@ -1,0 +1,17 @@
+[Unit]
+Description=NEXORA firewall (block incoming connections)
+DefaultDependencies=no
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+After=local-fs.target systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/nexora-firewall apply
+ExecReload=/usr/local/bin/nexora-firewall apply
+ExecStop=/usr/local/bin/nexora-firewall clear
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Update NEXORA
+Name[fr]=Mettre à jour NEXORA
+Exec=/usr/local/lib/nexora/run-in-terminal nexora-update
+Icon=system-software-update
+Terminal=false
+Categories=System;

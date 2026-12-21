@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to NEXORA
+Name[fr]=Bienvenue dans NEXORA
+Exec=/usr/local/bin/nexora-welcome
+Icon=nexora-logo
+Terminal=false
+Categories=System;
