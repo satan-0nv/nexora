@@ -1,12 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "nexora/hardware.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "nexora/sysfs.h"
 
 #define PS "/sys/class/power_supply"
+
+/*
+ * Real batteries stay many orders of magnitude below this (1e12 uWh = 1 MWh).
+ * Larger values are treated as invalid, which keeps every product and cast
+ * below in range even when the attribute files are hostile.
+ */
+#define NX_ATTR_LIMIT 1000000000000LL
 
 const char *nx_battery_status_name(nx_battery_status status)
 {
@@ -42,7 +50,8 @@ static long long read_ll_or(const char *supply, const char *attr, long long fall
 {
     long long value;
 
-    if (nx_read_attr_ll(&value, PS "/%s/%s", supply, attr) == NX_OK && value >= 0)
+    if (nx_read_attr_ll(&value, PS "/%s/%s", supply, attr) == NX_OK && value >= 0 &&
+        value <= NX_ATTR_LIMIT)
         return value;
     return fallback;
 }
@@ -80,10 +89,13 @@ static void read_battery(const char *supply, nx_battery *bat)
     if (nx_read_attr(text, sizeof(text), PS "/%s/status", supply) == NX_OK)
         bat->status = parse_status(text);
 
-    bat->capacity_pct = (int)read_ll_or(supply, "capacity", -1);
-    if (bat->capacity_pct > 100)
-        bat->capacity_pct = 100;
-    bat->cycle_count = (int)read_ll_or(supply, "cycle_count", -1);
+    {
+        long long capacity = read_ll_or(supply, "capacity", -1);
+        long long cycles = read_ll_or(supply, "cycle_count", -1);
+
+        bat->capacity_pct = capacity > 100 ? 100 : (int)capacity;
+        bat->cycle_count = cycles > INT_MAX ? -1 : (int)cycles;
+    }
 
     voltage = read_ll_or(supply, "voltage_min_design", -1);
     if (voltage < 0)
@@ -102,15 +114,22 @@ static void read_battery(const char *supply, nx_battery *bat)
     }
 
     /* Some firmware only reports energy, not the percentage. */
-    if (bat->capacity_pct < 0 && bat->energy_now_uwh >= 0 && bat->energy_full_uwh > 0)
-        bat->capacity_pct = (int)(bat->energy_now_uwh * 100 / bat->energy_full_uwh);
+    if (bat->capacity_pct < 0 && bat->energy_now_uwh >= 0 && bat->energy_full_uwh > 0) {
+        long long pct = bat->energy_now_uwh * 100 / bat->energy_full_uwh;
+
+        bat->capacity_pct = pct > 100 ? 100 : (int)pct;
+    }
 }
 
 int nx_battery_health_pct(const nx_battery *bat)
 {
     if (!bat || bat->energy_full_uwh < 0 || bat->energy_design_uwh <= 0)
         return -1;
-    return (int)(bat->energy_full_uwh * 100 / bat->energy_design_uwh);
+    {
+        long long pct = bat->energy_full_uwh * 100 / bat->energy_design_uwh;
+
+        return pct > 999 ? 999 : (int)pct;
+    }
 }
 
 nx_status nx_power_supply_scan(nx_power_supply_info *out)

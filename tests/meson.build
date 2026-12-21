@@ -20,6 +20,7 @@ unit_tests = [
   'test_hardware',
   'test_system',
   'test_power',
+  'test_hostile',
 ]
 
 foreach name : unit_tests

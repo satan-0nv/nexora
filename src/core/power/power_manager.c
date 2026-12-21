@@ -15,7 +15,6 @@
 #define PPD_SERVICE "net.hadess.PowerProfiles"
 #define PPD_PATH "/net/hadess/PowerProfiles"
 #define PPD_IFACE "net.hadess.PowerProfiles"
-#define BUS_TIMEOUT_US (5ULL * 1000 * 1000)
 
 int nx_power_backend_built(void)
 {

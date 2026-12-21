@@ -50,6 +50,17 @@ check 'bare: still exits cleanly and reports the missing CPU info' 'not availabl
 out="$(run laptop system)"
 check 'system: machine model' 'LENOVO ThinkPad X1 \(Notebook\)' "$out"
 
+# Hostile data must never reach the terminal as control characters.
+for command in hardware system; do
+    out="$(run hostile "$command")"
+    if grep -q "$(printf '\033')" <<<"$out" || grep -q "$(printf '\007')" <<<"$out"; then
+        echo "FAIL hostile $command output contains control characters" >&2
+        failed=1
+    else
+        printf 'ok   hostile %s output has no escape sequences\n' "$command"
+    fi
+done
+
 # Argument errors must fail, not silently succeed.
 if run laptop hardware --nope 2>/dev/null; then
     echo 'FAIL unknown option accepted' >&2

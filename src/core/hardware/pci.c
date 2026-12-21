@@ -90,7 +90,7 @@ static nx_status read_device(const char *slot, nx_pci_device *dev)
     dev->device_id = (unsigned)(device & 0xffffu);
     dev->class_code = (unsigned)(class_code & 0xffffffu);
 
-    if (nx_read_attr(uevent, sizeof(uevent), "/sys/bus/pci/devices/%s/uevent", slot) == NX_OK)
+    if (nx_read_attr_multi(uevent, sizeof(uevent), "/sys/bus/pci/devices/%s/uevent", slot) == NX_OK)
         uevent_value(uevent, "DRIVER", dev->driver, sizeof(dev->driver));
     return NX_OK;
 }
@@ -171,18 +171,10 @@ static nx_status resolve_from_file(const char *ids_path, nx_pci_device *devs, si
     if (!f)
         return nx_status_from_errno(errno);
 
-    while (fgets(line, sizeof(line), f)) {
-        size_t len = strlen(line);
+    while (nx_fgets_line(line, sizeof(line), f)) {
         unsigned id;
         char *name;
 
-        /* Drop the rest of an over-long line so it is not parsed as a new entry. */
-        if (len > 0 && line[len - 1] != '\n' && !feof(f)) {
-            int c;
-
-            while ((c = fgetc(f)) != EOF && c != '\n')
-                ;
-        }
         if (line[0] == '#' || line[0] == '\n')
             continue;
         if (line[0] == 'C' && line[1] == ' ')
@@ -197,6 +189,7 @@ static nx_status resolve_from_file(const char *ids_path, nx_pci_device *devs, si
             for (size_t i = 0; i < count; i++) {
                 if (devs[i].vendor_id == vendor) {
                     nx_strlcpy(devs[i].vendor_name, name, sizeof(devs[i].vendor_name));
+                    nx_clean(devs[i].vendor_name);
                     vendor_used = 1;
                 }
             }
@@ -205,8 +198,10 @@ static nx_status resolve_from_file(const char *ids_path, nx_pci_device *devs, si
                 continue;
             name = nx_trim(line + 5);
             for (size_t i = 0; i < count; i++) {
-                if (devs[i].vendor_id == vendor && devs[i].device_id == id)
+                if (devs[i].vendor_id == vendor && devs[i].device_id == id) {
                     nx_strlcpy(devs[i].device_name, name, sizeof(devs[i].device_name));
+                    nx_clean(devs[i].device_name);
+                }
             }
         }
     }

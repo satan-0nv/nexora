@@ -41,7 +41,7 @@ static nx_status parse_cpuinfo(nx_cpu_info *out)
     if (!f)
         return nx_status_from_errno(errno);
 
-    while (fgets(line, sizeof(line), f)) {
+    while (nx_fgets_line(line, sizeof(line), f)) {
         char *key, *value;
 
         if (!split_cpuinfo_line(line, &key, &value))
@@ -65,6 +65,9 @@ static nx_status parse_cpuinfo(nx_cpu_info *out)
 
     if (!out->model[0] && hardware[0])
         nx_strlcpy(out->model, hardware, sizeof(out->model));
+    /* /proc/cpuinfo text is displayed to users: no terminal escapes. */
+    nx_clean(out->vendor);
+    nx_clean(out->model);
     return out->logical_cpus > 0 ? NX_OK : NX_ERR_PARSE;
 }
 

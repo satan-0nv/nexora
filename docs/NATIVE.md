@@ -50,3 +50,21 @@ Sécurité (NEXORA Security Center/Monitor, pare-feu, AppArmor, auditd, USBGuard
 - Un Kill Switch n'est annoncé qu'après des tests de fuite IPv4/IPv6/DNS réels dans un environnement isolé.
 
 Chaque composant sera développé et testé séparément, dans l'ordre indiqué dans la feuille de route, sans fonctionnalité marquée terminée avant ses tests.
+
+## Revue de sécurité (2026-12-21)
+
+Aucun secret dans l'arbre ni dans l'historique git. Aucune faille d'exécution de code ou de corruption mémoire trouvée dans le code natif ; plusieurs défauts de robustesse corrigés, tous couverts par `tests/unit/test_hostile.c` (fixture générée dans `tests/stage-fixtures.sh`, exécutée sous ASan/UBSan et Valgrind en CI).
+
+Corrigé :
+- **Dépassements d'entiers signés (comportement indéfini)** dans `battery.c` (produits énergie×tension, `energy*100`, conversions `(int)`) et `system_info.c` (uptime `1e999` → conversion double→entier). Les valeurs hors plage vraisemblable (> 1e12) sont traitées comme inconnues.
+- **Injection de séquences d'échappement terminal** : nom de CPU, hostname, DMI, os-release, noms `pci.ids`, pilotes. Les caractères de contrôle sont remplacés par `?` à la lecture (`nx_read_attr`, `nx_clean`) ; un attribut n'est lu que sur sa première ligne, ce qui empêche de forger de fausses lignes dans la sortie.
+- **Lignes trop longues découpées en « fausses lignes »** (`/proc/cpuinfo`, `meminfo`, `os-release`) : `nx_fgets_line` jette le reste de la ligne.
+- **`NEXORA_SYSROOT`** : ignoré pour les processus set-uid (`secure_getenv`). Un futur service privilégié ne doit jamais l'accepter.
+- **`nexora-auto-performance.service`** (root, sans restriction) : durcissement systemd ajouté (`NoNewPrivileges`, `ProtectSystem=strict`, `RestrictAddressFamilies=AF_UNIX`, etc.). `MemoryDenyWriteExecute` volontairement omis car `powerprofilesctl` est un script Python. **Non testé en conditions réelles** (pas de démarrage de l'ISO possible ici).
+
+Constats non corrigés (décisions à prendre) :
+- **Live ISO : l'utilisateur `nexora-live` est en autologin avec `sudo` sans mot de passe** (`/etc/sudoers.d/10-nexora-live`). C'est voulu pour un live, mais cela équivaut à root pour quiconque accède à la session. Ces fichiers ne doivent jamais se retrouver sur un système installé ; le profil `archinstall` futur devra le vérifier.
+- `nexora-performance` (Bash) dépend de `powerprofilesctl`, qui est un script Python : Python reste donc requis dans le live tant que `nexora performance` ne le remplace pas.
+- Les actions GitHub de la CI sont référencées par tag (`@v4`), pas par SHA : un tag déplacé exécuterait du code tiers. À épingler par SHA.
+- `scripts/publish-github.*` font `git add -A` : tout fichier non ignoré (clé, `.env`) serait publié. Le `.gitignore` est minimal.
+- Les octets 0x80–0xFF (UTF-8 valide ou non) ne sont pas filtrés ; les contrôles C1 8 bits ne concernent que de rares terminaux non UTF-8.

@@ -43,13 +43,14 @@ nx_status nx_os_release_get(const char *path, const char *key, char *buf, size_t
     if (!f)
         return nx_status_from_errno(errno);
 
-    while (fgets(line, sizeof(line), f)) {
+    while (nx_fgets_line(line, sizeof(line), f)) {
         char *value;
 
         if (strncmp(line, key, key_len) != 0 || line[key_len] != '=')
             continue;
         value = nx_trim(line + key_len + 1);
         unquote(value, buf, size);
+        nx_clean(buf);
         st = NX_OK;
         break;
     }
@@ -91,7 +92,8 @@ static long long read_uptime(void)
         return -1;
     errno = 0;
     seconds = strtod(text, &end);
-    if (errno != 0 || end == text || seconds < 0)
+    /* Also rejects NaN; avoids undefined double -> integer conversion. */
+    if (errno != 0 || end == text || !(seconds >= 0.0 && seconds <= 1e12))
         return -1;
     return (long long)seconds;
 }

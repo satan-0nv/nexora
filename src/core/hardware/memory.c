@@ -56,7 +56,7 @@ nx_status nx_memory_detect(nx_memory_info *out)
     if (!f)
         return nx_status_from_errno(errno);
 
-    while (fgets(line, sizeof(line), f)) {
+    while (nx_fgets_line(line, sizeof(line), f)) {
         char *colon = strchr(line, ':');
         unsigned long long value;
 

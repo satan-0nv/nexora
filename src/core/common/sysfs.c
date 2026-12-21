@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#define _GNU_SOURCE /* secure_getenv */
 #include "nexora/sysfs.h"
 
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,10 +35,19 @@ static void set_root_string(const char *root)
     g_root_ready = 1;
 }
 
+static const char *trusted_getenv(const char *name)
+{
+#ifdef __GLIBC__
+    return secure_getenv(name);
+#else
+    return getenv(name);
+#endif
+}
+
 void nx_set_root(const char *root)
 {
     if (!root || !*root)
-        root = getenv("NEXORA_SYSROOT");
+        root = trusted_getenv("NEXORA_SYSROOT");
     set_root_string(root);
 }
 
@@ -76,6 +87,18 @@ nx_status nx_path(char *buf, size_t size, const char *fmt, ...)
     return st;
 }
 
+void nx_clean(char *s)
+{
+    if (!s)
+        return;
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+
+        if (c < 0x20 || c == 0x7f)
+            *s = '?';
+    }
+}
+
 static void rstrip(char *s)
 {
     size_t len = strlen(s);
@@ -101,9 +124,20 @@ nx_status nx_read_file(const char *path, char *buf, size_t size)
     fclose(f);
     if (failed)
         return NX_ERR_IO;
-    buf[n] = '\0';
+    buf[n] = '\0'; /* a NUL inside the data ends the string early */
     rstrip(buf);
     return NX_OK;
+}
+
+/* Keeps newlines (multi-line files such as uevent), neutralises other controls. */
+static void clean_keep_newlines(char *s)
+{
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+
+        if ((c < 0x20 && c != '\n') || c == 0x7f)
+            *s = '?';
+    }
 }
 
 NX_PRINTF(3, 0)
@@ -117,10 +151,13 @@ static nx_status vread_attr(char *buf, size_t size, const char *fmt, va_list ap)
             buf[0] = '\0';
         return st;
     }
-    return nx_read_file(path, buf, size);
+    st = nx_read_file(path, buf, size);
+    if (st == NX_OK)
+        clean_keep_newlines(buf);
+    return st;
 }
 
-nx_status nx_read_attr(char *buf, size_t size, const char *fmt, ...)
+nx_status nx_read_attr_multi(char *buf, size_t size, const char *fmt, ...)
 {
     va_list ap;
     nx_status st;
@@ -128,6 +165,20 @@ nx_status nx_read_attr(char *buf, size_t size, const char *fmt, ...)
     va_start(ap, fmt);
     st = vread_attr(buf, size, fmt, ap);
     va_end(ap);
+    return st;
+}
+
+nx_status nx_read_attr(char *buf, size_t size, const char *fmt, ...)
+{
+    va_list ap;
+    nx_status st;
+    char *eol;
+
+    va_start(ap, fmt);
+    st = vread_attr(buf, size, fmt, ap);
+    va_end(ap);
+    if (st == NX_OK && (eol = strchr(buf, '\n')) != NULL)
+        *eol = '\0'; /* first line only */
     return st;
 }
 
@@ -255,6 +306,22 @@ void nx_dirlist_free(nx_dirlist *list)
     free(list->names);
     list->names = NULL;
     list->count = 0;
+}
+
+char *nx_fgets_line(char *buf, size_t size, FILE *f)
+{
+    size_t len;
+
+    if (!buf || size < 2 || !f || !fgets(buf, (int)(size > INT_MAX ? INT_MAX : size), f))
+        return NULL;
+    len = strlen(buf);
+    if (len > 0 && buf[len - 1] != '\n') {
+        int c;
+
+        while ((c = fgetc(f)) != EOF && c != '\n')
+            ;
+    }
+    return buf;
 }
 
 char *nx_strdup(const char *s)

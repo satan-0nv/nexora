@@ -29,7 +29,7 @@ static void find_drm_card(nx_gpu *gpu, const nx_dirlist *cards)
 
         if (!is_card_node(cards->names[i]))
             continue;
-        if (nx_read_attr(uevent, sizeof(uevent), "/sys/class/drm/%s/device/uevent",
+        if (nx_read_attr_multi(uevent, sizeof(uevent), "/sys/class/drm/%s/device/uevent",
                          cards->names[i]) != NX_OK)
             continue;
         slot = strstr(uevent, "PCI_SLOT_NAME=");
