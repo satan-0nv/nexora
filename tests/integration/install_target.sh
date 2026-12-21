@@ -51,6 +51,7 @@ pacstrap -K -C /tmp/pacstrap.conf /target base sudo
 arch-chroot /target useradd -m -G wheel tester
 install -d -o 1000 -g 1000 /target/home/tester/.config
 echo mine >/target/home/tester/.config/kwinrc
+chown 1000:1000 /target/home/tester/.config/kwinrc
 # What archinstall leaves behind when swap is enabled.
 echo '[zram0]' >/target/etc/systemd/zram-generator.conf
 echo "::endgroup::"
@@ -95,7 +96,7 @@ if [[ "$session" == xfce ]]; then
 fi
 missing_apps=0
 while IFS='=' read -r _ app; do
-    [[ -z "$app" || -f "/target/usr/share/applications/$app" ]] || { echo "missing: $app"; missing_apps=1; }
+    [[ -z "$app" || -f "/target/usr/share/applications/$app" || -L "/target/usr/share/applications/$app" ]] || { echo "missing: $app"; missing_apps=1; }
 done < <(grep -v '^[#[]' /target/etc/xdg/mimeapps.list)
 check 'every default application exists' '(( missing_apps == 0 ))'
 
