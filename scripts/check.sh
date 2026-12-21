@@ -5,7 +5,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 shell_files=(scripts/*.sh profile/airootfs/usr/local/bin/nexora-performance profile/airootfs/usr/local/lib/nexora/create-live-user
-             profile/layers/*/airootfs/usr/local/bin/* tests/stage-fixtures.sh tests/integration/cli_fixtures.sh tests/integration/live_user.sh)
+             profile/layers/*/airootfs/usr/local/bin/* tests/stage-fixtures.sh tests/integration/cli_fixtures.sh tests/integration/live_user.sh tests/integration/customize.sh)
 for file in "${shell_files[@]}"; do
     bash -n "$file"
     printf 'OK shell syntax: %s\n' "$file"
@@ -15,7 +15,7 @@ done
 source "$ROOT/scripts/editions.sh"
 
 check_package_lists() {
-    local list bad edition packages entry
+    local list edition packages entry
     for list in profile/packages.x86_64 profile/layers/*/packages.x86_64; do
         awk -v file="$list" '
             { sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
@@ -54,6 +54,9 @@ else
 fi
 
 "$ROOT/scripts/check-build-profile.sh"
+
+bash tests/integration/customize.sh profile/layers/xfce/airootfs/usr/local/bin/nexora-customize \
+    profile/layers/xfce-modern/airootfs/usr/share/nexora/layouts/dock.xml
 
 bash tests/integration/live_user.sh profile/airootfs/usr/local/lib/nexora/create-live-user
 

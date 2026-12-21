@@ -31,3 +31,6 @@ xfce4-notifyd
 # Theme (xorg-xrandr lets the wallpaper helper find every monitor)
 materia-gtk-theme
 xorg-xrandr
+
+# Dialogs of the nexora-customize tool
+yad

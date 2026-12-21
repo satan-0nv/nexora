@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Customize NEXORA
+Name[fr]=Personnaliser NEXORA
+Comment=Taskbars, colors, wallpaper, effects and every setting
+Comment[fr]=Barres, couleurs, fond d'écran, effets et tous les réglages
+Exec=/usr/local/bin/nexora-customize
+Icon=nexora-logo
+Terminal=false
+Categories=Settings;

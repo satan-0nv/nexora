@@ -2,6 +2,10 @@ name: Build ISO
 
 on:
   workflow_dispatch:
+    inputs:
+      editions:
+        description: 'JSON list of editions to build'
+        default: '["lite", "standard", "full"]'
   push:
     branches: [iso-build]
 
@@ -16,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: [lite, standard, full]
+        edition: ${{ fromJSON(inputs.editions || '["lite", "standard", "full"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 

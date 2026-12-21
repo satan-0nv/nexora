@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# NEXORA customization menu for the XFCE editions: taskbar layout, dark or
+# light colors, effects, wallpaper, and shortcuts to every XFCE setting.
+#
+# It only changes files of the current user (~/.config). Nothing is locked:
+# every choice made here can also be changed in the normal XFCE settings.
+set -euo pipefail
+
+title="Personnaliser NEXORA"
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+channels="$config/xfce4/xfconf/xfce-perchannel-xml"
+default_panel=/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+layouts=/usr/share/nexora/layouts
+backup="$config/nexora/xfce4-panel.backup.xml"
+
+if ! command -v yad >/dev/null 2>&1; then
+    exec xfce4-settings-manager
+fi
+
+error() { yad --title="$title" --image=dialog-error --text="$1" --button=OK:0 --center || true; }
+
+set_value() {
+    local channel="$1" property="$2" type="$3" value="$4"
+    xfconf-query -c "$channel" -p "$property" -s "$value" 2>/dev/null \
+        || xfconf-query -c "$channel" -p "$property" -n -t "$type" -s "$value"
+}
+
+# Waits up to 5 seconds for a program of this user to exit.
+wait_gone() {
+    local _
+    for _ in {1..25}; do
+        pgrep -u "$(id -u)" -x "$1" >/dev/null 2>&1 || return 0
+        sleep 0.2
+    done
+    return 1
+}
+
+# The settings daemon keeps the panel configuration in memory and would write
+# it back over the new file, so stop the panel and the daemon before replacing
+# it. The daemon restarts by itself when a program needs it.
+apply_layout() {
+    local source="$1" previous="$channels/xfce4-panel.xml"
+    [[ -r "$source" ]] || { error "Disposition introuvable : $source"; return 0; }
+    xfce4-panel --quit >/dev/null 2>&1 || true
+    if ! wait_gone xfce4-panel; then
+        error "La barre des tâches ne s'est pas arrêtée. Rien n'a été modifié."
+        return 0
+    fi
+    pkill -u "$(id -u)" -x xfconfd 2>/dev/null || true
+    wait_gone xfconfd || true
+    mkdir -p -- "$channels" "${backup%/*}"
+    # Restoring the backup swaps it with the current layout.
+    local new
+    new="$(mktemp "$channels/.xfce4-panel.XXXXXX")"
+    cp -- "$source" "$new"
+    if [[ -f "$previous" ]]; then cp -- "$previous" "$backup"; fi
+    mv -f -- "$new" "$previous"
+    nohup xfce4-panel >/dev/null 2>&1 &
+}
+
+choose_layout() {
+    local rows=("$default_panel" "NEXORA (par défaut)") file choice
+    for file in "$layouts"/*.xml; do
+        [[ -r "$file" ]] || continue
+        case "${file##*/}" in
+            classic.xml) rows+=("$file" "Classique : menu à gauche, fenêtres avec leur nom") ;;
+            dock.xml) rows+=("$file" "Dock : barre en haut et dock centré en bas") ;;
+            *) rows+=("$file" "${file##*/}") ;;
+        esac
+    done
+    if [[ -f "$backup" ]]; then rows+=("$backup" "Revenir à ma disposition précédente"); fi
+    choice="$(yad --title="$title" --list --center --width=520 --height=320 --no-headers \
+        --text="Choisis la disposition des barres. L'actuelle est sauvegardée." \
+        --column=fichier:HD --column=Disposition --print-column=1 --separator="" \
+        "${rows[@]}")" || return 0
+    if [[ -n "$choice" ]]; then apply_layout "$choice"; fi
+}
+
+apply_colors() {
+    local theme="$1" icons="$2" dark="$3"
+    set_value xsettings /Net/ThemeName string "$theme"
+    set_value xsettings /Net/IconThemeName string "$icons"
+    set_value xfwm4 /general/theme string "$theme"
+    set_value xfce4-panel /panels/dark-mode bool "$dark"
+}
+
+toggle_effects() {
+    local current
+    current="$(xfconf-query -c xfwm4 -p /general/use_compositing 2>/dev/null || echo false)"
+    if [[ "$current" == true ]]; then
+        set_value xfwm4 /general/use_compositing bool false
+    else
+        set_value xfwm4 /general/use_compositing bool true
+    fi
+}
+
+while true; do
+    action="$(yad --title="$title" --window-icon=nexora-logo --list --center --width=560 --height=460 --no-headers \
+        --text="<b>Tout est modifiable.</b> Choisis ce que tu veux changer." \
+        --column=action:HD --column=:IMG --column=Réglage --print-column=1 --separator="" \
+        layout   preferences-desktop        "Disposition des barres des tâches" \
+        panel    xfce4-panel                "Modifier la barre : ajouter, retirer, déplacer" \
+        dark     weather-clear-night        "Couleurs sombres" \
+        light    weather-clear              "Couleurs claires" \
+        wall     preferences-desktop-wallpaper "Fond d'écran et icônes du bureau" \
+        effects  preferences-system-windows "Activer ou couper les effets (ombres, transparence)" \
+        theme    preferences-desktop-theme  "Thèmes, icônes et polices" \
+        windows  preferences-system-windows "Bords et comportement des fenêtres" \
+        keys     preferences-desktop-keyboard "Raccourcis clavier" \
+        all      preferences-system         "Tous les réglages du système" \
+        --button="Fermer:1" --button="Ouvrir:0")" || exit 0
+    case "$action" in
+        layout) choose_layout ;;
+        panel) xfce4-panel --preferences ;;
+        dark) apply_colors Materia-dark-compact Papirus-Dark true ;;
+        light) apply_colors Materia-light-compact Papirus-Light false ;;
+        wall) xfdesktop-settings ;;
+        effects) toggle_effects ;;
+        theme) xfce4-appearance-settings ;;
+        windows) xfwm4-settings ;;
+        keys) xfce4-keyboard-settings ;;
+        all) xfce4-settings-manager ;;
+        *) exit 0 ;;
+    esac || error "Ce réglage n'a pas pu être ouvert ou appliqué."
+done

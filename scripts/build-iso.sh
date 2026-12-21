@@ -102,6 +102,7 @@ executables=(
     /usr/local/lib/nexora/create-live-user
     /usr/local/bin/nexora-performance
     /usr/local/bin/nexora-xfce-wallpaper
+    /usr/local/bin/nexora-customize
     /usr/local/bin/nexora-plasma-firstrun
 )
 {

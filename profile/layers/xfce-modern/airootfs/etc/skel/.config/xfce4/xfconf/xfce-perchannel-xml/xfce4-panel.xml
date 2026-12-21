@@ -65,6 +65,7 @@
         <value type="string" value="xfce4-terminal.desktop"/>
         <value type="string" value="org.xfce.mousepad.desktop"/>
         <value type="string" value="nexora-performance.desktop"/>
+        <value type="string" value="nexora-customize.desktop"/>
         <value type="string" value="nexora-installer.desktop"/>
       </property>
     </property>
