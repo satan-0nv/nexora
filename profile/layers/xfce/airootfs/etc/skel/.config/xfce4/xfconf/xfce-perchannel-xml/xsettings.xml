@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- NEXORA look for XFCE: dark Materia theme, Papirus icons, Inter font. -->
+<!-- NEXORA look for XFCE: dark Orchis theme, Papirus icons, Inter font. -->
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
-    <property name="ThemeName" type="string" value="Materia-dark-compact"/>
+    <property name="ThemeName" type="string" value="Orchis-Dark"/>
     <property name="IconThemeName" type="string" value="Papirus-Dark"/>
     <property name="EnableEventSounds" type="bool" value="false"/>
     <property name="EnableInputFeedbackSounds" type="bool" value="false"/>

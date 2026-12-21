@@ -1,0 +1,14 @@
+/* NEXORA accent colour and taskbar. Yours to edit or delete. */
+@define-color theme_selected_bg_color #8b5cf6;
+@define-color accent_color #a78bfa;
+@define-color accent_bg_color #8b5cf6;
+
+.xfce4-panel button {
+    border-radius: 10px;
+    margin: 3px 1px;
+    padding: 2px 6px;
+    transition: none;
+}
+.xfce4-panel button:hover { background-color: rgba(255, 255, 255, 0.10); }
+.xfce4-panel button:checked { background-color: rgba(139, 92, 246, 0.35); }
+.xfce4-panel label { font-weight: 500; }

@@ -14,10 +14,14 @@
 
 ## 2.1.0 — expérience d'installation
 
-- [ ] Profil `archinstall` NEXORA dédié pour installer les paquets de base sur le système cible.
-- [ ] Vérifications post-installation et assistant de première configuration.
-- [ ] Politique de pilotes NVIDIA clairement documentée selon les familles de GPU.
-- [ ] Tests de mise à jour et de récupération.
+- [x] Installateur NEXORA : `archinstall` pour la base, puis l'édition choisie (testé en conteneur).
+- [ ] Installation complète sur disque et premier démarrage (VM puis vrai PC).
+- [x] Écran de bienvenue, langue et clavier (testés avec des programmes simulés).
+- [x] Pilotes NVIDIA selon la famille de GPU ; [ ] essai sur une vraie carte.
+- [x] Mise à jour avec sauvegarde préalable ; [ ] restauration réelle d'une sauvegarde.
+- [x] Pare-feu nftables (règles chargées par un vrai noyau en CI).
+- [x] Mode jeu facultatif ; [ ] essai d'un jeu.
+- [x] Outils du dépôt signé ; [ ] clé de signature et hébergement public.
 
 ## 2.2.0 — intégration matérielle
 

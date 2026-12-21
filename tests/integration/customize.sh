@@ -58,7 +58,7 @@ STUB_PANEL_STUCK=1 run layout "$layout" close close
 check 'nothing changes when the panel does not stop' '[[ "$(cat "$panel")" == original ]]'
 
 run light close
-check 'light colors' 'grep -q "ThemeName -s Materia-light-compact" "$LOG"'
+check 'light colors' 'grep -q "ThemeName -s Orchis-Light" "$LOG"'
 run all close
 check 'opens the full settings' 'grep -q "^xfce4-settings-manager" "$LOG"'
 

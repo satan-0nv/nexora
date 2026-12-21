@@ -1,0 +1,14 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DontCheckDefaultBrowser": true,
+    "Preferences": {
+      "dom.ipc.processPrelaunch.enabled": { "Value": false, "Status": "default" },
+      "dom.ipc.processCount": { "Value": 4, "Status": "default" },
+      "dom.ipc.processCount.webIsolated": { "Value": 1, "Status": "default" },
+      "browser.cache.disk.smart_size.enabled": { "Value": false, "Status": "default" },
+      "browser.cache.disk.capacity": { "Value": 131072, "Status": "default" },
+      "browser.sessionstore.interval": { "Value": 60000, "Status": "default" }
+    }
+  }
+}

@@ -16,5 +16,10 @@ apply plasma-apply-colorscheme BreezeDark
 apply plasma-apply-desktoptheme breeze-dark
 apply plasma-apply-cursortheme capitaine-cursors
 
+# Blur is drawn by the processor in a virtual machine and slows everything.
+if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt --quiet --vm; then
+    apply kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled --type bool false
+fi
+
 mkdir -p -- "${marker%/*}"
 : >"$marker"

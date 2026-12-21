@@ -129,6 +129,26 @@ jobs:
           docker run --rm --privileged -v "$PWD:/src:ro" -v /target:/target archlinux:latest \
             bash /src/tests/integration/install_target.sh "${{ matrix.edition }}"
 
+      # XFCE editions: open the installed desktop, measure it, photograph it.
+      - name: Open the desktop
+        if: matrix.edition != 'full'
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          max=450; [ "$EDITION" = lite ] && max=350
+          sudo tar -C /target --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./var/cache/pacman -c . | docker import - nexora-target
+          mkdir -p shots
+          docker run --rm --privileged --shm-size 1g -v "$PWD:/src:ro" -v "$PWD/shots:/shots" nexora-target \
+            /usr/bin/bash /src/tests/integration/desktop_session.sh "$EDITION" "$max"
+
+      - name: Screenshots
+        if: always() && matrix.edition != 'full'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots-${{ matrix.edition }}
+          path: shots/
+          retention-days: 7
+
   old-toolchain:
     name: Ubuntu 22.04 (Meson 0.61, GCC 11)
     runs-on: ubuntu-22.04

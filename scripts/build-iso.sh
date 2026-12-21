@@ -119,6 +119,11 @@ set_profile_value iso_application "NEXORA Linux Live/Install Image (${EDITION})"
 set_profile_value iso_version 2.0.0
 set_profile_value install_dir nexora
 
+# The live system reads every program from this compressed image. zstd unpacks
+# several times faster than the default xz, for a slightly larger ISO.
+grep -q '^airootfs_image_tool_options=' "$profiledef" || { echo "Could not set the image compression in $profiledef" >&2; exit 1; }
+printf "\nairootfs_image_type=squashfs\nairootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '512K')\n" >> "$profiledef"
+
 executables=(/usr/bin/nexora)
 while IFS= read -r path; do
     executables+=("${path#"$BUILD_PROFILE/airootfs"}")
@@ -134,6 +139,18 @@ done < <(find "$BUILD_PROFILE/airootfs/usr/local/bin" "$BUILD_PROFILE/airootfs/u
     printf ')\n'
 } >> "$profiledef"
 
+# releng is a rescue image: it starts servers and a second and third network
+# manager. NetworkManager alone runs the network here; the rest only costs
+# memory and boot time, and an SSH server has no place on a desktop.
+UNITS="$BUILD_PROFILE/airootfs/etc/systemd/system"
+for unit in cloud-init.target.wants dbus-org.freedesktop.ModemManager1.service dbus-org.freedesktop.network1.service \
+            multi-user.target.wants/{choose-mirror,iwd,livecd-talk,ModemManager,sshd,systemd-networkd}.service \
+            network-online.target.wants/systemd-networkd-wait-online.service \
+            sockets.target.wants/{pcscd,systemd-networkd}.socket \
+            sysinit.target.wants/systemd-time-wait-sync.service; do
+    rm -rf -- "${UNITS:?}/$unit"
+done
+
 WANTS="$BUILD_PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
 mkdir -p "$WANTS"
 for service in NetworkManager.service bluetooth.service "$DISPLAY_MANAGER.service" power-profiles-daemon.service nexora-live-user.service nexora-auto-performance.service nexora-firewall.service; do
@@ -147,6 +164,7 @@ done
 # A live system writes into RAM, and archiso caps that space at 256 MB: a
 # browser cache or one installed package fills it and applications crash. Raise
 # the cap to half of the RAM on every boot entry (it is only used as needed).
+# copytoram=n: by default a USB boot also copies the whole image into memory.
 boot_configs=()
 for dir in syslinux grub efiboot/loader/entries; do
     [[ -d "$BUILD_PROFILE/$dir" ]] || continue
@@ -155,7 +173,7 @@ for dir in syslinux grub efiboot/loader/entries; do
     done < <(grep -rl 'archisobasedir=' "$BUILD_PROFILE/$dir" || true)
 done
 (( ${#boot_configs[@]} )) || { echo "No boot entry found in the releng profile; cannot set cow_spacesize." >&2; exit 1; }
-sed -i -E '/archisobasedir=/ s/archisobasedir=/cow_spacesize=50% archisobasedir=/' "${boot_configs[@]}"
+sed -i -E '/archisobasedir=/ s/archisobasedir=/cow_spacesize=50% copytoram=n archisobasedir=/' "${boot_configs[@]}"
 
 bash -n "$BUILD_PROFILE/profiledef.sh"
 mkarchiso -v -r -w "$WORK_DIR" -o "$OUT_DIR" "$BUILD_PROFILE"

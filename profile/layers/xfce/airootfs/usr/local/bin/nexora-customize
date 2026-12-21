@@ -112,8 +112,8 @@ while true; do
     case "$action" in
         layout) choose_layout ;;
         panel) xfce4-panel --preferences ;;
-        dark) apply_colors Materia-dark-compact Papirus-Dark true ;;
-        light) apply_colors Materia-light-compact Papirus-Light false ;;
+        dark) apply_colors Orchis-Dark Papirus-Dark true ;;
+        light) apply_colors Orchis-Light Papirus-Light false ;;
         wall) xfdesktop-settings ;;
         effects) toggle_effects ;;
         theme) xfce4-appearance-settings ;;

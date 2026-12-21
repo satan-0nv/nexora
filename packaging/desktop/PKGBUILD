@@ -39,7 +39,7 @@ _install_edition() {
 
 package_nexora-desktop-lite() {
     pkgdesc='NEXORA Lite: light XFCE desktop settings and tools'
-    depends=('nexora' 'xfce4-panel' 'lightdm' 'yad' 'nftables')
+    depends=('nexora' 'xfce4-panel' 'xfce4-docklike-plugin' 'lightdm' 'yad' 'nftables')
     provides=('nexora-desktop'); conflicts=('nexora-desktop')
     _install_edition lite
 }

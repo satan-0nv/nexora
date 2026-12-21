@@ -17,15 +17,15 @@ pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon s
 useradd -m builder
 cp -r "$src" /home/builder/src
 chown -R builder: /home/builder/src
-runuser -u builder -- /home/builder/src/scripts/build-packages.sh
+runuser -u builder -- bash /home/builder/src/scripts/build-packages.sh
 echo "::endgroup::"
 
 echo "::group::Signed repository"
 as_builder() { runuser -u builder -- env HOME=/home/builder "$@"; }
-check 'an unsigned repository is refused' '! as_builder /home/builder/src/scripts/build-repo.sh 2>/dev/null'
+check 'an unsigned repository is refused' '! as_builder bash /home/builder/src/scripts/build-repo.sh 2>/dev/null'
 as_builder gpg --batch --passphrase '' --quick-gen-key 'NEXORA throwaway test key' ed25519 sign 1d
 key="$(as_builder gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
-as_builder NEXORA_GPG_KEY="$key" /home/builder/src/scripts/build-repo.sh
+as_builder NEXORA_GPG_KEY="$key" bash /home/builder/src/scripts/build-repo.sh
 cp -r /home/builder/src/out/repo /srv/repo
 pacman-key --init
 pacman-key --populate archlinux
@@ -87,7 +87,7 @@ if [[ "$session" == xfce ]]; then
         for plugin in $(sed -n "s/.*name=\"plugin-[0-9]*\" type=\"string\" value=\"\([a-z-]*\)\".*/\1/p" "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" /target/usr/share/nexora/layouts/*.xml 2>/dev/null | sort -u); do
             [[ -f "/target/usr/share/xfce4/panel/plugins/$plugin.desktop" ]] || { echo "missing plugin: $plugin"; missing=1; }
         done; (( missing == 0 ))'
-    check 'theme, icons and cursor exist' '[[ -d /target/usr/share/themes/Materia-dark-compact && -d /target/usr/share/icons/Papirus-Dark && -d /target/usr/share/icons/capitaine-cursors ]]'
+    check 'theme, icons and cursor exist' '[[ -d /target/usr/share/themes/Orchis-Dark/xfwm4 && -d /target/usr/share/themes/Orchis-Light/xfwm4 && -d /target/usr/share/icons/Papirus-Dark && -d /target/usr/share/icons/capitaine-cursors ]]'
 fi
 missing_apps=0
 while IFS='=' read -r _ app; do
@@ -96,7 +96,7 @@ done < <(grep -v '^[#[]' /target/etc/xdg/mimeapps.list)
 check 'every default application exists' '(( missing_apps == 0 ))'
 
 echo "--- firewall, drivers and gaming packages"
-check 'the kernel accepts the firewall rules' 'in_target /usr/local/bin/nexora-firewall apply && nft list table inet nexora | grep -q "policy drop"'
+check 'the kernel accepts the firewall rules' 'in_target /usr/local/bin/nexora-firewall apply && nft list table inet nexora | grep "policy drop" >/dev/null'
 check 'the rules can be applied twice' 'in_target /usr/local/bin/nexora-firewall apply'
 check 'the firewall can be removed' 'in_target /usr/local/bin/nexora-firewall clear && ! nft list table inet nexora 2>/dev/null'
 sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /target/etc/pacman.conf

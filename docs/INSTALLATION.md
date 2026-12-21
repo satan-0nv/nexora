@@ -1,21 +1,36 @@
 # Installation et premier démarrage
 
-1. Démarrer l'ISO NEXORA en machine virtuelle avant de l'utiliser sur une vraie machine.
-2. Dans le bureau XFCE live, ouvrir **Install NEXORA Linux**.
-3. L'assistant `archinstall` s'ouvre dans un terminal. Choisir le disque, le système de fichiers, la langue, le fuseau horaire, le réseau, le compte utilisateur et le chargeur de démarrage avec attention. Dans **Profile**, choisir **Desktop → XFCE4**. Dans **Additional packages**, ajouter `firefox thunar mousepad xfce4-terminal file-roller ristretto xfce4-screenshooter evince galculator parole pavucontrol xfce4-taskmanager thunar-archive-plugin git power-profiles-daemon`.
-4. Vérifier deux fois le disque cible : l'installation peut effacer les partitions sélectionnées.
-5. Redémarrer sur le système installé et vérifier le réseau, l'audio, le GPU et les mises à jour.
+> L'installation est testée dans un conteneur Arch en CI (paquets, services, réglages, pare-feu). Le partitionnement, le chargeur de démarrage et le premier démarrage ne le sont pas : essaie d'abord dans une machine virtuelle et sauvegarde tes données.
 
-Firefox, les applications XFCE par défaut, Git et XFCE sont prévus dans l'image live. L'assistant ne copie pas automatiquement tous les paquets du système live vers le système installé : il faut donc sélectionner XFCE4 et la liste de paquets ci-dessus. Vérifier le résumé avant de confirmer l'installation.
+1. Démarrer l'ISO de l'édition voulue. L'écran **Bienvenue dans NEXORA** permet de choisir la langue et le clavier.
+2. Se connecter à internet : les paquets sont téléchargés pendant l'installation.
+3. Ouvrir **Installer NEXORA Linux**. L'assistant `archinstall` prépare le disque et le système de base :
+   - vérifier deux fois le disque cible, son contenu peut être effacé ;
+   - choisir le chargeur de démarrage et créer un utilisateur administrateur (sudo) ;
+   - laisser **Profile** vide, NEXORA installe son propre bureau ensuite.
+4. À la fin d'`archinstall`, l'installateur ajoute automatiquement l'édition NEXORA : bureau, applications, thème, outils et services. Une carte NVIDIA récente est détectée et son pilote proposé.
+5. Redémarrer sans l'ISO.
 
-## Profils d'énergie après installation
+Si la connexion coupe pendant l'étape 4, relancer depuis le live : `nexora-install --resume`.
 
-Après avoir ajouté `power-profiles-daemon` dans `archinstall`, activer son service sur le système installé :
+## Outils du système installé
 
-```bash
-sudo systemctl enable --now power-profiles-daemon.service
-powerprofilesctl list
-powerprofilesctl set balanced
-```
+| Commande | Rôle |
+|---|---|
+| `nexora-welcome` | Écran de bienvenue, accès à tous les outils |
+| `nexora-customize` | Barres, couleurs, effets (éditions XFCE) |
+| `nexora-language fr` | Langue et clavier (`--list` pour les choix) |
+| `nexora-update` | Sauvegarde Timeshift, puis mise à jour |
+| `nexora-update --rollback` | Restaurer une sauvegarde |
+| `nexora-drivers` | Pilote NVIDIA (GTX 16xx / RTX 20xx et plus récent) |
+| `nexora-gaming` | Steam, Proton, GameMode, MangoHud, Gamescope (facultatif) |
+| `nexora-firewall status` | État du pare-feu |
+| `nexora-firewall allow 22/tcp` | Ouvrir un port (`deny` pour le refermer) |
 
-Tu peux remplacer `balanced` par `performance` ou `power-saver` lorsque le matériel expose ces profils. Le menu **NEXORA Performance** de l'ISO live permet aussi un réglage temporaire ; le basculement automatique en fonction du secteur n'est pas encore implémenté pour le système installé.
+Le pare-feu bloque les connexions entrantes et laisse sortir tout le trafic. Pour KDE Connect : `nexora-firewall allow 1714-1764/tcp` et `nexora-firewall allow 1714-1764/udp`.
+
+Les sauvegardes prennent de la place : supprimer les anciennes dans Timeshift. Elles ne contiennent pas les fichiers personnels et ne remplacent pas une sauvegarde sur un autre disque.
+
+## Dépôt de paquets NEXORA
+
+`scripts/build-packages.sh` construit les paquets et `NEXORA_GPG_KEY=<empreinte> scripts/build-repo.sh` en fait un dépôt signé dans `out/repo`. Aucun dépôt n'est en ligne pour l'instant : il faut une clé de signature, à garder hors du dépôt git, et un hébergement public. Ensuite, sur un PC NEXORA : `nexora-repo https://adresse nexora.asc EMPREINTE`. Les signatures restent obligatoires.

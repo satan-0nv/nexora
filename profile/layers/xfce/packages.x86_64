@@ -27,9 +27,10 @@ xfce4-settings
 xfce4-whiskermenu-plugin
 xfce4-pulseaudio-plugin
 xfce4-notifyd
+xfce4-docklike-plugin
 
 # Theme (xorg-xrandr lets the wallpaper helper find every monitor)
-materia-gtk-theme
+orchis-theme
 xorg-xrandr
 
 # Applies a keyboard layout to the running session

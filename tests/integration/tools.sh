@@ -65,16 +65,16 @@ check 'gaming: refused on the live image' '! NEXORA_LIVE_MARKER="$work/live" bas
 # --- firewall
 export NEXORA_PORTS="$work/etc/firewall.ports"
 fw() { bash "$bin/nexora-firewall" "$@"; }
-check 'firewall: incoming is dropped by default' 'fw rules | grep -q "policy drop"'
+check 'firewall: incoming is dropped by default' 'fw rules | grep >/dev/null "policy drop"'
 fw allow 22/tcp >/dev/null; fw allow 1714-1764/udp >/dev/null; fw allow 22/tcp >/dev/null
-check 'firewall: ports are opened once' '[[ "$(fw rules | grep -c "tcp dport 22 accept")" == 1 ]] && fw rules | grep -q "udp dport 1714-1764 accept"'
+check 'firewall: ports are opened once' '[[ "$(fw rules | grep -c "tcp dport 22 accept")" == 1 ]] && fw rules | grep >/dev/null "udp dport 1714-1764 accept"'
 fw deny 22/tcp >/dev/null
-check 'firewall: ports are closed again' '! fw rules | grep -q "dport 22 "'
+check 'firewall: ports are closed again' '! fw rules | grep >/dev/null "dport 22 "'
 for bad in 0/tcp 70000/tcp 20-10/udp 22 '22/tcp accept' '22/tcp;' ''; do
     check "firewall: refuses '$bad'" '! fw allow "$bad" 2>/dev/null'
 done
 echo '22/tcp accept } evil' >>"$NEXORA_PORTS"
-check 'firewall: a damaged line never reaches the rules' '! fw rules 2>/dev/null | grep -q evil'
+check 'firewall: a damaged line never reaches the rules' '! fw rules 2>/dev/null | grep >/dev/null evil'
 
 # --- language
 export NEXORA_ETC="$work/etc"

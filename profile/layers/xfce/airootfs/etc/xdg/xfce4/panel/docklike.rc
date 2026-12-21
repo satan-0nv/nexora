@@ -1,4 +1,4 @@
-# NEXORA default for the dock in the Standard taskbar. A user's own copy in
+# NEXORA default for the dock in the taskbar. A user's own copy in
 # ~/.config/xfce4/panel/docklike-<id>.rc takes precedence once they change it.
 [user]
 pinned=/usr/share/applications/firefox.desktop;/usr/share/applications/thunar.desktop;/usr/share/applications/xfce4-terminal.desktop;/usr/share/applications/org.xfce.mousepad.desktop;/usr/share/applications/xfce4-taskmanager.desktop;

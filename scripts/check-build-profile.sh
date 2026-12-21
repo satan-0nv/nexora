@@ -18,6 +18,8 @@ iso_publisher="Arch Linux"
 iso_application="Arch Linux Live"
 iso_version="2026.01.01"
 install_dir="arch"
+airootfs_image_type="squashfs"
+airootfs_image_tool_options=('-comp' 'xz')
 bootmodes=('bios.syslinux' 'uefi.systemd-boot')
 declare -A file_permissions=( ["/etc/shadow"]="0:0:400" )
 PROFILE
@@ -26,6 +28,12 @@ base
 archinstall
 wpa_supplicant
 PACKAGES
+
+# Services releng starts that a desktop must not.
+units="$PROFILE/airootfs/etc/systemd/system"
+mkdir -p "$units"/{multi-user,sockets,cloud-init}.target.wants
+touch "$units"/multi-user.target.wants/{sshd,iwd,systemd-networkd,ModemManager,systemd-resolved}.service \
+      "$units/sockets.target.wants/systemd-networkd.socket" "$units/cloud-init.target.wants/cloud-config.service"
 
 # Stand-ins for the NEXORA packages the ISO carries for the installer.
 mkdir -p "$PROJECT/out/packages" "$TEMP_ROOT/pkg/usr/bin"
@@ -81,14 +89,21 @@ grep -Fq '["/usr/bin/nexora"]="0:0:755"' "$profile/profiledef.sh"
 
 for entry in syslinux/archiso_sys-linux.cfg grub/grub.cfg efiboot/loader/entries/01-archiso-linux.conf; do
     [[ "$(grep -o 'cow_spacesize=50%' "$profile/$entry" | wc -l)" -eq 1 ]] || { echo "cow_spacesize missing in $entry" >&2; exit 1; }
+    grep -q "copytoram=n" "$profile/$entry" || { echo "copytoram=n missing in $entry" >&2; exit 1; }
 done
 
 wants="$profile/airootfs/etc/systemd/system/multi-user.target.wants"
 panel="$profile/airootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+for unit in multi-user.target.wants/{sshd,iwd,systemd-networkd,ModemManager}.service sockets.target.wants/systemd-networkd.socket cloud-init.target.wants; do
+    [[ ! -e "$wants/../$unit" ]] || { echo "Unwanted live service: $unit" >&2; exit 1; }
+done
+[[ -e "$wants/systemd-resolved.service" ]]
 case "$EDITION" in
     lite)
         [[ -e "$wants/lightdm.service" || -L "$wants/lightdm.service" ]]
-        grep -q 'value="tasklist"' "$panel"
+        grep -q 'value="docklike"' "$panel"
+        ! grep -Eq 'value="(systemload|netload)"' "$panel"
+        [[ -f "$profile/airootfs/etc/firefox/policies/policies.json" ]]
         ! grep -Fxq xfce4-goodies "$profile/packages.x86_64"
         ! grep -Fxq plasma-meta "$profile/packages.x86_64"
         ;;
@@ -123,6 +138,7 @@ grep -q '^ConditionPathExists=/run/archiso$' "$profile/airootfs/etc/systemd/syst
     [[ "$iso_name" == "$expected_name" ]]
     [[ "$iso_label" == "NEXORA" ]]
     [[ "$install_dir" == "nexora" ]]
+    [[ "${airootfs_image_tool_options[*]}" == "-comp zstd "* ]]
     [[ "${file_permissions[/usr/local/lib/nexora/create-live-user]}" == "0:0:755" ]]
 )
 

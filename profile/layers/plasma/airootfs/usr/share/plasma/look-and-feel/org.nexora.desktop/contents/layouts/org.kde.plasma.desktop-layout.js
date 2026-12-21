@@ -8,7 +8,7 @@ for (var j = 0; j < desktopsArray.length; j++) {
     var desktop = desktopsArray[j];
     desktop.wallpaperPlugin = "org.kde.image";
     desktop.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
-    desktop.writeConfig("Image", "file:///usr/share/backgrounds/nexora/nexora-waves.svg");
+    desktop.writeConfig("Image", "file:///usr/share/backgrounds/nexora/nexora-waves.jpg");
 }
 
 // Top bar
