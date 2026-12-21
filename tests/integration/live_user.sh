@@ -96,4 +96,22 @@ env STUB_USER_EXISTS=1 PATH="$stubs:$PATH" STUB_LOG="$work/useradd.log" NEXORA_E
     NEXORA_LIVE_MARKER="$work/marker" bash "$script" >/dev/null 2>&1 || true
 [[ ! -e "$work/etc" ]] && ok 'overrides ignored without NEXORA_TEST=1' || fail 'overrides honoured without NEXORA_TEST=1'
 
+# 7. The full edition logs into Plasma through SDDM.
+rm -rf "$work/etc"
+mkdir -p "$work/etc/nexora"
+printf 'EDITION=full\nDISPLAY_MANAGER=sddm\nSESSION=plasma\n' >"$work/etc/nexora/edition.conf"
+env_run STUB_USER_EXISTS=1 && ok 'full edition: runs' || fail 'full edition: script failed'
+sddm_conf="$work/etc/sddm.conf.d/60-nexora-live-autologin.conf"
+grep -q '^User=nexora-live$' "$sddm_conf" && grep -q '^Session=plasma$' "$sddm_conf" \
+    && ok 'full edition: SDDM autologin into Plasma' || fail 'full edition: SDDM autologin content'
+[[ ! -e "$work/etc/lightdm" ]] && ok 'full edition: no LightDM file' || fail 'full edition wrote LightDM config'
+
+# 8. Unknown values in the edition file are refused and nothing is granted.
+rm -rf "$work/etc"
+mkdir -p "$work/etc/nexora"
+printf 'DISPLAY_MANAGER=sddm\nSESSION=$(touch %s/pwned)\n' "$work" >"$work/etc/nexora/edition.conf"
+if env_run STUB_USER_EXISTS=1; then fail 'unknown session accepted'; else ok 'unknown session refused'; fi
+[[ ! -e "$work/pwned" && ! -e "$work/etc/sudoers.d/10-nexora-live" ]] \
+    && ok 'edition file is never executed and grants nothing' || fail 'edition file had side effects'
+
 exit "$failed"

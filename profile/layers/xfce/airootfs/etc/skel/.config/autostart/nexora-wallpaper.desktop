@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA wallpaper
+Comment=Apply the NEXORA wallpaper on first login
+Exec=/usr/local/bin/nexora-xfce-wallpaper
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-XFCE-Autostart-Override=true

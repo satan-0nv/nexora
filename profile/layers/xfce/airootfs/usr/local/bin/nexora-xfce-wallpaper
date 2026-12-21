@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Sets the NEXORA wallpaper on every monitor and workspace, once per user.
+# xfdesktop names its settings after the monitor (monitorVirtual-1, monitoreDP-1,
+# ...), which is only known at login, so this runs from the session autostart.
+set -euo pipefail
+
+image=/usr/share/backgrounds/nexora/nexora-waves.svg
+marker="${XDG_CONFIG_HOME:-$HOME/.config}/nexora/wallpaper-applied"
+
+[[ -e "$marker" ]] && exit 0
+[[ -r "$image" ]] || exit 0
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+
+# Give xfdesktop a moment to start and register its own keys.
+for _ in {1..20}; do
+    pgrep -u "$(id -u)" -x xfdesktop >/dev/null 2>&1 && break
+    sleep 0.5
+done
+
+keys=()
+while IFS= read -r key; do
+    [[ -n "$key" ]] && keys+=("$key")
+done < <(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' || true)
+
+if command -v xrandr >/dev/null 2>&1; then
+    while IFS= read -r monitor; do
+        # Monitor names are plain identifiers; ignore anything else.
+        [[ "$monitor" =~ ^[A-Za-z0-9._-]+$ ]] || continue
+        for workspace in 0 1 2 3; do
+            keys+=("/backdrop/screen0/monitor${monitor}/workspace${workspace}/last-image")
+        done
+    done < <(xrandr --listactivemonitors 2>/dev/null | awk 'NR > 1 { print $NF }')
+fi
+
+set_value() {
+    local property="$1" type="$2" value="$3"
+    xfconf-query -c xfce4-desktop -p "$property" -s "$value" 2>/dev/null \
+        || xfconf-query -c xfce4-desktop -p "$property" -n -t "$type" -s "$value"
+}
+
+for key in "${keys[@]}"; do
+    set_value "$key" string "$image"
+    # 5 = zoomed: fill the screen, keep the aspect ratio.
+    set_value "${key%/last-image}/image-style" int 5
+done
+
+mkdir -p -- "${marker%/*}"
+: >"$marker"

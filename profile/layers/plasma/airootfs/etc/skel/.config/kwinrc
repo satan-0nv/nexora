@@ -1,0 +1,16 @@
+[Plugins]
+blurEnabled=true
+magiclampEnabled=true
+slideEnabled=true
+wobblywindowsEnabled=false
+
+[Effect-blur]
+BlurStrength=8
+NoiseStrength=2
+
+[Windows]
+Placement=Centered
+
+[org.kde.kdecoration2]
+ButtonsOnLeft=
+ButtonsOnRight=IAX

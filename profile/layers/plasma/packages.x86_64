@@ -1,0 +1,46 @@
+# Full edition: KDE Plasma (Wayland) with a large application set.
+
+# Desktop and display manager
+plasma-meta
+sddm
+sddm-kcm
+xdg-desktop-portal-kde
+kde-gtk-config
+breeze-gtk
+kvantum
+packagekit-qt6
+flatpak
+
+# KDE applications
+dolphin
+konsole
+kate
+ark
+spectacle
+gwenview
+okular
+kcalc
+elisa
+haruna
+plasma-systemmonitor
+partitionmanager
+filelight
+kdeconnect
+kwalletmanager
+kinfocenter
+print-manager
+
+# Office, graphics, video and internet
+libreoffice-fresh
+gimp
+krita
+kdenlive
+obs-studio
+vlc
+vlc-plugins-all
+thunderbird
+qbittorrent
+
+# System
+timeshift
+pavucontrol

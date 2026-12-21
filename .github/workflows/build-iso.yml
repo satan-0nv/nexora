@@ -10,8 +10,13 @@ permissions:
 
 jobs:
   iso:
+    name: ISO ${{ matrix.edition }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [lite, standard, full]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -21,12 +26,14 @@ jobs:
           df -h /
 
       - name: Build the ISO in an Arch Linux container
+        env:
+          EDITION: ${{ matrix.edition }}
         run: |
-          docker run --rm --privileged -v "$PWD:/src" -w /src archlinux:latest bash -euxc '
+          docker run --rm --privileged -e EDITION -v "$PWD:/src" -w /src archlinux:latest bash -euxc '
             pacman-key --init
             pacman-key --populate archlinux
             pacman -Syu --noconfirm --needed archiso git
-            NEXORA_ALLOW_ROOT=1 ./scripts/build-iso.sh
+            NEXORA_ALLOW_ROOT=1 ./scripts/build-iso.sh --edition "$EDITION"
           '
 
       - name: Checksums
@@ -34,14 +41,14 @@ jobs:
           cd out
           sudo chown -R "$USER" .
           ls -lh
-          sha256sum *.iso | tee SHA256SUMS
+          sha256sum *.iso | tee "SHA256SUMS-${{ matrix.edition }}"
 
       - name: Upload the ISO
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: nexora-iso
+          name: nexora-iso-${{ matrix.edition }}
           path: |
             out/*.iso
-            out/SHA256SUMS
+            out/SHA256SUMS-${{ matrix.edition }}
           retention-days: 7
           compression-level: 0

@@ -1,3 +1,7 @@
+# Packages shared by every NEXORA edition (lite, standard, full).
+# Desktop-specific packages live in profile/layers/<layer>/packages.x86_64;
+# scripts/editions.sh says which layers make up each edition.
+
 # Installer and base tooling
 # archinstall pulls Python in as an internal dependency; Python is not offered
 # to the user as an application.
@@ -5,36 +9,16 @@ archinstall
 git
 base-devel
 
-# Desktop applications (also part of xfce4 / xfce4-goodies; listed explicitly so
-# the default set stays visible and survives group changes)
+# Web browser (every edition)
 firefox
-thunar
-thunar-archive-plugin
-mousepad
-xfce4-terminal
-file-roller
-ristretto
-xfce4-screenshooter
-evince
-galculator
-parole
-pavucontrol
-xfce4-taskmanager
-xfce4-settings
 
-# XFCE desktop and display manager
+# Display server (X11 + XWayland for the XFCE editions and the SDDM greeter)
 xorg-server
 xorg-xwayland
-xfce4
-xfce4-goodies
-lightdm
-lightdm-gtk-greeter
 polkit
-polkit-gnome
 
 # Network, Bluetooth and storage
 networkmanager
-network-manager-applet
 iwd
 bluez
 bluez-utils
@@ -49,6 +33,17 @@ mesa
 vulkan-intel
 vulkan-radeon
 vulkan-nouveau
+# Video acceleration: intel-media-driver for Broadwell (5th gen) and newer,
+# libva-intel-driver for older Intel. Firmware for recent audio chips.
+intel-media-driver
+libva-intel-driver
+linux-firmware
+sof-firmware
+intel-ucode
+amd-ucode
+
+# Compressed swap in RAM: fewer out-of-memory freezes and crashes
+zram-generator
 
 # Audio
 pipewire
@@ -61,7 +56,14 @@ power-profiles-daemon
 upower
 cpupower
 lm_sensors
+fastfetch
+btop
 
-# Fonts
+# NEXORA look: fonts, icons and cursor shared by every edition
 noto-fonts
 noto-fonts-emoji
+inter-font
+ttf-jetbrains-mono
+papirus-icon-theme
+capitaine-cursors
+librsvg

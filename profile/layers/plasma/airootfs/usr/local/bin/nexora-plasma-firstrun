@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Applies the NEXORA colors, Plasma style and cursor once per user. The panel
+# layout and wallpaper come from the org.nexora.desktop look-and-feel package;
+# colors need the plasma-apply-* tools to reach every running application.
+set -euo pipefail
+
+marker="${XDG_CONFIG_HOME:-$HOME/.config}/nexora/plasma-firstrun-done"
+[[ -e "$marker" ]] && exit 0
+
+apply() {
+    command -v "$1" >/dev/null 2>&1 || return 0
+    "$@" >/dev/null 2>&1 || printf 'nexora-plasma-firstrun: %s failed\n' "$1" >&2
+}
+
+apply plasma-apply-colorscheme BreezeDark
+apply plasma-apply-desktoptheme breeze-dark
+apply plasma-apply-cursortheme capitaine-cursors
+
+mkdir -p -- "${marker%/*}"
+: >"$marker"

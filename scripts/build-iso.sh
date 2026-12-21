@@ -8,6 +8,26 @@ BUILD_PROFILE="$BUILD_ROOT/profile"
 WORK_DIR="$BUILD_ROOT/work"
 OUT_DIR="$ROOT/out"
 
+# shellcheck source=scripts/editions.sh
+source "$ROOT/scripts/editions.sh"
+
+EDITION="${NEXORA_EDITION:-$NEXORA_DEFAULT_EDITION}"
+usage() { echo "Usage: build-iso.sh [--edition ${NEXORA_EDITIONS[*]}]" >&2; }
+while (( $# )); do
+    case "$1" in
+        --edition)
+            (( $# >= 2 )) || { usage; exit 2; }
+            EDITION="$2"; shift 2 ;;
+        --edition=*) EDITION="${1#--edition=}"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage; exit 2 ;;
+    esac
+done
+nexora_edition_layers "$EDITION" >/dev/null || { echo "Unknown edition: $EDITION" >&2; usage; exit 2; }
+mapfile -t LAYERS < <(nexora_edition_layers "$EDITION")
+DISPLAY_MANAGER="$(nexora_edition_display_manager "$EDITION")"
+SESSION="$(nexora_edition_session "$EDITION")"
+
 # Building as root is refused unless explicitly allowed. NEXORA_ALLOW_ROOT=1 is
 # meant only for disposable CI containers where user namespaces are unavailable.
 as_root=0
@@ -41,12 +61,26 @@ rm -rf -- "$BUILD_ROOT"
 mkdir -p "$BUILD_PROFILE" "$WORK_DIR" "$OUT_DIR"
 cp -a "$ARCHISO_PROFILE/." "$BUILD_PROFILE/"
 
+nexora_edition_packages "$ROOT" "$EDITION" > "$BUILD_ROOT/packages.nexora"
 awk '
     /^[[:space:]]*$/ || /^[[:space:]]*#/ { print; next }
     !seen[$1]++ { print }
-' "$BUILD_PROFILE/packages.x86_64" "$ROOT/profile/packages.x86_64" > "$BUILD_PROFILE/packages.x86_64.new"
+' "$BUILD_PROFILE/packages.x86_64" "$BUILD_ROOT/packages.nexora" > "$BUILD_PROFILE/packages.x86_64.new"
 mv "$BUILD_PROFILE/packages.x86_64.new" "$BUILD_PROFILE/packages.x86_64"
+
+# Common files first, then each layer of the edition on top.
 cp -a "$ROOT/profile/airootfs/." "$BUILD_PROFILE/airootfs/"
+for layer in "${LAYERS[@]}"; do
+    if [[ -d "$ROOT/profile/layers/$layer/airootfs" ]]; then
+        cp -a "$ROOT/profile/layers/$layer/airootfs/." "$BUILD_PROFILE/airootfs/"
+    fi
+done
+
+# Tells create-live-user which session to log into, and the user which edition
+# is running.
+mkdir -p "$BUILD_PROFILE/airootfs/etc/nexora"
+printf 'EDITION=%s\nDISPLAY_MANAGER=%s\nSESSION=%s\n' "$EDITION" "$DISPLAY_MANAGER" "$SESSION" \
+    > "$BUILD_PROFILE/airootfs/etc/nexora/edition.conf"
 
 # Preserve current upstream releng permissions and extend them for NEXORA files.
 profiledef="$BUILD_PROFILE/profiledef.sh"
@@ -58,22 +92,31 @@ set_profile_value() {
 set_profile_value iso_name nexora
 set_profile_value iso_label NEXORA
 set_profile_value iso_publisher "NEXORA Linux Project"
-set_profile_value iso_application "NEXORA Linux Live/Install Image"
+set_profile_value iso_application "NEXORA Linux Live/Install Image (${EDITION})"
+# The standard edition keeps the plain name; the others say which one they are.
+[[ "$EDITION" == standard ]] || set_profile_value iso_name "nexora-${EDITION}"
 set_profile_value iso_version 2.0.0
 set_profile_value install_dir nexora
 
-cat >> "$profiledef" <<'PERMISSIONS'
-
-# NEXORA-specific permissions.
-file_permissions+=(
-  ["/usr/local/lib/nexora/create-live-user"]="0:0:755"
-  ["/usr/local/bin/nexora-performance"]="0:0:755"
+executables=(
+    /usr/local/lib/nexora/create-live-user
+    /usr/local/bin/nexora-performance
+    /usr/local/bin/nexora-xfce-wallpaper
+    /usr/local/bin/nexora-plasma-firstrun
 )
-PERMISSIONS
+{
+    printf '\n# NEXORA-specific permissions.\nfile_permissions+=(\n'
+    for path in "${executables[@]}"; do
+        # Only files this edition actually ships.
+        [[ -f "$BUILD_PROFILE/airootfs$path" ]] || continue
+        printf '  ["%s"]="0:0:755"\n' "$path"
+    done
+    printf ')\n'
+} >> "$profiledef"
 
 WANTS="$BUILD_PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
 mkdir -p "$WANTS"
-for service in NetworkManager.service bluetooth.service lightdm.service power-profiles-daemon.service nexora-live-user.service nexora-auto-performance.service; do
+for service in NetworkManager.service bluetooth.service "$DISPLAY_MANAGER.service" power-profiles-daemon.service nexora-live-user.service nexora-auto-performance.service; do
     case "$service" in
         nexora-live-user.service|nexora-auto-performance.service) target="/etc/systemd/system/$service" ;;
         *) target="/usr/lib/systemd/system/$service" ;;

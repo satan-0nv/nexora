@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NEXORA default wallpaper. Plain gradients and strokes only (no filters),
+     so it renders quickly with librsvg at any resolution. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0820"/>
+      <stop offset="0.45" stop-color="#1d0f45"/>
+      <stop offset="1" stop-color="#3a0d52"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.72" cy="0.38" r="0.6">
+      <stop offset="0" stop-color="#c03bd9" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#6a2bd8" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#6a2bd8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="waveA" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4b2bd6"/>
+      <stop offset="0.5" stop-color="#b43fe0"/>
+      <stop offset="1" stop-color="#ff5fa8"/>
+    </linearGradient>
+    <linearGradient id="waveB" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2a1a8f"/>
+      <stop offset="0.6" stop-color="#8a2fd0"/>
+      <stop offset="1" stop-color="#e04ad0"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05040f" stop-opacity="0"/>
+      <stop offset="1" stop-color="#05040f" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#sky)"/>
+  <rect width="3840" height="2160" fill="url(#glow)"/>
+
+  <!-- Main wave body -->
+  <path d="M0 1500 C 700 1180 1300 1080 1950 1240 S 3200 1500 3840 980 L 3840 2160 L 0 2160 Z" fill="url(#waveB)" opacity="0.55"/>
+  <path d="M0 1680 C 800 1380 1500 1320 2150 1460 S 3300 1640 3840 1240 L 3840 2160 L 0 2160 Z" fill="url(#waveA)" opacity="0.65"/>
+
+  <!-- Fine strands following the wave, like silk -->
+  <g fill="none" stroke="url(#waveA)" stroke-linecap="round" opacity="0.5">
+    <path stroke-width="3" d="M0 1300 C 700 980 1300 880 1950 1040 S 3200 1300 3840 780"/>
+    <path stroke-width="3" d="M0 1340 C 700 1020 1300 920 1950 1080 S 3200 1340 3840 820"/>
+    <path stroke-width="3" d="M0 1380 C 700 1060 1300 960 1950 1120 S 3200 1380 3840 860"/>
+    <path stroke-width="3" d="M0 1420 C 700 1100 1300 1000 1950 1160 S 3200 1420 3840 900"/>
+    <path stroke-width="3" d="M0 1460 C 700 1140 1300 1040 1950 1200 S 3200 1460 3840 940"/>
+    <path stroke-width="2" d="M0 1560 C 760 1250 1400 1180 2050 1330 S 3250 1560 3840 1100"/>
+    <path stroke-width="2" d="M0 1600 C 760 1290 1400 1220 2050 1370 S 3250 1600 3840 1140"/>
+    <path stroke-width="2" d="M0 1640 C 760 1330 1400 1260 2050 1410 S 3250 1640 3840 1180"/>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" opacity="0.12">
+    <path stroke-width="2" d="M0 1320 C 700 1000 1300 900 1950 1060 S 3200 1320 3840 800"/>
+    <path stroke-width="2" d="M0 1440 C 700 1120 1300 1020 1950 1180 S 3200 1440 3840 920"/>
+    <path stroke-width="2" d="M0 1620 C 760 1310 1400 1240 2050 1390 S 3250 1620 3840 1160"/>
+  </g>
+
+  <rect y="1400" width="3840" height="760" fill="url(#shade)"/>
+</svg>

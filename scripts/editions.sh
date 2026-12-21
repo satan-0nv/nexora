@@ -1,0 +1,69 @@
+# shellcheck shell=bash
+# NEXORA editions. Sourced by build-iso.sh and the checks; not executable.
+#
+#   lite      XFCE, one plain taskbar, no compositor: for old or small machines.
+#   standard  XFCE, modern centered taskbar with system monitor (default).
+#   full      KDE Plasma, floating dock, top bar and a large application set.
+#
+# Each edition is the common profile (profile/packages.x86_64, profile/airootfs)
+# plus the layers listed below, applied in order.
+
+NEXORA_EDITIONS=(lite standard full)
+NEXORA_DEFAULT_EDITION=standard
+
+# Prints the layers of an edition, one per line. Fails for unknown names.
+nexora_edition_layers() {
+    case "$1" in
+        lite) printf '%s\n' xfce xfce-lite ;;
+        standard) printf '%s\n' xfce xfce-modern ;;
+        full) printf '%s\n' plasma ;;
+        *) return 1 ;;
+    esac
+}
+
+# Display manager and session started by the live user's autologin.
+nexora_edition_display_manager() {
+    case "$1" in
+        lite|standard) echo lightdm ;;
+        full) echo sddm ;;
+        *) return 1 ;;
+    esac
+}
+nexora_edition_session() {
+    case "$1" in
+        lite|standard) echo xfce ;;
+        full) echo plasma ;;
+        *) return 1 ;;
+    esac
+}
+
+# Applications every build of that edition must ship (checked before building).
+nexora_edition_required_packages() {
+    local common=(firefox archinstall)
+    case "$1" in
+        lite|standard)
+            printf '%s\n' "${common[@]}" xfce4 thunar mousepad xfce4-terminal file-roller ristretto \
+                xfce4-screenshooter evince galculator parole pavucontrol xfce4-taskmanager xfce4-settings \
+                lightdm xfce4-whiskermenu-plugin
+            ;;
+        full)
+            printf '%s\n' "${common[@]}" plasma-meta sddm dolphin konsole kate ark gwenview okular spectacle \
+                kcalc haruna plasma-systemmonitor libreoffice-fresh
+            ;;
+        *) return 1 ;;
+    esac
+    [[ "$1" != standard ]] || printf '%s\n' xfce4-docklike-plugin xfce4-systemload-plugin
+}
+
+# Prints the merged, de-duplicated package list of an edition (common first).
+nexora_edition_packages() {
+    local root="$1" edition="$2" layer files=("$1/profile/packages.x86_64")
+    while IFS= read -r layer; do
+        files+=("$root/profile/layers/$layer/packages.x86_64")
+    done < <(nexora_edition_layers "$edition")
+    awk '
+        { sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
+        $0 == "" || /^#/ { next }
+        !seen[$0]++ { print }
+    ' "${files[@]}"
+}

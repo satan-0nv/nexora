@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install NEXORA Linux
+Comment=Start the guided Arch Linux installer
+Exec=konsole --hold -p tabtitle="NEXORA Installer" -e sudo archinstall
+Icon=system-software-install
+Terminal=false
+Categories=System;

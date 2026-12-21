@@ -8,7 +8,8 @@ PROJECT="$TEMP_ROOT/project"
 PROFILE="$TEMP_ROOT/releng"
 MOCK_BIN="$TEMP_ROOT/bin"
 mkdir -p "$PROJECT" "$PROFILE/airootfs/etc/systemd/system" "$MOCK_BIN"
-cp -a "$ROOT/." "$PROJECT/"
+# Only what the build reads; out/ can hold gigabytes of ISO images.
+cp -a "$ROOT/scripts" "$ROOT/profile" "$PROJECT/"
 
 cat > "$PROFILE/profiledef.sh" <<'PROFILE'
 iso_name="archlinux"
@@ -41,17 +42,45 @@ profile="${!#}"
 [[ " $* " == *" -o "* ]]
 bash -n "$profile/profiledef.sh"
 
-required=(firefox xfce4 archinstall thunar mousepad evince galculator parole)
-for package in "${required[@]}"; do
+# shellcheck source=scripts/editions.sh
+source "$MOCK_PROJECT/scripts/editions.sh"
+source "$profile/airootfs/etc/nexora/edition.conf"
+while IFS= read -r package; do
     grep -Fxq "$package" "$profile/packages.x86_64" || {
-        echo "Missing required package in generated profile: $package" >&2
+        echo "[$EDITION] missing required package in generated profile: $package" >&2
         exit 1
     }
-done
+done < <(nexora_edition_required_packages "$EDITION")
 [[ "$(grep -Fxc archinstall "$profile/packages.x86_64")" -eq 1 ]]
+grep -Fxq wpa_supplicant "$profile/packages.x86_64"
 for package in python python-pip python-virtualenv python-pipx; do
     ! grep -Fxq "$package" "$profile/packages.x86_64" || { echo "Python is not a default application: $package" >&2; exit 1; }
 done
+
+wants="$profile/airootfs/etc/systemd/system/multi-user.target.wants"
+panel="$profile/airootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+case "$EDITION" in
+    lite)
+        [[ -e "$wants/lightdm.service" || -L "$wants/lightdm.service" ]]
+        grep -q 'value="tasklist"' "$panel"
+        ! grep -Fxq xfce4-goodies "$profile/packages.x86_64"
+        ! grep -Fxq plasma-meta "$profile/packages.x86_64"
+        ;;
+    standard)
+        [[ -L "$wants/lightdm.service" || -e "$wants/lightdm.service" ]]
+        grep -q 'value="docklike"' "$panel"
+        [[ -f "$profile/airootfs/etc/xdg/xfce4/panel/docklike.rc" ]]
+        ! grep -Fxq plasma-meta "$profile/packages.x86_64"
+        ;;
+    full)
+        [[ -L "$wants/sddm.service" || -e "$wants/sddm.service" ]]
+        [[ ! -e "$wants/lightdm.service" && ! -L "$wants/lightdm.service" ]]
+        [[ -f "$profile/airootfs/usr/share/plasma/look-and-feel/org.nexora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js" ]]
+        [[ ! -e "$panel" ]]
+        ! grep -Fxq xfce4 "$profile/packages.x86_64"
+        ! grep -rqs "^\[Autologin\]" "$profile/airootfs/etc/sddm.conf.d" || { echo "Static autologin shipped in image" >&2; exit 1; }
+        ;;
+esac
 [[ -x "$profile/airootfs/usr/local/bin/nexora-performance" ]]
 [[ -x "$profile/airootfs/usr/local/lib/nexora/create-live-user" ]]
 # Live-only privileges must be generated at boot, never shipped in the image.
@@ -63,7 +92,9 @@ grep -q '^ConditionPathExists=/run/archiso$' "$profile/airootfs/etc/systemd/syst
 (
     declare -A file_permissions=()
     source "$profile/profiledef.sh"
-    [[ "$iso_name" == "nexora" ]]
+    expected_name=nexora
+    [[ "$EDITION" == standard ]] || expected_name="nexora-$EDITION"
+    [[ "$iso_name" == "$expected_name" ]]
     [[ "$iso_label" == "NEXORA" ]]
     [[ "$install_dir" == "nexora" ]]
     [[ "${file_permissions[/usr/local/lib/nexora/create-live-user]}" == "0:0:755" ]]
@@ -78,20 +109,33 @@ while (( $# )); do
 done
 [[ -n "$out_dir" ]]
 mkdir -p "$out_dir"
-touch "$out_dir/nexora-2.0.0-x86_64.iso"
+source "$profile/profiledef.sh"
+touch "$out_dir/$iso_name-2.0.0-x86_64.iso"
 echo "Mock mkarchiso validation passed."
 MOCK
 chmod +x "$MOCK_BIN/unshare" "$MOCK_BIN/mkarchiso"
 
 run_build_checks() {
-    PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh"
-    [[ -f "$PROJECT/out/nexora-2.0.0-x86_64.iso" ]]
+    export MOCK_PROJECT="$PROJECT"
+    local build=("$PROJECT/scripts/build-iso.sh") edition name
+    for edition in lite standard full; do
+        name=nexora
+        [[ "$edition" == standard ]] || name="nexora-$edition"
+        PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "${build[@]}" --edition "$edition"
+        [[ -f "$PROJECT/out/$name-2.0.0-x86_64.iso" ]]
+    done
 
     # A second run must throw away stale mkarchiso stage markers.
     mkdir -p "$PROJECT/.build/work"
     touch "$PROJECT/.build/work/stale-stage-marker"
-    PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh"
+    PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "${build[@]}"
     [[ ! -e "$PROJECT/.build/work/stale-stage-marker" ]]
+
+    # Unknown editions are refused before anything is built.
+    if PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "${build[@]}" --edition nope >/dev/null 2>&1; then
+        echo "An unknown edition was accepted" >&2
+        exit 1
+    fi
 }
 
 if (( EUID == 0 )); then
@@ -100,7 +144,8 @@ if (( EUID == 0 )); then
         exit 1
     }
     chown -R nobody:nogroup "$TEMP_ROOT"
-    runuser -u nobody -- env MOCK_BIN="$MOCK_BIN" PROFILE="$PROFILE" PROJECT="$PROJECT" bash -c '        PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh" &&         test -f "$PROJECT/out/nexora-2.0.0-x86_64.iso" &&         mkdir -p "$PROJECT/.build/work" && touch "$PROJECT/.build/work/stale-stage-marker" &&         PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh" &&         test ! -e "$PROJECT/.build/work/stale-stage-marker"'
+    runuser -u nobody -- env MOCK_BIN="$MOCK_BIN" PROFILE="$PROFILE" PROJECT="$PROJECT" \
+        bash -c "set -euo pipefail; $(declare -f run_build_checks); run_build_checks"
 else
     run_build_checks
 fi

@@ -24,6 +24,24 @@ if [[ ! -d "$marker" ]]; then
     exit 0
 fi
 
+# Which display manager and session this edition uses. The file is written by
+# the ISO build. It is read as data (never sourced) and only known values are
+# accepted.
+display_manager=lightdm
+session=xfce
+if [[ -r "$etc/nexora/edition.conf" ]]; then
+    while IFS='=' read -r key value || [[ -n "$key" ]]; do
+        case "$key" in
+            DISPLAY_MANAGER) display_manager="$value" ;;
+            SESSION) session="$value" ;;
+        esac
+    done <"$etc/nexora/edition.conf"
+fi
+case "$display_manager:$session" in
+    lightdm:xfce|sddm:plasma) ;;
+    *) echo "Unsupported display manager or session in $etc/nexora/edition.conf." >&2; exit 1 ;;
+esac
+
 # LightDM on Arch only autologs in members of the "autologin" group.
 if ! getent group autologin >/dev/null 2>&1; then
     groupadd --system autologin
@@ -67,15 +85,28 @@ install_checked() {
     mv -f -- "$tmp" "$dest"
 }
 
-mkdir -p "$etc/sudoers.d" "$etc/lightdm/lightdm.conf.d"
+mkdir -p "$etc/sudoers.d"
 install_checked 0440 "$etc/sudoers.d/10-nexora-live" sudoers <<RULE
 # Live ISO only. Generated at boot; absent from installed systems.
 $username ALL=(ALL:ALL) NOPASSWD: ALL
 RULE
-install_checked 0644 "$etc/lightdm/lightdm.conf.d/60-nexora-live-autologin.conf" none <<CONF
+
+if [[ "$display_manager" == sddm ]]; then
+    mkdir -p "$etc/sddm.conf.d"
+    install_checked 0644 "$etc/sddm.conf.d/60-nexora-live-autologin.conf" none <<CONF
+# Live ISO only. Generated at boot; absent from installed systems.
+[Autologin]
+User=$username
+Session=$session
+Relogin=false
+CONF
+else
+    mkdir -p "$etc/lightdm/lightdm.conf.d"
+    install_checked 0644 "$etc/lightdm/lightdm.conf.d/60-nexora-live-autologin.conf" none <<CONF
 # Live ISO only. Generated at boot; absent from installed systems.
 [Seat:*]
 autologin-user=$username
 autologin-user-timeout=0
-autologin-session=xfce
+autologin-session=$session
 CONF
+fi

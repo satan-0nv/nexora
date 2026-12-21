@@ -1,0 +1,33 @@
+# XFCE base shared by the lite and standard editions. Only what both need:
+# the panel plugins and extras of each edition are in its own layer.
+
+# Desktop and display manager
+xfce4
+lightdm
+lightdm-gtk-greeter
+polkit-gnome
+network-manager-applet
+
+# Default desktop applications (listed explicitly so the set stays visible)
+thunar
+thunar-archive-plugin
+mousepad
+xfce4-terminal
+file-roller
+ristretto
+xfce4-screenshooter
+evince
+galculator
+parole
+pavucontrol
+xfce4-taskmanager
+xfce4-settings
+
+# Panel plugins used by both layouts
+xfce4-whiskermenu-plugin
+xfce4-pulseaudio-plugin
+xfce4-notifyd
+
+# Theme (xorg-xrandr lets the wallpaper helper find every monitor)
+materia-gtk-theme
+xorg-xrandr

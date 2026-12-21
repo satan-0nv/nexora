@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA first login
+Comment=Apply the NEXORA colors and cursor on first login
+Exec=/usr/local/bin/nexora-plasma-firstrun
+OnlyShowIn=KDE;
+NoDisplay=true
