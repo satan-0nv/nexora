@@ -11,6 +11,7 @@ pkgdesc='NEXORA Linux native tools: hardware detection and performance manager'
 arch=('x86_64')
 url='https://github.com/satanbruleur2juif/nexora'
 license=('GPL-3.0-or-later')
+options=('!debug')
 depends=('glibc' 'systemd-libs' 'hwdata' 'power-profiles-daemon')
 makedepends=('meson' 'gcc' 'pkgconf')
 checkdepends=('bash')
