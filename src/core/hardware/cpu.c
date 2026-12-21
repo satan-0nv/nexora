@@ -120,6 +120,8 @@ static nx_status count_topology(nx_cpu_info *out)
             nx_read_attr_ll(&p.core, "/sys/devices/system/cpu/%s/topology/core_id",
                             dirs.names[i]) != NX_OK)
             continue; /* offline or no topology information */
+        if (p.package < 0 || p.core < 0)
+            continue; /* the kernel reports -1 when the topology is unknown */
         if (!contains_pair(cores, core_count, p, 1))
             cores[core_count++] = p;
         if (!contains_pair(packages, package_count, p, 0))

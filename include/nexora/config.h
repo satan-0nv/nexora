@@ -13,7 +13,7 @@
 #endif
 
 #ifndef NX_VERSION
-#define NX_VERSION "0.2.0-dev"
+#define NX_VERSION "2.0.0"
 #endif
 
 #endif /* NEXORA_CONFIG_H */

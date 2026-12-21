@@ -11,7 +11,7 @@
 
 ## Limites connues
 
-- ARM64, RICC-V et autres architectures ne sont pas ciblés par cette version.
+- ARM64, RISC-V et autres architectures ne sont pas ciblés par cette version.
 - Les GPU NVIDIA récents peuvent nécessiter le pilote propriétaire correspondant au GPU et au noyau installés. Il n'est pas préinstallé dans cette image afin d'éviter de sélectionner un pilote incompatible.
 - Certains portables hybrides demandent une configuration spécifique pour le basculement iGPU/dGPU.
 - Wi-Fi, audio, lecteurs d'empreintes et périphériques OEM peuvent nécessiter du firmware ou des services supplémentaires.

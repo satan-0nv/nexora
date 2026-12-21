@@ -1,22 +1,81 @@
 #!/usr/bin/env bash
+# Creates the temporary live user, its passwordless sudo rule and the LightDM
+# autologin, but ONLY when booted from the NEXORA live ISO.
+#
+# These privileges are deliberately not shipped as static files: a system that
+# is installed from (or copies files out of) the image must never inherit them.
+#
+# This script runs as root. NEXORA_LIVE_MARKER and NEXORA_ETC (used by the test
+# suite to work in a scratch directory) are honoured ONLY when NEXORA_TEST=1;
+# the systemd unit never sets any of them.
 set -euo pipefail
 
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then
+    marker="${NEXORA_LIVE_MARKER:-/run/archiso}"
+    etc="${NEXORA_ETC:-/etc}"
+else
+    marker=/run/archiso
+    etc=/etc
+fi
 username="nexora-live"
-if id "$username" >/dev/null 2>&1; then
+
+if [[ ! -d "$marker" ]]; then
+    echo "Not running from the NEXORA live ISO ($marker is missing); nothing to do." >&2
     exit 0
 fi
 
-# Optional groups differ slightly between installations and Arch derivatives.
-groups=()
-for group in wheel audio video storage optical; do
-    if getent group "$group" >/dev/null 2>&1; then
-        groups+=("$group")
-    fi
-done
-
-if (( ${#groups[@]} )); then
-    joined_groups="$(IFS=,; printf '%s' "${groups[*]}")"
-    useradd --create-home --groups "$joined_groups" --shell /bin/bash "$username"
-else
-    useradd --create-home --shell /bin/bash "$username"
+# LightDM on Arch only autologs in members of the "autologin" group.
+if ! getent group autologin >/dev/null 2>&1; then
+    groupadd --system autologin
 fi
+
+if ! id "$username" >/dev/null 2>&1; then
+    # Optional groups differ slightly between installations and Arch derivatives.
+    groups=()
+    for group in wheel audio video storage optical autologin; do
+        if getent group "$group" >/dev/null 2>&1; then
+            groups+=("$group")
+        fi
+    done
+
+    if (( ${#groups[@]} )); then
+        joined_groups="$(IFS=,; printf '%s' "${groups[*]}")"
+        useradd --create-home --groups "$joined_groups" --shell /bin/bash "$username"
+    else
+        useradd --create-home --shell /bin/bash "$username"
+    fi
+fi
+
+# Written to a private temporary file, validated, then moved into place with
+# the right mode so sudo never sees a half-written or world-writable rule. Any
+# failure (including set -e inside the function) removes the temporary file.
+tmpfiles=()
+cleanup() { [[ ${#tmpfiles[@]} -eq 0 ]] || rm -f -- "${tmpfiles[@]}"; }
+trap cleanup EXIT
+
+install_checked() {
+    local mode="$1" dest="$2" check="$3" tmp
+    tmp="$(mktemp "${dest}.XXXXXX")"
+    tmpfiles+=("$tmp")
+    cat >"$tmp"
+    chmod "$mode" "$tmp"
+    if [[ "$check" == sudoers ]]; then
+        # Fail closed: never install an unvalidated privilege rule.
+        command -v visudo >/dev/null 2>&1 || { echo "visudo is missing; refusing to install the sudoers rule." >&2; return 1; }
+        visudo -c -q -f "$tmp" || { echo "Refusing invalid sudoers rule." >&2; return 1; }
+    fi
+    mv -f -- "$tmp" "$dest"
+}
+
+mkdir -p "$etc/sudoers.d" "$etc/lightdm/lightdm.conf.d"
+install_checked 0440 "$etc/sudoers.d/10-nexora-live" sudoers <<RULE
+# Live ISO only. Generated at boot; absent from installed systems.
+$username ALL=(ALL:ALL) NOPASSWD: ALL
+RULE
+install_checked 0644 "$etc/lightdm/lightdm.conf.d/60-nexora-live-autologin.conf" none <<CONF
+# Live ISO only. Generated at boot; absent from installed systems.
+[Seat:*]
+autologin-user=$username
+autologin-user-timeout=0
+autologin-session=xfce
+CONF

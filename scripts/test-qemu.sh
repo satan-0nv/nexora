@@ -13,7 +13,7 @@ command -v qemu-system-x86_64 >/dev/null 2>&1 || {
     exit 1
 }
 
-# Sort by version so 0.10.0 is selected after 0.9.0 (unlike plain lexical order).
+# Sort by version so 2.10.0 is selected after 2.9.0 (unlike plain lexical order).
 mapfile -t images < <(printf '%s\n' "${images[@]}" | sort -V)
 latest="${images[-1]}"
 ram="${NEXORA_QEMU_RAM:-4096}"

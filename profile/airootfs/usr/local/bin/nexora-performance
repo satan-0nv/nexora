@@ -10,19 +10,27 @@ Profiles are provided by power-profiles-daemon and depend on hardware support.
 HELP
 }
 
+# Prefer the native `nexora` tool (C, talks to power-profiles-daemon over D-Bus);
+# powerprofilesctl is a Python script and stays only as a fallback.
+use_native() { command -v nexora >/dev/null 2>&1; }
+
 require_powerprofilesctl() {
+    use_native && return 0
     command -v powerprofilesctl >/dev/null 2>&1 || {
-        echo "powerprofilesctl not found. Install and start power-profiles-daemon." >&2
+        echo "Neither nexora nor powerprofilesctl found. Install and start power-profiles-daemon." >&2
         exit 1
     }
 }
 
+profile_set() { if use_native; then nexora performance "$1" >/dev/null; else powerprofilesctl set "$1"; fi; }
+profile_get() { if use_native; then nexora performance status | sed -n 's/^Active profile: //p'; else powerprofilesctl get; fi; }
+
 set_profile() {
     local profile="$1"
     require_powerprofilesctl
-    powerprofilesctl set "$profile"
+    profile_set "$profile"
     printf 'Active profile: '
-    powerprofilesctl get
+    profile_get
 }
 
 auto_profile() {
@@ -38,7 +46,12 @@ auto_profile() {
         fi
     done
     # Balanced on AC/desktops; power saver when running on battery.
-    if [[ "$online" == "0" ]]; then set_profile power-saver; else set_profile balanced; fi
+    if [[ "$online" == "0" ]]; then
+        # Not every machine offers power-saver: fall back instead of failing.
+        set_profile power-saver || { echo "power-saver unavailable, using balanced." >&2; set_profile balanced; }
+    else
+        set_profile balanced
+    fi
 }
 
 menu() {
@@ -50,7 +63,7 @@ menu() {
         2) set_profile performance ;;
         3) set_profile power-saver ;;
         4) auto_profile ;;
-        5) require_powerprofilesctl; powerprofilesctl get ;;
+        5) require_powerprofilesctl; profile_get ;;
         q|Q) exit 0 ;;
         *) echo 'Unknown choice.'; return 2 ;;
     esac
@@ -59,7 +72,7 @@ menu() {
 case "${1:-menu}" in
     auto) auto_profile ;;
     balanced|performance|power-saver) set_profile "$1" ;;
-    status) require_powerprofilesctl; powerprofilesctl get ;;
+    status) require_powerprofilesctl; profile_get ;;
     menu) menu ;;
     -h|--help|help) usage ;;
     *) usage >&2; exit 2 ;;

@@ -87,16 +87,69 @@ nx_status nx_path(char *buf, size_t size, const char *fmt, ...)
     return st;
 }
 
+/*
+ * Neutralises control characters and anything that is not well-formed UTF-8
+ * (overlong forms, surrogates, > U+10FFFF, truncated sequences) and the C1
+ * controls U+0080-U+009F. Replacement is byte for byte, so the length never
+ * changes and the result is always valid UTF-8 (hence valid JSON text).
+ */
+static void clean_utf8(char *s, int keep_newlines)
+{
+    unsigned char *p = (unsigned char *)s;
+
+    while (*p) {
+        unsigned char c = *p;
+        size_t need = 0;
+
+        if (c < 0x80) {
+            if ((c < 0x20 && !(keep_newlines && c == '\n')) || c == 0x7f)
+                *p = '?';
+            p++;
+            continue;
+        }
+        if (c >= 0xC2 && c <= 0xDF)
+            need = 1;
+        else if (c >= 0xE0 && c <= 0xEF)
+            need = 2;
+        else if (c >= 0xF0 && c <= 0xF4)
+            need = 3;
+
+        if (need) {
+            int valid = 1;
+
+            for (size_t i = 1; i <= need; i++) {
+                if ((p[i] & 0xC0) != 0x80) {
+                    valid = 0;
+                    break;
+                }
+            }
+            if (valid) {
+                unsigned char b1 = p[1];
+
+                if (c == 0xE0 && b1 < 0xA0)
+                    valid = 0; /* overlong */
+                else if (c == 0xED && b1 > 0x9F)
+                    valid = 0; /* surrogate */
+                else if (c == 0xF0 && b1 < 0x90)
+                    valid = 0; /* overlong */
+                else if (c == 0xF4 && b1 > 0x8F)
+                    valid = 0; /* above U+10FFFF */
+                else if (c == 0xC2 && b1 < 0xA0)
+                    valid = 0; /* C1 controls */
+            }
+            if (valid) {
+                p += need + 1;
+                continue;
+            }
+        }
+        *p++ = '?';
+    }
+}
+
 void nx_clean(char *s)
 {
-    if (!s)
-        return;
-    for (; *s; s++) {
-        unsigned char c = (unsigned char)*s;
-
-        if (c < 0x20 || c == 0x7f)
-            *s = '?';
-    }
+    if (s)
+        clean_utf8(s, 0);
 }
 
 static void rstrip(char *s)
@@ -122,22 +175,19 @@ nx_status nx_read_file(const char *path, char *buf, size_t size)
     n = fread(buf, 1, size - 1, f);
     failed = ferror(f);
     fclose(f);
-    if (failed)
-        return NX_ERR_IO;
     buf[n] = '\0'; /* a NUL inside the data ends the string early */
+    if (failed) {
+        buf[0] = '\0';
+        return NX_ERR_IO;
+    }
     rstrip(buf);
     return NX_OK;
 }
 
-/* Keeps newlines (multi-line files such as uevent), neutralises other controls. */
+/* Keeps newlines (multi-line files such as uevent), neutralises the rest. */
 static void clean_keep_newlines(char *s)
 {
-    for (; *s; s++) {
-        unsigned char c = (unsigned char)*s;
-
-        if ((c < 0x20 && c != '\n') || c == 0x7f)
-            *s = '?';
-    }
+    clean_utf8(s, 1);
 }
 
 NX_PRINTF(3, 0)
@@ -310,18 +360,21 @@ void nx_dirlist_free(nx_dirlist *list)
 
 char *nx_fgets_line(char *buf, size_t size, FILE *f)
 {
-    size_t len;
+    size_t n = 0;
+    int c, any = 0;
 
-    if (!buf || size < 2 || !f || !fgets(buf, (int)(size > INT_MAX ? INT_MAX : size), f))
+    if (!buf || size < 2 || !f)
         return NULL;
-    len = strlen(buf);
-    if (len > 0 && buf[len - 1] != '\n') {
-        int c;
-
-        while ((c = fgetc(f)) != EOF && c != '\n')
-            ;
+    while ((c = fgetc(f)) != EOF) {
+        any = 1;
+        if (n + 1 < size)
+            buf[n++] = c == '\0' ? '?' : (char)c; /* a NUL must not end the line */
+        if (c == '\n')
+            break;
     }
-    return buf;
+    buf[n] = '\0';
+    /* The rest of an over-long line was consumed above and dropped. */
+    return any ? buf : NULL;
 }
 
 char *nx_strdup(const char *s)

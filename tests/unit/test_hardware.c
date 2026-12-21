@@ -26,6 +26,13 @@ static void test_cpu(void)
     CHECK_INT(cpu.min_freq_khz, -1);
     CHECK_STR(cpu.scaling_driver, "");
 
+    /* Topology ids of -1 mean "unknown": 8 threads must not collapse to 1 core. */
+    nx_test_use_fixture("unknown-topology");
+    CHECK_INT(nx_cpu_detect(&cpu), NX_OK);
+    CHECK_INT(cpu.logical_cpus, 8);
+    CHECK_INT(cpu.physical_cores, 8);
+    CHECK_INT(cpu.packages, 1);
+
     /* No /proc at all. */
     nx_test_use_fixture("bare");
     CHECK_INT(nx_cpu_detect(&cpu), NX_ERR_NOT_FOUND);

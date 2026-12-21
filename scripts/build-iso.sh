@@ -51,14 +51,13 @@ set_profile_value iso_name nexora
 set_profile_value iso_label NEXORA
 set_profile_value iso_publisher "NEXORA Linux Project"
 set_profile_value iso_application "NEXORA Linux Live/Install Image"
-set_profile_value iso_version 0.1.0
+set_profile_value iso_version 2.0.0
 set_profile_value install_dir nexora
 
 cat >> "$profiledef" <<'PERMISSIONS'
 
 # NEXORA-specific permissions.
 file_permissions+=(
-  ["/etc/sudoers.d/10-nexora-live"]="0:0:440"
   ["/usr/local/lib/nexora/create-live-user"]="0:0:755"
   ["/usr/local/bin/nexora-performance"]="0:0:755"
 )

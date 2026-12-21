@@ -2,7 +2,7 @@
 
 1. Démarrer l'ISO NEXORA en machine virtuelle avant de l'utiliser sur une vraie machine.
 2. Dans le bureau XFCE live, ouvrir **Install NEXORA Linux**.
-3. L'assistant `archinstall` s'ouvre dans un terminal. Choisir le diskue, le système de fichiers, la langue, le fuseau horaire, le réseau, le compte utilisateur et le chargeur de démarrage avec attention. Dans **Profile**, choisir **Desktop → XFCE4**. Dans **Additional packages**, ajouter `firefox thunar mousepad xfce4-terminal file-roller ristretto xfce4-screenshooter evince galculator parole pavucontrol xfce4-taskmanager thunar-archive-plugin git power-profiles-daemon`.
+3. L'assistant `archinstall` s'ouvre dans un terminal. Choisir le disque, le système de fichiers, la langue, le fuseau horaire, le réseau, le compte utilisateur et le chargeur de démarrage avec attention. Dans **Profile**, choisir **Desktop → XFCE4**. Dans **Additional packages**, ajouter `firefox thunar mousepad xfce4-terminal file-roller ristretto xfce4-screenshooter evince galculator parole pavucontrol xfce4-taskmanager thunar-archive-plugin git power-profiles-daemon`.
 4. Vérifier deux fois le disque cible : l'installation peut effacer les partitions sélectionnées.
 5. Redémarrer sur le système installé et vérifier le réseau, l'audio, le GPU et les mises à jour.
 

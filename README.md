@@ -2,7 +2,7 @@
 
 **NEXORA Linux** est un prototype de distribution GNU/Linux basée sur Arch Linux. Le dépôt contient un profil Archiso personnalisé pour produire une ISO live x86_64 avec XFCE, un bureau complet prêt à l'emploi et un ensemble de pilotes/firmwares libres courants.
 
-> État : prototype `0.1.0`. L'ISO n'a pas encore été construite ni testée sur du matériel réel. Ne remplace pas ton système principal sans l'avoir testée en machine virtuelle et sauvegardé tes données.
+> État : prototype `2.0.0`. L'ISO n'a pas encore été construite ni testée sur du matériel réel. Ne remplace pas ton système principal sans l'avoir testée en machine virtuelle et sauvegardé tes données.
 
 ## Objectifs
 

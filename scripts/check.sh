@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-shell_files=(scripts/*.sh profile/airootfs/usr/local/bin/nexora-performance profile/airootfs/usr/local/lib/nexora/create-live-user tests/stage-fixtures.sh tests/integration/cli_fixtures.sh)
+shell_files=(scripts/*.sh profile/airootfs/usr/local/bin/nexora-performance profile/airootfs/usr/local/lib/nexora/create-live-user tests/stage-fixtures.sh tests/integration/cli_fixtures.sh tests/integration/live_user.sh)
 for file in "${shell_files[@]}"; do
     bash -n "$file"
     printf 'OK shell syntax: %s\n' "$file"
@@ -40,6 +40,8 @@ check_package_list() {
 check_package_list
 
 "$ROOT/scripts/check-build-profile.sh"
+
+bash tests/integration/live_user.sh profile/airootfs/usr/local/lib/nexora/create-live-user
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
     find profile/airootfs/usr/share/applications -name '*.desktop' -print0 \

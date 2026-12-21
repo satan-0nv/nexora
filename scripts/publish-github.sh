@@ -11,6 +11,12 @@ else
     git init --initial-branch=main
 fi
 git add -A
+# Refuse to publish anything that looks like a secret.
+if git diff --cached --name-only | grep -Eiq '(^|/)(\.env(\..*)?|id_(rsa|ed25519).*|.*\.(pem|key|p12|pfx|gpg|kdbx)|secrets.*)$'; then
+    git reset -q
+    echo "Refusing to publish: files that look like secrets are staged." >&2
+    exit 1
+fi
 if ! git diff --cached --quiet; then
     git -c user.name="NEXORA Linux" -c user.email="nexora@users.noreply.github.com" commit -m "Initial NEXORA Linux prototype"
 fi

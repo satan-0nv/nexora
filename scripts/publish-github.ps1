@@ -30,6 +30,13 @@ try {
     git add -A
     if ($LASTEXITCODE -ne 0) { throw 'Echec de git add.' }
 
+    $secretPattern = '(^|/)(\.env(\..*)?|id_(rsa|ed25519).*|.*\.(pem|key|p12|pfx|gpg|kdbx)|secrets.*)$'
+    $suspicious = git diff --cached --name-only | Where-Object { $_ -imatch $secretPattern }
+    if ($suspicious) {
+        git reset -q
+        throw "Refus de publier : fichiers ressemblant a des secrets : $($suspicious -join ', ')"
+    }
+
     git diff --cached --quiet
     if ($LASTEXITCODE -eq 1) {
         git -c user.name='NEXORA Linux' -c user.email='nexora@users.noreply.github.com' commit -m 'Initial NEXORA Linux prototype'

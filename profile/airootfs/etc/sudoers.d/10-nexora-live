@@ -1,2 +1,0 @@
-# Passwordless sudo exists only inside the temporary live ISO.
-nexora-live ALL=(ALL:ALL) NOPASSWD: ALL

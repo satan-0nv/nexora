@@ -52,6 +52,61 @@ static void test_strings(void)
     CHECK(!nx_starts_with(NULL, "cpu"));
 }
 
+static void test_utf8_clean(void)
+{
+    char valid[] = "Caf\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80"; /* e-acute, euro, emoji */
+    char invalid_byte[] = "Caf\xc3\xa9\xff";
+    char c1[] = "a\xc2\x9b" "b";                 /* U+009B: 8-bit CSI */
+    char truncated[] = "x\xe2\x82";              /* euro sign cut in half */
+    char overlong[] = "\xc0\xaf";                 /* overlong '/' */
+    char surrogate[] = "\xed\xa0\x80";           /* U+D800 */
+    char too_high[] = "\xf4\x90\x80\x80";       /* > U+10FFFF */
+    char crlf[] = "a\r\nb";
+
+    nx_clean(valid);
+    CHECK_STR(valid, "Caf\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80"); /* untouched */
+    nx_clean(invalid_byte);
+    CHECK_STR(invalid_byte, "Caf\xc3\xa9?");
+    nx_clean(c1);
+    CHECK_STR(c1, "a??b");
+    nx_clean(truncated);
+    CHECK_STR(truncated, "x??");
+    nx_clean(overlong);
+    CHECK_STR(overlong, "??");
+    nx_clean(surrogate);
+    CHECK_STR(surrogate, "???");
+    nx_clean(too_high);
+    CHECK_STR(too_high, "????");
+    nx_clean(crlf);
+    CHECK_STR(crlf, "a??b");
+}
+
+static void test_fgets_line(void)
+{
+    char line[8];
+    FILE *f = tmpfile();
+
+    if (!f) /* not every host allows tmpfile(); the CI hosts do */
+        return;
+    fputs("ab\n0123456789ABCDEF\nok\n", f);
+    fwrite("x\0y\nlast", 1, 8, f);
+    rewind(f);
+
+    CHECK(nx_fgets_line(line, sizeof(line), f) != NULL);
+    CHECK_STR(line, "ab\n");
+    /* A 16-char line is truncated to 7 bytes and the rest is dropped as a whole. */
+    CHECK(nx_fgets_line(line, sizeof(line), f) != NULL);
+    CHECK_STR(line, "0123456");
+    CHECK(nx_fgets_line(line, sizeof(line), f) != NULL);
+    CHECK_STR(line, "ok\n"); /* the tail of the long line did not become a line */
+    CHECK(nx_fgets_line(line, sizeof(line), f) != NULL);
+    CHECK_STR(line, "x?y\n"); /* an embedded NUL neither ends nor swallows the line */
+    CHECK(nx_fgets_line(line, sizeof(line), f) != NULL);
+    CHECK_STR(line, "last"); /* final line without newline */
+    CHECK(nx_fgets_line(line, sizeof(line), f) == NULL);
+    fclose(f);
+}
+
 static void test_root_and_paths(void)
 {
     char path[256];
@@ -122,6 +177,8 @@ int main(int argc, char **argv)
     test_errors();
     test_logger();
     test_strings();
+    test_utf8_clean();
+    test_fgets_line();
     test_root_and_paths();
     test_attributes();
     test_dirlist();

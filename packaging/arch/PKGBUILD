@@ -5,7 +5,7 @@
 # For the ISO, the resulting package goes into a local repository (see
 # docs/NATIVE.md); it is not installed by hand into arbitrary paths.
 pkgname=nexora
-pkgver=0.2.0
+pkgver=2.0.0
 pkgrel=1
 pkgdesc='NEXORA Linux native tools: hardware detection and performance manager'
 arch=('x86_64')

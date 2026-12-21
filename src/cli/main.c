@@ -53,6 +53,16 @@ void cli_json_string(const char *text)
     putchar('"');
 }
 
+static int finish(int rc)
+{
+    /* A full disk or closed pipe must not look like success. */
+    if (fflush(stdout) != 0 || ferror(stdout)) {
+        fputs("nexora: cannot write to standard output\n", stderr);
+        return rc ? rc : 1;
+    }
+    return rc;
+}
+
 int main(int argc, char **argv)
 {
     int first = 1;
@@ -81,11 +91,11 @@ int main(int argc, char **argv)
     argc -= first;
     argv += first;
     if (strcmp(argv[0], "hardware") == 0)
-        return cmd_hardware(argc, argv);
+        return finish(cmd_hardware(argc, argv));
     if (strcmp(argv[0], "system") == 0)
-        return cmd_system(argc, argv);
+        return finish(cmd_system(argc, argv));
     if (strcmp(argv[0], "performance") == 0)
-        return cmd_performance(argc, argv);
+        return finish(cmd_performance(argc, argv));
     if (strcmp(argv[0], "version") == 0) {
         puts("nexora " NX_VERSION);
         return 0;

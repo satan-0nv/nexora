@@ -85,3 +85,16 @@ printf '0x-1\n' >"$p/0000:00:03.0/vendor"              # negative must be reject
     head -c 3145728 /dev/zero | tr '\0' 'B'
     printf '\n\t0001  after long line\n'
 } >"$h/usr/share/hwdata/pci.ids"
+
+# ---------------------------------------------------------------------------
+# "unknown-topology": 8 CPUs whose topology ids are -1 (unknown), as reported by
+# some ARM / RISC-V / virtualised kernels.
+# ---------------------------------------------------------------------------
+u="$dst/unknown-topology"
+mkdir -p "$u/proc"
+for n in 0 1 2 3 4 5 6 7; do
+    mkdir -p "$u/sys/devices/system/cpu/cpu$n/topology"
+    printf '%s\n' '-1' >"$u/sys/devices/system/cpu/cpu$n/topology/physical_package_id"
+    printf '%s\n' '-1' >"$u/sys/devices/system/cpu/cpu$n/topology/core_id"
+    printf 'processor\t: %s\nmodel name\t: Virtual CPU\n\n' "$n" >>"$u/proc/cpuinfo"
+done

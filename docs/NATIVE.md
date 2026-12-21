@@ -16,7 +16,7 @@ src/core/system/  system_info.c                     os-release, noyau, DMI, châ
 src/core/power/   profiles.c power_manager.c        profils + D-Bus (sd-bus)
 src/cli/          main.c hardware.c performance.c   commande `nexora`
 tests/unit/       test_common test_hardware test_system test_power
-tests/integration cli_fixtures.sh
+tests/integration cli_fixtures.sh live_user.sh
 tests/fixtures/   laptop, desktop, bare              arborescences /proc /sys factices
 packaging/arch/   PKGBUILD
 ```
@@ -27,7 +27,7 @@ Choix de conception :
 - **Pas de droits root** : seules des interfaces lisibles par tout utilisateur sont utilisées (pas de numéros de série DMI).
 - **Absence de matériel ≠ erreur** : pas de batterie, de PCI, de cpufreq ou de DMI donne des valeurs « inconnues » (`-1`, chaîne vide) et jamais un échec global.
 - **Performances** : NEXORA n'écrit pas de fréquences ni de réglages firmware. Le changement de profil passe par `power-profiles-daemon` (`net.hadess.PowerProfiles`), qui gère `platform_profile`, EPP et polkit. Le profil est relu après changement et le résultat est comparé à la demande. Sans daemon, sans sd-bus ou avec un profil non proposé, la commande échoue avec une raison explicite et ne prétend jamais avoir réussi.
-- **`nexora-performance` (Bash) n'est pas encore remplacé** : il reste utilisé par l'ISO tant que le paquet `nexora` n'est pas intégré par un dépôt local et testé dans le live.
+- **`nexora-performance` (Bash)** utilise `nexora performance` s'il est installé et retombe sur `powerprofilesctl` (script Python) sinon. L'ISO ne contient pas encore le paquet `nexora` (il faut un dépôt local signé), donc elle utilise encore le repli.
 
 ## Ce qui n'est pas vérifié
 
@@ -62,9 +62,17 @@ Corrigé :
 - **`NEXORA_SYSROOT`** : ignoré pour les processus set-uid (`secure_getenv`). Un futur service privilégié ne doit jamais l'accepter.
 - **`nexora-auto-performance.service`** (root, sans restriction) : durcissement systemd ajouté (`NoNewPrivileges`, `ProtectSystem=strict`, `RestrictAddressFamilies=AF_UNIX`, etc.). `MemoryDenyWriteExecute` volontairement omis car `powerprofilesctl` est un script Python. **Non testé en conditions réelles** (pas de démarrage de l'ISO possible ici).
 
+Relectures indépendantes (trois sous-agents en lecture seule : live ISO, code C, cohérence) — corrigé suite à leurs constats :
+- identifiants de topologie CPU `-1` (inconnus) : 8 threads étaient comptés comme 1 cœur ;
+- sortie `--json` pouvant contenir de l'UTF-8 invalide, et contrôles C1 laissés passer : `nx_clean` valide maintenant l'UTF-8 (formes trop longues, surrogates, > U+10FFFF, séquences tronquées) ;
+- échec d'écriture sur la sortie standard ignoré (code retour 0) ;
+- tampon non terminé après une erreur de lecture ; ligne contenant un NUL qui avalait la suivante ;
+- `create-live-user` : fichier temporaire laissé après une erreur, règle sudo installée sans `visudo`, variables de test honorées par un script root, groupe `autologin` manquant pour LightDM.
+Limite connue, non corrigée : seuls les adaptateurs de type `Mains` comptent comme secteur ; une machine n'exposant que des alimentations `USB`/USB-C ne verra pas son état secteur (je n'ai pas pu vérifier la sémantique de ces types sur du matériel réel).
+
 Constats non corrigés (décisions à prendre) :
-- **Live ISO : l'utilisateur `nexora-live` est en autologin avec `sudo` sans mot de passe** (`/etc/sudoers.d/10-nexora-live`). C'est voulu pour un live, mais cela équivaut à root pour quiconque accède à la session. Ces fichiers ne doivent jamais se retrouver sur un système installé ; le profil `archinstall` futur devra le vérifier.
-- `nexora-performance` (Bash) dépend de `powerprofilesctl`, qui est un script Python : Python reste donc requis dans le live tant que `nexora performance` ne le remplace pas.
-- Les actions GitHub de la CI sont référencées par tag (`@v4`), pas par SHA : un tag déplacé exécuterait du code tiers. À épingler par SHA.
-- `scripts/publish-github.*` font `git add -A` : tout fichier non ignoré (clé, `.env`) serait publié. Le `.gitignore` est minimal.
+- **Live ISO : `nexora-live` reste équivalent root par conception** (autologin, `sudo` sans mot de passe). Corrigé : ces droits ne sont plus des fichiers de l'image. `create-live-user` les génère au démarrage, seulement si `/run/archiso` existe (`ConditionPathExists` sur le service), après validation par `visudo`. Un système installé ne les a donc pas. Vérifié par `scripts/check-build-profile.sh` (aucun sudoers/autologin statique dans l'image) et `tests/integration/live_user.sh`. Non vérifié : démarrage réel de l'ISO.
+- `nexora-performance` utilise désormais `nexora` en priorité ; `powerprofilesctl` (Python) n'est qu'un repli. Python reste de toute façon présent dans le live à cause d'`archinstall`.
+- Actions GitHub de la CI : **épinglées par SHA** (corrigé).
+- `scripts/publish-github.*` : refusent maintenant de publier des fichiers ressemblant à des secrets et le `.gitignore` en exclut plusieurs types. `git add -A` reste utilisé : un secret au nom inhabituel passerait.
 - Les octets 0x80–0xFF (UTF-8 valide ou non) ne sont pas filtrés ; les contrôles C1 8 bits ne concernent que de rares terminaux non UTF-8.

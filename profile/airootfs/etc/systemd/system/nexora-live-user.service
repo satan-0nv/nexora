@@ -1,7 +1,9 @@
 [Unit]
-Description=Create the temporary NEXORA live user
+Description=Create the temporary NEXORA live user (live ISO only)
 After=local-fs.target
 Before=lightdm.service display-manager.service
+# Does nothing on an installed system.
+ConditionPathExists=/run/archiso
 
 [Service]
 Type=oneshot

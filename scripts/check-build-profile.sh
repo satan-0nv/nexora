@@ -54,6 +54,10 @@ for package in python python-pip python-virtualenv python-pipx; do
 done
 [[ -x "$profile/airootfs/usr/local/bin/nexora-performance" ]]
 [[ -x "$profile/airootfs/usr/local/lib/nexora/create-live-user" ]]
+# Live-only privileges must be generated at boot, never shipped in the image.
+[[ ! -e "$profile/airootfs/etc/sudoers.d/10-nexora-live" ]] || { echo "Static live sudoers rule shipped in image" >&2; exit 1; }
+! grep -rqs "autologin-user" "$profile/airootfs/etc/lightdm" || { echo "Static autologin shipped in image" >&2; exit 1; }
+grep -q '^ConditionPathExists=/run/archiso$' "$profile/airootfs/etc/systemd/system/nexora-live-user.service"
 [[ "$(readlink "$profile/airootfs/etc/systemd/system/multi-user.target.wants/NetworkManager.service")" == "/usr/lib/systemd/system/NetworkManager.service" ]]
 
 (
@@ -62,7 +66,7 @@ done
     [[ "$iso_name" == "nexora" ]]
     [[ "$iso_label" == "NEXORA" ]]
     [[ "$install_dir" == "nexora" ]]
-    [[ "${file_permissions[/etc/sudoers.d/10-nexora-live]}" == "0:0:440" ]]
+    [[ "${file_permissions[/usr/local/lib/nexora/create-live-user]}" == "0:0:755" ]]
 )
 
 out_dir=""
@@ -74,14 +78,14 @@ while (( $# )); do
 done
 [[ -n "$out_dir" ]]
 mkdir -p "$out_dir"
-touch "$out_dir/nexora-0.1.0-x86_64.iso"
+touch "$out_dir/nexora-2.0.0-x86_64.iso"
 echo "Mock mkarchiso validation passed."
 MOCK
 chmod +x "$MOCK_BIN/unshare" "$MOCK_BIN/mkarchiso"
 
 run_build_checks() {
     PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh"
-    [[ -f "$PROJECT/out/nexora-0.1.0-x86_64.iso" ]]
+    [[ -f "$PROJECT/out/nexora-2.0.0-x86_64.iso" ]]
 
     # A second run must throw away stale mkarchiso stage markers.
     mkdir -p "$PROJECT/.build/work"
@@ -96,7 +100,7 @@ if (( EUID == 0 )); then
         exit 1
     }
     chown -R nobody:nogroup "$TEMP_ROOT"
-    runuser -u nobody -- env MOCK_BIN="$MOCK_BIN" PROFILE="$PROFILE" PROJECT="$PROJECT" bash -c '        PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh" &&         test -f "$PROJECT/out/nexora-0.1.0-x86_64.iso" &&         mkdir -p "$PROJECT/.build/work" && touch "$PROJECT/.build/work/stale-stage-marker" &&         PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh" &&         test ! -e "$PROJECT/.build/work/stale-stage-marker"'
+    runuser -u nobody -- env MOCK_BIN="$MOCK_BIN" PROFILE="$PROFILE" PROJECT="$PROJECT" bash -c '        PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh" &&         test -f "$PROJECT/out/nexora-2.0.0-x86_64.iso" &&         mkdir -p "$PROJECT/.build/work" && touch "$PROJECT/.build/work/stale-stage-marker" &&         PATH="$MOCK_BIN:$PATH" NEXORA_ARCHISO_PROFILE="$PROFILE" "$PROJECT/scripts/build-iso.sh" &&         test ! -e "$PROJECT/.build/work/stale-stage-marker"'
 else
     run_build_checks
 fi
