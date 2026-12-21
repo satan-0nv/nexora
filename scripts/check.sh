@@ -4,36 +4,40 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-shell_files=(scripts/*.sh profile/airootfs/usr/local/bin/nexora-performance profile/airootfs/usr/local/lib/nexora/create-live-user)
+shell_files=(scripts/*.sh profile/airootfs/usr/local/bin/nexora-performance profile/airootfs/usr/local/lib/nexora/create-live-user tests/stage-fixtures.sh tests/integration/cli_fixtures.sh)
 for file in "${shell_files[@]}"; do
     bash -n "$file"
     printf 'OK shell syntax: %s\n' "$file"
 done
 
-python3 - <<'PY'
-from pathlib import Path
-import re
+check_package_list() {
+    local list="profile/packages.x86_64" packages entry
+    packages="$(awk '
+        { sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
+        $0 == "" || /^#/ { next }
+        !/^[A-Za-z0-9@._+-]+$/ { printf "Invalid package entry at line %d: %s\n", NR, $0 > "/dev/stderr"; bad = 1 }
+        { print }
+        END { exit bad }
+    ' "$list")" || exit 1
 
-package_file = Path("profile/packages.x86_64")
-packages = []
-for line_number, raw in enumerate(package_file.read_text(encoding="utf-8").splitlines(), 1):
-    line = raw.strip()
-    if not line or line.startswith("#"):
-        continue
-    if not re.fullmatch(r"[A-Za-z0-9@._+-]+", line):
-        raise SystemExit(f"Invalid package entry at {package_file}:{line_number}: {raw!r}")
-    packages.append(line)
+    local duplicates
+    duplicates="$(sort <<<"$packages" | uniq -d)"
+    [[ -z "$duplicates" ]] || { printf 'Duplicate package entries:\n%s\n' "$duplicates" >&2; exit 1; }
 
-duplicates = sorted({name for name in packages if packages.count(name) > 1})
-if duplicates:
-    raise SystemExit("Duplicate package entries: " + ", ".join(duplicates))
-
-required = {"firefox", "python", "python-pip", "xfce4", "archinstall"}
-missing = sorted(required - set(packages))
-if missing:
-    raise SystemExit("Required packages missing: " + ", ".join(missing))
-print(f"OK package list: {len(packages)} unique packages")
-PY
+    for entry in firefox xfce4 archinstall thunar mousepad xfce4-terminal file-roller ristretto \
+                 xfce4-screenshooter evince galculator parole pavucontrol xfce4-taskmanager; do
+        grep -Fxq -- "$entry" <<<"$packages" || { echo "Required package missing: $entry" >&2; exit 1; }
+    done
+    # Python is an internal dependency only (archinstall); it is not a user application.
+    for entry in python python-pip python-virtualenv python-pipx; do
+        if grep -Fxq -- "$entry" <<<"$packages"; then
+            echo "Python must not be listed as a default application: $entry" >&2
+            exit 1
+        fi
+    done
+    printf 'OK package list: %s unique packages\n' "$(wc -l <<<"$packages")"
+}
+check_package_list
 
 "$ROOT/scripts/check-build-profile.sh"
 

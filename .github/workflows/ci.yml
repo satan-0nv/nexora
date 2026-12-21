@@ -13,9 +13,92 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.x'
-      - name: Run static checks
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends desktop-file-utils shellcheck
+      - name: Shell scripts and profile checks
         run: ./scripts/check.sh
+      - name: ShellCheck
+        run: shellcheck -S warning tests/stage-fixtures.sh tests/integration/cli_fixtures.sh scripts/check.sh scripts/build-iso.sh
+
+  native:
+    name: native (${{ matrix.cc }}, ${{ matrix.buildtype }}, power-backend ${{ matrix.power }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cc: gcc, buildtype: debug, power: enabled }
+          - { cc: gcc, buildtype: release, power: enabled }
+          - { cc: clang, buildtype: debug, power: enabled }
+          - { cc: gcc, buildtype: debug, power: disabled }
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config \
+            libsystemd-dev clang
+      - name: Configure
+        run: |
+          meson setup build -Dbuildtype=${{ matrix.buildtype }} \
+            -Dpower_backend=${{ matrix.power }} -Dwerror=true
+      - name: Build
+        run: meson compile -C build
+      - name: Test
+        run: meson test -C build --print-errorlogs
+
+  sanitizers:
+    name: AddressSanitizer + UBSan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config libsystemd-dev
+      - name: Build and test with sanitizers
+        run: |
+          meson setup build -Dbuildtype=debug -Db_sanitize=address,undefined -Db_lundef=false \
+            -Dpower_backend=enabled
+          meson compile -C build
+          meson test -C build --print-errorlogs
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+
+  valgrind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config \
+            libsystemd-dev valgrind
+      - name: Memory check of the unit tests
+        run: |
+          meson setup build -Dbuildtype=debug -Dpower_backend=enabled
+          meson compile -C build
+          meson test -C build --suite unit --print-errorlogs \
+            --wrapper 'valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=definite'
+
+  arch-package:
+    name: Arch Linux package
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git meson hwdata power-profiles-daemon systemd-libs
+      - uses: actions/checkout@v4
+      - name: Build the package as an unprivileged user
+        run: |
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          su builder -c 'cd "$GITHUB_WORKSPACE/packaging/arch" && makepkg -f --nodeps'
+      - name: Inspect package contents
+        run: |
+          pkg="$(ls packaging/arch/nexora-*.pkg.tar.zst | head -n1)"
+          bsdtar -tf "$pkg" | tee /dev/stderr | grep -q 'usr/bin/nexora'

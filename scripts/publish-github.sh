@@ -14,5 +14,5 @@ git add -A
 if ! git diff --cached --quiet; then
     git -c user.name="NEXORA Linux" -c user.email="nexora@users.noreply.github.com" commit -m "Initial NEXORA Linux prototype"
 fi
-gh repo create "$REPO_NAME" --private --source "$ROOT" --remote origin --push --description "Arch-based Linux prototype with XFCE, Firefox and Python"
+gh repo create "$REPO_NAME" --private --source "$ROOT" --remote origin --push --description "Arch-based Linux prototype with XFCE and native tools"
 printf '\nPrivate repository created and pushed.\n'

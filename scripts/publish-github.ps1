@@ -39,7 +39,7 @@ try {
         throw 'Impossible de verifier les changements Git.'
     }
 
-    gh repo create $repoName --private --source $root --remote origin --push --description 'Arch-based Linux prototype with XFCE, Firefox and Python'
+    gh repo create $repoName --private --source $root --remote origin --push --description 'Arch-based Linux prototype with XFCE and native tools'
     if ($LASTEXITCODE -ne 0) { throw 'GitHub n a pas pu creer le depot ou pousser le commit.' }
 
     Write-Host "Depot prive cree et pousse : https://github.com/$(gh api user --jq .login)/$repoName"

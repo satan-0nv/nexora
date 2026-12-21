@@ -1,19 +1,32 @@
-# Desktop and user applications
-firefox
-python
-python-pip
-python-virtualenv
-python-pipx
+# Installer and base tooling
+# archinstall pulls Python in as an internal dependency; Python is not offered
+# to the user as an application.
 archinstall
 git
 base-devel
+
+# Desktop applications (also part of xfce4 / xfce4-goodies; listed explicitly so
+# the default set stays visible and survives group changes)
+firefox
+thunar
+thunar-archive-plugin
+mousepad
+xfce4-terminal
+file-roller
+ristretto
+xfce4-screenshooter
+evince
+galculator
+parole
+pavucontrol
+xfce4-taskmanager
+xfce4-settings
 
 # XFCE desktop and display manager
 xorg-server
 xorg-xwayland
 xfce4
 xfce4-goodies
-xfce4-terminal
 lightdm
 lightdm-gtk-greeter
 polkit
@@ -42,7 +55,6 @@ pipewire
 pipewire-alsa
 pipewire-pulse
 wireplumber
-pavucontrol
 
 # Power management and diagnostics
 power-profiles-daemon
@@ -50,10 +62,6 @@ upower
 cpupower
 lm_sensors
 
-# Everyday utilities and fonts
-file-roller
-thunar-archive-plugin
-mousepad
-ristretto
+# Fonts
 noto-fonts
 noto-fonts-emoji

@@ -1,0 +1,12 @@
+option(
+  'power_backend',
+  type: 'feature',
+  value: 'auto',
+  description: 'Talk to power-profiles-daemon over D-Bus (needs libsystemd)',
+)
+option(
+  'pci_ids_path',
+  type: 'string',
+  value: '/usr/share/hwdata/pci.ids',
+  description: 'Location of the PCI ID database',
+)

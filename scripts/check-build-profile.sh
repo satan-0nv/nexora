@@ -41,7 +41,7 @@ profile="${!#}"
 [[ " $* " == *" -o "* ]]
 bash -n "$profile/profiledef.sh"
 
-required=(firefox python python-pip xfce4 archinstall)
+required=(firefox xfce4 archinstall thunar mousepad evince galculator parole)
 for package in "${required[@]}"; do
     grep -Fxq "$package" "$profile/packages.x86_64" || {
         echo "Missing required package in generated profile: $package" >&2
@@ -49,6 +49,9 @@ for package in "${required[@]}"; do
     }
 done
 [[ "$(grep -Fxc archinstall "$profile/packages.x86_64")" -eq 1 ]]
+for package in python python-pip python-virtualenv python-pipx; do
+    ! grep -Fxq "$package" "$profile/packages.x86_64" || { echo "Python is not a default application: $package" >&2; exit 1; }
+done
 [[ -x "$profile/airootfs/usr/local/bin/nexora-performance" ]]
 [[ -x "$profile/airootfs/usr/local/lib/nexora/create-live-user" ]]
 [[ "$(readlink "$profile/airootfs/etc/systemd/system/multi-user.target.wants/NetworkManager.service")" == "/usr/lib/systemd/system/NetworkManager.service" ]]

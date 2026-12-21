@@ -1,0 +1,33 @@
+# Maintainer: NEXORA Linux Project
+#
+# In-tree PKGBUILD: builds the checkout this file lives in.
+#   cd packaging/arch && makepkg -f
+# For the ISO, the resulting package goes into a local repository (see
+# docs/NATIVE.md); it is not installed by hand into arbitrary paths.
+pkgname=nexora
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='NEXORA Linux native tools: hardware detection and performance manager'
+arch=('x86_64')
+url='https://github.com/satanbruleur2juif/nexora'
+license=('GPL-3.0-or-later')
+depends=('glibc' 'systemd-libs' 'hwdata' 'power-profiles-daemon')
+makedepends=('meson' 'gcc' 'pkgconf')
+checkdepends=('bash')
+
+_srcroot() { printf '%s' "$(cd -- "$startdir/../.." && pwd)"; }
+
+build() {
+    meson setup build "$(_srcroot)" \
+        --prefix=/usr --libexecdir=lib --sbindir=bin --buildtype=plain \
+        -Dpower_backend=enabled
+    meson compile -C build
+}
+
+check() {
+    meson test -C build --print-errorlogs
+}
+
+package() {
+    meson install -C build --destdir "$pkgdir"
+}

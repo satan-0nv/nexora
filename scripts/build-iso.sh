@@ -13,7 +13,7 @@ if [[ "$EUID" -eq 0 ]]; then
     exit 1
 fi
 
-for command in mkarchiso python3 unshare awk; do
+for command in mkarchiso unshare awk sed; do
     command -v "$command" >/dev/null 2>&1 || { echo "Missing $command. Install archiso and the required base tools." >&2; exit 1; }
 done
 
@@ -41,29 +41,28 @@ mv "$BUILD_PROFILE/packages.x86_64.new" "$BUILD_PROFILE/packages.x86_64"
 cp -a "$ROOT/profile/airootfs/." "$BUILD_PROFILE/airootfs/"
 
 # Preserve current upstream releng permissions and extend them for NEXORA files.
-python3 - "$BUILD_PROFILE/profiledef.sh" <<'PY_PROFILE'
-from pathlib import Path
-import re
-import sys
-
-path = Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-values = {
-    "iso_name": 'iso_name="nexora"',
-    "iso_label": 'iso_label="NEXORA"',
-    "iso_publisher": 'iso_publisher="NEXORA Linux Project"',
-    "iso_application": 'iso_application="NEXORA Linux Live/Install Image"',
-    "iso_version": 'iso_version="0.1.0"',
-    "install_dir": 'install_dir="nexora"',
+profiledef="$BUILD_PROFILE/profiledef.sh"
+set_profile_value() {
+    local key="$1" value="$2"
+    grep -Eq "^${key}=" "$profiledef" || { echo "Could not update ${key} in ${profiledef}" >&2; exit 1; }
+    sed -i -E "0,/^${key}=.*/s||${key}=\"${value}\"|" "$profiledef"
 }
-for key, replacement in values.items():
-    text, count = re.subn(rf"(?m)^{re.escape(key)}=.*$", lambda _match: replacement, text, count=1)
-    if count != 1:
-        raise SystemExit(f"Could not update {key} in {path}")
-text += '''\n# NEXORA-specific permissions.\nfile_permissions+=(\n  ["/etc/sudoers.d/10-nexora-live"]="0:0:440"\n  ["/usr/local/lib/nexora/create-live-user"]="0:0:755"\n  ["/usr/local/bin/nexora-performance"]="0:0:755"\n)\n'''
-path.write_text(text, encoding="utf-8")
+set_profile_value iso_name nexora
+set_profile_value iso_label NEXORA
+set_profile_value iso_publisher "NEXORA Linux Project"
+set_profile_value iso_application "NEXORA Linux Live/Install Image"
+set_profile_value iso_version 0.1.0
+set_profile_value install_dir nexora
 
-PY_PROFILE
+cat >> "$profiledef" <<'PERMISSIONS'
+
+# NEXORA-specific permissions.
+file_permissions+=(
+  ["/etc/sudoers.d/10-nexora-live"]="0:0:440"
+  ["/usr/local/lib/nexora/create-live-user"]="0:0:755"
+  ["/usr/local/bin/nexora-performance"]="0:0:755"
+)
+PERMISSIONS
 
 WANTS="$BUILD_PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
 mkdir -p "$WANTS"
