@@ -26,7 +26,6 @@ done
 nexora_edition_layers "$EDITION" >/dev/null || { echo "Unknown edition: $EDITION" >&2; usage; exit 2; }
 mapfile -t LAYERS < <(nexora_edition_layers "$EDITION")
 DISPLAY_MANAGER="$(nexora_edition_display_manager "$EDITION")"
-SESSION="$(nexora_edition_session "$EDITION")"
 
 # Building as root is refused unless explicitly allowed. NEXORA_ALLOW_ROOT=1 is
 # meant only for disposable CI containers where user namespaces are unavailable.

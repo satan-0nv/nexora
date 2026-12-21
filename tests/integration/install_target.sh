@@ -34,16 +34,20 @@ check 'a wrong fingerprint is refused' '! bash "$tool" file:///srv/repo /srv/rep
 check 'nothing was added to pacman' '! grep -q "^\[nexora\]" /etc/pacman.conf'
 bash "$tool" file:///srv/repo /srv/repo/nexora.asc "$key"
 check 'the repository lists the 4 packages' '[[ "$(pacman -Sl nexora | wc -l)" == 4 ]]'
-check 'a signed package installs' 'pacman -S --noconfirm nexora && nexora --version'
+check 'a signed package installs' 'pacman -S --noconfirm nexora && nexora version'
 pacman -R --noconfirm nexora
 rm -f /var/cache/pacman/pkg/nexora-*
-printf 'x' >>/srv/repo/nexora-2.0.0-1-x86_64.pkg.tar.zst
+# Same size, one byte changed: only the checksum and signature can tell.
+printf '\377' | dd of=/srv/repo/nexora-2.0.0-1-x86_64.pkg.tar.zst bs=1 seek=9000 conv=notrunc status=none
 check 'a modified package is refused' '! pacman -S --noconfirm nexora'
 sed -i '/^\[nexora\]/,$d' /etc/pacman.conf
 echo "::endgroup::"
 
 echo "::group::Base system"
-pacstrap -K /target base sudo
+# The container image strips files (even pacman.conf) with NoExtract.
+sed '/^NoExtract/d' /etc/pacman.conf >/tmp/pacstrap.conf
+pacstrap -K -C /tmp/pacstrap.conf /target base sudo
+[[ -s /target/etc/pacman.conf ]]
 arch-chroot /target useradd -m -G wheel tester
 install -d -o 1000 -g 1000 /target/home/tester/.config
 echo mine >/target/home/tester/.config/kwinrc
@@ -66,7 +70,7 @@ session="$(nexora_edition_session "$edition")"
 home=/target/home/tester
 check 'both NEXORA packages are installed' 'in_target pacman -Q nexora "nexora-desktop-$edition"'
 check 'no dependency is missing' 'in_target pacman -Dk'
-check 'the native tool runs' 'in_target nexora --version'
+check 'the native tool runs' 'in_target nexora version'
 check "the $manager login screen starts at boot" '[[ "$(readlink /target/etc/systemd/system/display-manager.service)" == *"/$manager.service" ]]'
 check 'graphical boot' '[[ "$(in_target systemctl get-default)" == graphical.target ]]'
 check 'the desktop session exists' '[[ -f "/target/usr/share/xsessions/$session.desktop" || -f "/target/usr/share/wayland-sessions/$session.desktop" ]]'
