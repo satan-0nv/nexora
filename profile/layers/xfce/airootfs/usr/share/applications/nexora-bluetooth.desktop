@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth
+Comment=Pair a mouse, headset or keyboard
+Comment[fr]=Associer une souris, un casque ou un clavier
+Exec=/usr/local/lib/nexora/run-in-terminal bluetui
+Icon=bluetooth
+Terminal=false
+Categories=Settings;HardwareSettings;

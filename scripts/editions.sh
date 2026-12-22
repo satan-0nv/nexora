@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # NEXORA editions. Sourced by build-iso.sh and the checks; not executable.
 #
-#   lite      XFCE, one plain taskbar, no compositor: for old or small machines.
+#   lite      XFCE, one plain taskbar, no shadows or gauges: for old or small machines.
 #   standard  XFCE, modern centered taskbar with system monitor (default).
 #   full      KDE Plasma, floating dock, top bar and a large application set.
 #

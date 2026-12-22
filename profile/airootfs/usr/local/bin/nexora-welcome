@@ -36,6 +36,7 @@ if (( ! live )); then
            drivers video-display "Pilote NVIDIA"
            gaming applications-games "Mode jeu : Steam et Proton")
 fi
+if command -v bluetui >/dev/null 2>&1; then rows+=(bluetooth bluetooth "Bluetooth : souris, casque..."); fi
 rows+=(firewall security-high "Pare-feu : voir l'état"
        power preferences-system-power "Performances et énergie")
 
@@ -59,6 +60,7 @@ while true; do
         rollback) "$terminal" nexora-update --rollback ;;
         drivers) "$terminal" nexora-drivers ;;
         gaming) "$terminal" nexora-gaming ;;
+        bluetooth) "$terminal" bluetui ;;
         firewall) "$terminal" nexora-firewall status ;;
         power) "$terminal" nexora-performance menu ;;
         *) break ;;

@@ -15,7 +15,9 @@ zones="$target/usr/share/zoneinfo"
 codes=() locales=() keymaps=() timezones=() names=()
 while IFS='|' read -r code locale _ _ keymap timezone name; do
     codes+=("$code"); locales+=("$locale"); keymaps+=("$keymap"); timezones+=("$timezone"); names+=("$name")
-done < <("$language" --table)
+done < <(bash "$language" --table)
+
+(( ${#codes[@]} )) || { echo "No language list from $language" >&2; exit 1; }
 
 # Prints the number of the first entry equal to VALUE, or nothing.
 position() {
@@ -106,13 +108,13 @@ if (( encrypted )) && [[ "${keymaps[keyboard]}" != "$typed_with" ]]; then
     options=(--keep-console)
     echo "Disque chiffré : son mot de passe se tape toujours avec le clavier « $typed_with »."
 fi
-"$language" --root "$target" "${options[@]}" "${codes[lang]}" "${codes[keyboard]}"
+bash "$language" --root "$target" "${options[@]}" "${codes[lang]}" "${codes[keyboard]}"
 if [[ -e "$zones/$timezone" ]]; then
     ln -sfn "/usr/share/zoneinfo/$timezone" "$target/etc/localtime"
 fi
 printf '%s\n' "$hostname" >"$target/etc/hostname"
 if [[ "$edition" == full ]]; then
-    IFS='|' read -r _ _ layout variant _ < <("$language" --table | awk -F'|' -v code="${codes[keyboard]}" '$1 == code')
+    IFS='|' read -r _ _ layout variant _ < <(bash "$language" --table | awk -F'|' -v code="${codes[keyboard]}" '$1 == code')
     mkdir -p "$target/etc/xdg"
     printf '[Layout]\nUse=true\nLayoutList=%s\nVariantList=%s\n' "$layout" "$variant" >"$target/etc/xdg/kxkbrc"
 fi

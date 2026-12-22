@@ -23,6 +23,10 @@ pavucontrol
 xfce4-taskmanager
 xfce4-settings
 
+# Laptops: Bluetooth (small Rust program, no permanent applet) and screen lock
+bluetui
+xfce4-screensaver
+
 # Panel plugins used by both layouts
 xfce4-whiskermenu-plugin
 xfce4-pulseaudio-plugin

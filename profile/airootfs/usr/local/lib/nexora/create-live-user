@@ -100,6 +100,13 @@ User=$username
 Session=$session
 Relogin=false
 CONF
+    mkdir -p "$etc/xdg"
+    install_checked 0644 "$etc/xdg/kscreenlockerrc" none <<'CONF'
+# Live ISO only: the live user has no password to unlock the screen with.
+[Daemon]
+Autolock=false
+LockOnResume=false
+CONF
 else
     mkdir -p "$etc/lightdm/lightdm.conf.d"
     install_checked 0644 "$etc/lightdm/lightdm.conf.d/60-nexora-live-autologin.conf" none <<CONF
@@ -108,5 +115,15 @@ else
 autologin-user=$username
 autologin-user-timeout=0
 autologin-session=$session
+CONF
+    screensaver="$etc/xdg/xfce4/xfconf/xfce-perchannel-xml"
+    mkdir -p "$screensaver"
+    install_checked 0644 "$screensaver/xfce4-screensaver.xml" none <<'CONF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Live ISO only: the live user has no password to unlock the screen with. -->
+<channel name="xfce4-screensaver" version="1.0">
+  <property name="saver" type="empty"><property name="enabled" type="bool" value="false"/></property>
+  <property name="lock" type="empty"><property name="enabled" type="bool" value="false"/></property>
+</channel>
 CONF
 fi

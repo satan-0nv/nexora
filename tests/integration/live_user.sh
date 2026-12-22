@@ -53,6 +53,8 @@ autologin="$work/etc/lightdm/lightdm.conf.d/60-nexora-live-autologin.conf"
 [[ "$(mode "$sudoers")" == 440 ]] && ok 'live: sudoers mode 0440' || fail "live: sudoers mode is $(mode "$sudoers")"
 grep -q '^nexora-live ALL=(ALL:ALL) NOPASSWD: ALL$' "$sudoers" && ok 'live: sudoers rule content' || fail 'live: sudoers content'
 grep -q '^autologin-user=nexora-live$' "$autologin" && ok 'live: autologin written' || fail 'live: autologin content'
+grep -q '"lock".*"enabled" type="bool" value="false"' "$work/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-screensaver.xml" \
+    && ok 'live: the screen never locks' || fail 'live: screen lock is not disabled'
 grep -q -- '--create-home' "$work/useradd.log" && ok 'live: user created' || fail 'live: useradd not called'
 
 # 3. Idempotent: existing user is not created twice.
@@ -104,6 +106,7 @@ env_run STUB_USER_EXISTS=1 && ok 'full edition: runs' || fail 'full edition: scr
 sddm_conf="$work/etc/sddm.conf.d/60-nexora-live-autologin.conf"
 grep -q '^User=nexora-live$' "$sddm_conf" && grep -q '^Session=plasma$' "$sddm_conf" \
     && ok 'full edition: SDDM autologin into Plasma' || fail 'full edition: SDDM autologin content'
+grep -q '^Autolock=false$' "$work/etc/xdg/kscreenlockerrc" && ok 'full edition: the screen never locks' || fail 'full edition: screen lock'
 [[ ! -e "$work/etc/lightdm" ]] && ok 'full edition: no LightDM file' || fail 'full edition wrote LightDM config'
 
 # 8. Unknown values in the edition file are refused and nothing is granted.

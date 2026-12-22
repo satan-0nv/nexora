@@ -85,6 +85,8 @@ done
 check 'the system speaks French' 'grep -qx "LANG=fr_FR.UTF-8" /target/etc/locale.conf && in_target locale -a | grep -i "^fr_FR.utf8" >/dev/null'
 check 'AZERTY on the console and the desktop' 'grep -qx "KEYMAP=fr-latin1" /target/etc/vconsole.conf && grep -q "\"fr\"" /target/etc/X11/xorg.conf.d/00-keyboard.conf'
 check 'time zone and computer name' '[[ "$(readlink /target/etc/localtime)" == */Europe/Paris && "$(cat /target/etc/hostname)" == mon-pc ]]'
+check 'udev accepts the charger rule' 'in_target udevadm verify /etc/udev/rules.d/90-nexora-power.rules'
+check 'the screen lock of the live image is not installed' '! grep -rqs "Live ISO only" /target/etc/xdg'
 check 'Firefox is in French' 'in_target pacman -Q firefox-i18n-fr'
 check 'systemd accepts the NEXORA units' 'in_target systemd-analyze verify /etc/systemd/system/nexora-firewall.service /etc/systemd/system/nexora-auto-performance.service'
 check 'the user has the NEXORA settings' '[[ -f "$home/.config/autostart/nexora-welcome.desktop" ]]'
