@@ -159,8 +159,9 @@ jobs:
       - name: Print into a file
         run: |
           docker run --rm -v "$PWD:/src:ro" archlinux:latest bash -euc '
-            pacman -Syu --noconfirm --needed $(grep -xE "cups|cups-filters|ghostscript|ipp-usb" /src/profile/packages.x86_64) >/dev/null
-            bash /src/tests/integration/printing.sh'
+            pacman -Syu --noconfirm --needed socat $(grep -xE "cups|cups-filters|ghostscript|ipp-usb" /src/profile/packages.x86_64) >/dev/null
+            bash /src/tests/integration/printing.sh
+            echo WITHOUT-GS; pacman -Rdd --noconfirm ghostscript >/dev/null; sleep 1; bash /src/tests/integration/printing.sh || echo needs-gs'
 
   old-toolchain:
     name: Ubuntu 22.04 (Meson 0.61, GCC 11)

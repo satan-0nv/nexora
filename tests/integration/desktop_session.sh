@@ -12,7 +12,7 @@ check() { if eval "$2"; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$
 
 # The mirror list and package databases are those of the installation.
 echo 'nameserver 1.1.1.1' >/etc/resolv.conf 2>/dev/null || true
-pacman -S --noconfirm --needed xorg-server-xvfb imagemagick xdotool >/dev/null
+pacman -S --noconfirm --needed xorg-server-xvfb imagemagick xdotool socat >/dev/null
 mkdir -p /run/dbus /shots
 dbus-daemon --system --fork
 install -d -m 700 -o tester -g tester /run/user/1000
