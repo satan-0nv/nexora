@@ -16,6 +16,10 @@ apply plasma-apply-colorscheme BreezeDark
 apply plasma-apply-colorscheme --accent-color '#35a854'
 apply plasma-apply-desktoptheme breeze-dark
 apply plasma-apply-cursortheme capitaine-cursors
+# Windows of GTK programs read this instead of the Plasma colors.
+apply gsettings set org.gnome.desktop.interface gtk-theme Breeze-Dark
+apply gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+apply gsettings set org.gnome.desktop.interface icon-theme NEXORA-Dark
 
 # Blur is drawn by the processor in a virtual machine and slows everything.
 if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt --quiet --vm; then
