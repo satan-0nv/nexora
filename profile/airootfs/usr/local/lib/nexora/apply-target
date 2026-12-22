@@ -106,6 +106,9 @@ fi
 # NEXORA updates, once a signed repository is published with its key.
 if [[ -s "$target/usr/share/nexora/repo/nexora.asc" ]]; then
     echo "==> NEXORA updates"
-    in_target /usr/local/bin/nexora-repo || echo "The NEXORA repository was not added; run nexora-repo later." >&2
+    # Its package list, so that pacman does not complain before the first update.
+    if ! { in_target /usr/local/bin/nexora-repo && in_target pacman -Sy; }; then
+        echo "The NEXORA repository is not ready; run nexora-repo, then nexora-update." >&2
+    fi
 fi
 echo "==> NEXORA $edition is installed in $target"

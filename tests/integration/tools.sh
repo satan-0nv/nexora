@@ -203,7 +203,7 @@ cp -r "$root" "$work/before"
 splash on >/dev/null; splash on >/dev/null
 check 'splash: shown before the disk password' '[[ "$(hooks)" == "base systemd plymouth autodetect sd-encrypt filesystems" ]]'
 check 'splash: GRUB, added once' 'grep -qx "GRUB_CMDLINE_LINUX_DEFAULT=\"loglevel=3 quiet splash\"" "$root/etc/default/grub" && grep -qx "GRUB_CMDLINE_LINUX=\"rd.luks.name=1=root\"" "$root/etc/default/grub"'
-check 'splash: GRUB keeps entries without it' 'grep -qx "GRUB_DISABLE_RECOVERY=false" "$root/etc/default/grub" && grep -qx "GRUB_CMDLINE_LINUX_RECOVERY=\"plymouth.enable=0\"" "$root/etc/default/grub"'
+check 'splash: GRUB keeps entries without it' 'grep -qx "GRUB_DISABLE_RECOVERY=false" "$root/etc/default/grub" && grep -qx "GRUB_CMDLINE_LINUX_RECOVERY=\"plymouth.enable=0 nomodeset\"" "$root/etc/default/grub"'
 check 'splash: the other boot loaders' 'grep -qx "options root=UUID=1 rw splash" "$root/boot/loader/entries/a.conf" && grep -qx "root=UUID=1 rw splash" "$root/etc/kernel/cmdline" && grep -qx "    cmdline: root=UUID=1 rw splash" "$root/boot/limine/limine.conf"'
 echo 'HOOKS=(base udev plymouth encrypt)' >"$root/etc/mkinitcpio.conf"
 check 'splash: never twice' '[[ "$(hooks)" == "base udev plymouth encrypt" ]]'

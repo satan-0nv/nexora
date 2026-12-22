@@ -20,7 +20,7 @@ Matériel et environnements gérés (fixtures de test) : portable et fixe, machi
 
 Principe : l'absence d'un composant donne « inconnu », jamais une erreur globale. Le support D-Bus est optionnel (`-Dpower_backend=disabled` pour les systèmes sans systemd) ; sans lui, `nexora performance` dit clairement qu'il n'est pas disponible.
 
-Non testé sur du matériel réel : le gestionnaire de performances face à un vrai `power-profiles-daemon`, les portables physiques (batteries, GPU hybrides), les cartes ARM réelles (seulement des fixtures et l'émulation), les noyaux très anciens. Les fixtures reproduisent des formats connus ; elles ne remplacent pas un essai sur la machine.
+Non testé sur du matériel réel : le gestionnaire de performances sur un vrai PC, les portables physiques (batteries, GPU hybrides), les cartes ARM réelles (seulement des fixtures et l'émulation), les noyaux très anciens. Les fixtures reproduisent des formats connus ; elles ne remplacent pas un essai sur la machine.
 
 ## Autres distributions
 
@@ -31,4 +31,4 @@ Le code se compile avec Meson sur toute distribution Linux (GCC ou Clang, glibc 
 - **x86_64 uniquement** (Archiso). Pas d'image ARM.
 - Démarrage **BIOS et UEFI** (profil `releng` d'Arch). **Secure Boot non pris en charge.**
 - Pilotes graphiques libres (Intel, AMD, Nouveau). **Le pilote NVIDIA propriétaire n'est pas inclus** ; certains Wi-Fi ou GPU récents peuvent exiger des paquets supplémentaires.
-- L'ISO n'a pas été démarrée sur du matériel réel ni sous QEMU depuis le retrait de Python.
+- Démarrage de l'ISO et des systèmes installés testé en machine virtuelle (BIOS et UEFI). Aucun essai sur du matériel réel.

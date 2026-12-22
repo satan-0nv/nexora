@@ -1,92 +1,173 @@
-# made with claude btw
-# NEXORA Linux
+<p align="center">
+  <img src="profile/airootfs/usr/share/icons/hicolor/scalable/apps/nexora-logo.svg" width="96" alt="Logo de NEXORA Linux">
+</p>
 
-**NEXORA Linux** est un prototype de distribution GNU/Linux basée sur Arch Linux. Le dépôt contient un profil Archiso personnalisé pour produire une ISO live x86_64 avec XFCE, un bureau complet prêt à l'emploi et un ensemble de pilotes/firmwares libres courants.
+<h1 align="center">NEXORA Linux</h1>
 
-> État : prototype `2.0.0`. L'ISO n'a pas encore été construite ni testée sur du matériel réel. Ne remplace pas ton système principal sans l'avoir testée en machine virtuelle et sauvegardé tes données.
+<p align="center">
+  Une distribution de bureau basée sur Arch Linux : trois éditions, un installateur guidé, des réglages prêts à l'emploi.
+</p>
 
-## Objectifs
+<p align="center">
+  <a href="https://github.com/satanbruleur2juif/nexora/actions/workflows/ci.yml"><img src="https://github.com/satanbruleur2juif/nexora/actions/workflows/ci.yml/badge.svg" alt="État des tests"></a>
+</p>
 
-- Base Arch Linux et installateur graphique étape par étape (`archinstall` reste disponible en mode texte).
-- Bureau XFCE pour limiter l'empreinte mémoire et rester fluide sur des configurations modestes.
-- Bureau complet dès la première connexion : Firefox, Thunar, Mousepad, XFCE Terminal, File Roller, Ristretto, Evince, Galculator, Parole, Pavucontrol, capture d'écran, gestionnaire de tâches et paramètres XFCE, avec associations de fichiers par défaut.
-- Outils natifs en C (`nexora`) : détection matérielle et gestionnaire de performances au-dessus de `power-profiles-daemon`. Voir [docs/NATIVE.md](docs/NATIVE.md).
-- Python n'est plus une application proposée à l'utilisateur ; il reste seulement une dépendance interne d'`archinstall`.
-- Firmwares Linux, microcodes Intel/AMD, Mesa et pilotes Vulkan libres courants.
-- Profils d'énergie via `power-profiles-daemon` : équilibré, performance et économie d'énergie lorsque le matériel les expose.
-- ISO live démarrant en UEFI et BIOS legacy, via le profil Archiso officiel `releng`.
+> [!WARNING]
+> **NEXORA Linux est encore en phase de test.** L'installer sur ta propre machine se fait **à tes risques et périls**.
+>
+> - L'installation **efface tout le disque choisi**. Sauvegarde tes données avant.
+> - Essaie d'abord dans une machine virtuelle, ou sur un PC dont tu n'as pas besoin.
+> - Le système n'a pas été validé sur du matériel réel : Wi-Fi, mise en veille, carte graphique ou imprimante peuvent ne pas fonctionner.
+> - Le logiciel est fourni sans aucune garantie. Les auteurs ne sont pas responsables d'une perte de données ou d'une panne.
 
-## Compatibilité
+![Bureau de l'édition standard](docs/images/bureau-standard.png)
 
-Voir [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) pour ce qui est testé, non testé et non pris en charge.
+## Sommaire
 
-La première cible est **x86_64**. NEXORA inclut les firmwares Linux et plusieurs composants graphiques libres pour couvrir beaucoup de PC Intel et AMD, ainsi que Nouveau pour une partie des GPU NVIDIA. Il n'existe pas de compatibilité universelle : certains Wi-Fi, GPU NVIDIA récents, portables hybrides et matériels propriétaires peuvent nécessiter des paquets ou réglages supplémentaires. Le pilote NVIDIA propriétaire n'est pas forcé dans l'ISO.
+- [Éditions](#éditions)
+- [Fonctionnalités](#fonctionnalités)
+- [Configuration requise](#configuration-requise)
+- [Images ISO et sommes SHA-256](#images-iso-et-sommes-sha-256)
+- [Installation](#installation)
+- [Mises à jour](#mises-à-jour)
+- [État des tests](#état-des-tests)
+- [Construire depuis les sources](#construire-depuis-les-sources)
+- [Structure du dépôt](#structure-du-dépôt)
+- [Contribuer et signaler un problème](#contribuer-et-signaler-un-problème)
+- [Licences](#licences)
 
-## Trois ISO, trois éditions
+## Éditions
 
-| Édition | Bureau | Pour qui | RAM conseillée |
+| Édition | Bureau | Pour qui | Mémoire conseillée |
 |---|---|---|---|
-| `lite` | XFCE, une barre des tâches simple, sans effets | petits PC et anciens portables (ex. i7-5500U) | 2 à 4 Go |
-| `standard` | XFCE, barre en bas façon Linux Mint, moniteurs système et volume/média | la plupart des PC | 4 Go et plus |
-| `full` | KDE Plasma (Wayland), barre en bas façon Linux Mint (disposition avec dock au choix), suite bureautique, graphisme et vidéo | PC récents (ex. i5-11400) | 8 Go et plus |
+| **Lite** | XFCE, barre simple, sans effets | Petits PC et anciens portables (ex. i7-5500U) | 2 à 4 Go |
+| **Standard** | XFCE, barre avec moniteurs système et contrôle du son | La plupart des PC | 4 Go et plus |
+| **Full** | KDE Plasma, suite bureautique, graphisme et vidéo | PC récents (ex. i5-11400) | 8 Go et plus |
 
-Les quantités de RAM sont des estimations, pas des mesures. Chaque édition se construit avec `./scripts/build-iso.sh --edition lite|standard|full` ; l'ISO `standard` s'appelle `nexora-…iso`, les autres `nexora-lite-…iso` et `nexora-full-…iso`. Le workflow GitHub « Build ISO » construit les trois.
+La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 300 Mo dans l'édition Lite et 380 Mo dans l'édition Standard, mesurés dans un conteneur de test.
 
-Si une machine virtuelle affiche un écran noir avec `full`, active l'accélération 3D de la VM (Plasma utilise Wayland) ou utilise `standard`.
+## Fonctionnalités
 
-## Construire l'ISO
+- **Installateur guidé**, une question par écran : langue, clavier, compte, disque, résumé. Chiffrement complet du disque (LUKS 2) au choix.
+- **Bureau classique** : barre en bas, menu à gauche, thèmes clair et sombre, entièrement personnalisable.
+- **Mises à jour réversibles** : une sauvegarde Timeshift est faite avant chaque mise à jour.
+- **Écran de démarrage** avec saisie du mot de passe du disque.
+- **Portables** : batterie, profils d'énergie, pavé tactile, mises à jour du firmware sur demande.
+- **Mémoire** : swap compressé, et protection contre les blocages quand la mémoire est pleine (éditions XFCE).
+- **Impression et numérisation** démarrées seulement à la demande.
+- **Pare-feu** activé par défaut, administrateur par `sudo`, compte `root` verrouillé.
+- **Aucune télémétrie** ajoutée par NEXORA, et celle de Firefox est désactivée.
+- **Outils natifs en C** (`nexora`) pour la détection du matériel et les performances : voir [docs/NATIVE.md](docs/NATIVE.md).
 
-La construction est prévue sur une machine Arch Linux à jour, pas directement depuis Windows.
+## Configuration requise
 
-```bash
-sudo pacman -Syu --needed archiso git
-git clone https://github.com/satanbruleur2juif/nexora.git
-cd nexora
-./scripts/build-iso.sh
+| | |
+|---|---|
+| Processeur | x86_64 (64 bits) |
+| Disque | 20 Gio au minimum, effacé en entier par l'installateur guidé |
+| Démarrage | UEFI ou BIOS ; **Secure Boot doit être désactivé** |
+| Réseau | Connexion internet pendant l'installation |
+
+Matériel géré et limites connues : [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+## Images ISO et sommes SHA-256
+
+<!-- iso:start -->
+<!-- iso:end -->
+
+Les ISO ne sont pas encore proposées en téléchargement public. Avant d'utiliser une image, compare sa somme avec le tableau. Si elle est différente, **n'utilise pas le fichier** : il est incomplet ou modifié.
+
+Sous Windows (PowerShell) :
+
+```powershell
+Get-FileHash .\nexora-2.0.0-x86_64.iso -Algorithm SHA256
 ```
 
-L'ISO sera placée dans `out/`. Lance le script avec ton compte normal, sans `sudo` : `mkarchiso` utilise un espace de noms utilisateur. Le script copie le profil `releng` fourni par `archiso`, applique les ajouts NEXORA, puis lance `mkarchiso`. Il ne modifie pas `/usr/share/archiso` et repart d'un dossier de travail propre à chaque compilation pour éviter les caches obsolètes. Les applications de bureau sont incluses dans le live ISO ; pour les retrouver aussi sur le système installé, voir [docs/INSTALLATION.md](docs/INSTALLATION.md).
+Sous Linux :
 
-## Tester dans QEMU
+```bash
+sha256sum nexora-2.0.0-x86_64.iso
+```
+
+Les ISO ne sont pas signées : la somme détecte un fichier abîmé, mais ne prouve pas à elle seule qui l'a créé.
+
+## Installation
+
+1. Copie l'ISO sur une clé USB, par exemple avec [Rufus](https://rufus.ie) ou [Ventoy](https://www.ventoy.net).
+2. Désactive Secure Boot, puis démarre sur la clé.
+3. Essaie le système, puis ouvre **Installer NEXORA Linux**.
+4. Réponds aux écrans. Rien n'est effacé avant la case de confirmation du résumé.
+5. Redémarre sans la clé.
+
+Le guide complet, avec l'installation à côté d'un autre système, est dans [docs/INSTALLATION.md](docs/INSTALLATION.md).
+
+## Mises à jour
+
+```bash
+nexora-update              # sauvegarde, puis mise à jour
+nexora-update --check      # liste les mises à jour, sans rien changer
+nexora-update --rollback   # restaure une sauvegarde
+```
+
+Une notification prévient à l'ouverture de session quand des mises à jour attendent. Rien ne s'installe sans ton accord. Les paquets viennent des dépôts signés d'Arch Linux et du dépôt signé de NEXORA ; un paquet modifié est refusé.
+
+## État des tests
+
+Chaque modification passe des tests automatiques :
+
+| Vérifié automatiquement | Pas encore vérifié |
+|---|---|
+| Outils natifs : GCC, Clang, analyse mémoire, plusieurs architectures | Matériel réel, tous modèles confondus |
+| Installation des trois éditions et de tous leurs paquets | Pilote NVIDIA propriétaire |
+| Partitions, chiffrement et chargeur de démarrage | Wi-Fi, Bluetooth, pavé tactile, mise en veille |
+| Démarrage du système installé et de l'ISO en machine virtuelle | Imprimantes et scanners réels |
+| Écrans de l'installateur, clavier AZERTY, impression simulée | Restauration d'une sauvegarde sur Btrfs |
+
+La suite prévue est dans [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Construire depuis les sources
+
+La construction demande un système Arch Linux à jour.
+
+```bash
+sudo pacman -Syu --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs
+git clone https://github.com/satanbruleur2juif/nexora.git
+cd nexora
+./scripts/build-iso.sh --edition standard   # ou lite, full
+```
+
+L'ISO est créée dans `out/`. Lance le script avec ton compte normal, sans `sudo`. Pour l'essayer dans QEMU :
 
 ```bash
 sudo pacman -S --needed qemu-desktop
 ./scripts/test-qemu.sh
 ```
 
-Le script utilise KVM lorsqu'il est disponible et repasse en émulation logicielle sinon.
-
-## Compiler les outils natifs
+Pour compiler et tester seulement les outils natifs :
 
 ```bash
-sudo pacman -S --needed meson gcc pkgconf systemd-libs
 meson setup build
 meson compile -C build
 meson test -C build --print-errorlogs
-./build/nexora hardware
 ```
 
-Le paquet Arch se construit avec `cd packaging/arch && makepkg -f`.
+## Structure du dépôt
 
-## Publier une copie
+| Dossier | Contenu |
+|---|---|
+| `profile/` | Fichiers et listes de paquets du système, par édition |
+| `src/`, `include/` | Outils natifs en C |
+| `packaging/` | Recettes des paquets Arch |
+| `scripts/` | Construction des ISO, des paquets et du dépôt signé |
+| `tests/` | Tests unitaires, d'intégration et de démarrage |
+| `docs/` | Installation, compatibilité, outils natifs, feuille de route |
 
-Les scripts `scripts/publish-github.sh` et `scripts/publish-github.ps1` publient une copie autonome dans un nouveau dépôt privé à l'aide de GitHub CLI. Ils refusent de pousser si un remote `origin` est déjà configuré.
+## Contribuer et signaler un problème
 
-## Structure
+Ouvre un [ticket](https://github.com/satanbruleur2juif/nexora/issues) en indiquant l'édition, le modèle du PC, ce que tu as fait et ce qui s'est passé. Retire les informations personnelles des journaux avant de les joindre.
 
-```text
-profile/      Profil et fichiers ajoutés à l'image live
-src/ include/ Outils natifs en C (bibliothèque `core`, CLI `nexora`)
-tests/        Tests unitaires et d'intégration, fixtures matérielles
-packaging/    PKGBUILD Arch
-scripts/      Build ISO, test QEMU et publication GitHub
-docs/         Documentation matérielle, installation et roadmap
-```
+## Licences
 
-## Références
+Le dépôt est distribué sous la licence du fichier [LICENSE](LICENSE). L'outil natif `nexora` est sous GPL-3.0-or-later. Les logiciels inclus dans les ISO gardent leur propre licence.
 
-- [Archiso — dépôt officiel](https://github.com/archlinux/archiso)
-- [Documentation des profils Archiso](https://github.com/archlinux/archiso/blob/master/docs/README.profile.rst)
-- [ArchWiki — archiso](https://wiki.archlinux.org/title/Archiso)
-
-NEXORA est un projet indépendant et n'est ni affilié à Arch Linux ni approuvé par ses mainteneurs.
+NEXORA est un projet indépendant, ni affilié à Arch Linux ni approuvé par ses mainteneurs. Le projet est développé avec l'aide de Claude.

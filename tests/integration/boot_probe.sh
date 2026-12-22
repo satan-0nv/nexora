@@ -17,6 +17,14 @@ say "zswap $(cat /sys/module/zswap/parameters/enabled)"
 say "swap $(swapon --show=NAME,SIZE --noheadings | tr '\n' ' ')"
 say "hugepages $(cat /sys/kernel/mm/transparent_hugepage/enabled)"
 say "time $(systemd-analyze time | head -n1)"
+say "cycles $(journalctl -b -o cat | grep -c 'ordering cycle')"
+# The native tool, the real power-profiles-daemon and the system bus.
+before="$(powerprofilesctl get)"
+nexora performance power-saver; say "power-saver $(powerprofilesctl get)"
+nexora performance balanced; say "balanced $(powerprofilesctl get)"
+nexora performance "$before"
+say "auto-performance $(systemctl show -P Result nexora-auto-performance.service) $(systemctl show -P ExecMainStatus nexora-auto-performance.service)"
+nexora hardware | head -n 12 | sed 's/^/HARDWARE /'
 journalctl -b -p err -o cat --no-pager | sort | uniq -c | sort -rn | head -n 25 | sed 's/^/ERROR /'
 say ready-for-login
 

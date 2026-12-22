@@ -62,4 +62,15 @@ check 'light colors' 'grep -q "ThemeName -s Orchis-Light" "$LOG"'
 run all close
 check 'opens the full settings' 'grep -q "^xfce4-settings-manager" "$LOG"'
 
+# Size of text and buttons on the first login.
+scale() {
+    printf '#!/usr/bin/env bash\necho "HDMI-9 disconnected (normal left)"\necho "%s"\n' "$1" >"$work/scale/xrandr"; chmod +x "$work/scale/xrandr"
+    PATH="$work/scale:$PATH" bash "${script%/*}/nexora-display-scale" --print
+}
+mkdir -p "$work/scale"
+check 'scale: 4K laptop' '[[ "$(scale "eDP-1 connected primary 3840x2160+0+0 (normal left) 344mm x 194mm")" == "2 96" ]]'
+check 'scale: ordinary laptop and screen' '[[ "$(scale "eDP-1 connected primary 1920x1080+0+0 (normal) 344mm x 194mm")$(scale "DP-1 connected 2560x1440+0+0 (normal) 597mm x 336mm")" == "1 961 96" ]]'
+check 'scale: large text on a 14 inch laptop' '[[ "$(scale "eDP-1 connected primary 1920x1080+0+0 (normal) 309mm x 174mm")" == "1 120" ]]'
+check 'scale: a television without a size' '[[ "$(scale "HDMI-1 connected 3840x2160+0+0 (normal) 0mm x 0mm")" == "1 96" ]]'
+
 exit "$failed"

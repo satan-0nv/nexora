@@ -154,13 +154,18 @@ done
 
 WANTS="$BUILD_PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
 mkdir -p "$WANTS"
-for service in NetworkManager.service bluetooth.service "$DISPLAY_MANAGER.service" power-profiles-daemon.service nexora-live-user.service nexora-auto-performance.service nexora-firewall.service; do
+for service in NetworkManager.service bluetooth.service "$DISPLAY_MANAGER.service" nexora-live-user.service nexora-firewall.service; do
     case "$service" in
         nexora-*.service) target="/etc/systemd/system/$service" ;;
         *) target="/usr/lib/systemd/system/$service" ;;
     esac
     ln -sfn "$target" "$WANTS/$service"
 done
+# power-profiles-daemon starts after multi-user.target: started by it, the two
+# would wait for each other and systemd would drop one.
+mkdir -p "$UNITS/graphical.target.wants"
+ln -sfn /usr/lib/systemd/system/power-profiles-daemon.service "$UNITS/graphical.target.wants/power-profiles-daemon.service"
+ln -sfn /etc/systemd/system/nexora-auto-performance.service "$UNITS/graphical.target.wants/nexora-auto-performance.service"
 # The live session needs the memory guard even more: it has no swap on disk.
 if [[ "$DISPLAY_MANAGER" == lightdm ]]; then ln -sfn /usr/lib/systemd/system/earlyoom.service "$WANTS/earlyoom.service"; fi
 
@@ -181,6 +186,13 @@ sed -i -E '/archisobasedir=/ s/archisobasedir=/cow_spacesize=50% copytoram=n arc
 # Boot screen of the live system (Escape shows the messages). The entries for
 # the screen reader keep the plain start-up.
 sed -i -E '/archisobasedir=/ { /accessibility=on/! s/archisobasedir=/quiet splash archisobasedir=/ }' "${boot_configs[@]}"
+# The menu names this system, and offers a basic display for the graphics cards
+# whose driver leaves the screen black.
+sed -i 's/Arch Linux install medium/NEXORA Linux/' "${boot_configs[@]}"
+entries="$BUILD_PROFILE/efiboot/loader/entries"
+sed -E -e 's/^(title .*)$/\1 - affichage de secours/' -e 's/^sort-key .*/sort-key 01b/' -e 's/quiet splash/nomodeset/' \
+    "$entries/01-archiso-linux.conf" > "$entries/01b-nexora-safe.conf"
+grep -q nomodeset "$entries/01b-nexora-safe.conf" || { echo "The basic display entry is wrong" >&2; exit 1; }
 initcpio="$BUILD_PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 grep -Eq '^HOOKS=\(base udev ' "$initcpio" || { echo "Unexpected HOOKS in $initcpio" >&2; exit 1; }
 sed -i 's/^HOOKS=(base udev /HOOKS=(base udev plymouth /' "$initcpio"

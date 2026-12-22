@@ -40,8 +40,10 @@ vulkan-nouveau
 # Video acceleration: intel-media-driver for Broadwell (5th gen) and newer,
 # libva-intel-driver for older Intel. Firmware for recent audio chips.
 intel-media-driver
+vpl-gpu-rt
 libva-intel-driver
 linux-firmware
+linux-firmware-marvell
 sof-firmware
 intel-ucode
 amd-ucode

@@ -22,6 +22,10 @@ url="$1" key="$2" fingerprint="${3^^}"
 found="$(gpg --batch --show-keys --with-colons "$key" | awk -F: '$1 == "pub" { want = 1 } $1 == "fpr" && want { print $10; want = 0 }')"
 [[ "$found" == "$fingerprint" ]] || { echo "La clé ne correspond pas à l'empreinte. Rien n'a été modifié." >&2; exit 1; }
 
+# pacman refuses every update while one of its repositories cannot be read.
+curl --fail --silent --location --max-time 30 --output /dev/null "$url/nexora.db" \
+    || { echo "Le dépôt ne répond pas : $url. Rien n'a été modifié." >&2; exit 1; }
+
 pacman-key --add "$key"
 pacman-key --lsign-key "$fingerprint"
 if ! grep -q '^\[nexora\]' /etc/pacman.conf; then

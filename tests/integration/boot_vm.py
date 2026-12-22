@@ -196,6 +196,10 @@ def common(machine, splash):
     check("the boot screen appears", splash)
     check("the login screen starts", value(log, "login-screen") == "active", value(log, "login-screen") or "never")
     check("no service failed", "PROBE failed" in log and value(log, "failed ") == "" and not value(log, "failed"), value(log, "failed"))
+    check("no services wait for each other", value(log, "cycles") == "0", value(log, "cycles"))
+    check("the native tool changes the power profile", value(log, "power-saver") == "power-saver" and value(log, "balanced") == "balanced",
+          value(log, "power-saver") + "/" + value(log, "balanced"))
+    check("the automatic power profile works", value(log, "auto-performance") == "success 0", value(log, "auto-performance"))
     check("one compression of the memory, not two", value(log, "zswap") == "N", value(log, "zswap"))
     check("the compressed swap is on", "zram0" in value(log, "swap"), value(log, "swap"))
 
@@ -212,6 +216,7 @@ def session(machine, automatic=False):
 
 
 machine, splash, asked = boot("first", measure=not iso and edition == "lite" and not encrypt)
+machine.wait_for("PROBE ready-for-login", 60)
 common(machine, splash)
 if encrypt:
     check("the disk password is asked on the boot screen", asked)

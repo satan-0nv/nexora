@@ -139,7 +139,7 @@ ask_disk() {
         items+=("$path" "$(escape "$model")" "$size" "$path" "$(escape "$content")")
     done < <(sudo "$lib/install-disk" --list)
     if (( ! ${#items[@]} )); then
-        notice "Aucun disque utilisable. Il faut au moins 20 Gio, et aucune de ses partitions ne doit être ouverte."
+        notice "Aucun disque utilisable. Il faut au moins 20 Gio, et aucune de ses partitions ne doit être ouverte.\n\nSi ton SSD n'apparaît pas, le BIOS est peut-être en mode RAID ou Intel RST : passe-le en AHCI. Attention, un Windows déjà installé peut alors ne plus démarrer."
         return 2
     fi
     window "Sur quel disque installer NEXORA ? <b>Tout ce qu'il contient sera effacé.</b>

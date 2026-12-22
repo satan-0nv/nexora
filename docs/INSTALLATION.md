@@ -28,7 +28,9 @@ Si la connexion coupe pendant l'installation du bureau, l'assistant propose de r
 | `nexora-customize` | Barres, couleurs, effets (éditions XFCE) |
 | `nexora-language fr` | Langue et clavier (`--list` pour les choix) |
 | `nexora-update` | Sauvegarde Timeshift, puis mise à jour |
+| `nexora-update --check` | Lister les mises à jour, sans rien changer |
 | `nexora-update --rollback` | Restaurer une sauvegarde |
+| `nexora-splash on\|off` | Écran de démarrage |
 | `nexora-drivers` | Pilote NVIDIA (GTX 16xx / RTX 20xx et plus récent) |
 | `nexora-gaming` | Steam, Proton, GameMode, MangoHud, Gamescope (facultatif) |
 | `nexora-firewall status` | État du pare-feu |
@@ -42,9 +44,15 @@ L'édition Full installe aussi le noyau `linux-lts`. Si le PC ne démarre plus a
 
 Les sauvegardes prennent de la place : supprimer les anciennes dans Timeshift. Elles ne contiennent pas les fichiers personnels et ne remplacent pas une sauvegarde sur un autre disque.
 
-## Dépôt de paquets NEXORA
+## Mises à jour à distance
 
-`scripts/build-packages.sh` construit les paquets et `NEXORA_GPG_KEY=<empreinte> scripts/build-repo.sh` en fait un dépôt signé dans `out/repo`. Aucun dépôt n'est en ligne pour l'instant : il faut une clé de signature, à garder hors du dépôt git, et un hébergement public. Ensuite, sur un PC NEXORA : `nexora-repo https://adresse nexora.asc EMPREINTE`. Les signatures restent obligatoires.
+Les paquets NEXORA sont dans un dépôt signé, publié sur GitHub (version `packages`). Un PC installé avec une ISO qui contient la clé publique l'utilise déjà ; `nexora-update` met donc à jour Arch et NEXORA ensemble. Pour l'ajouter à un PC plus ancien : `nexora-repo`. Les signatures restent obligatoires.
+
+Pour publier une mise à jour, une fois les tests réussis : pousser le commit sur la branche `updates`. GitHub construit les paquets, les signe, les publie, puis met à jour un système d'essai depuis le dépôt. La clé privée est un secret de l'environnement `updates` ; elle n'est jamais dans le dépôt git.
+
+## Écran de démarrage
+
+Échap affiche les messages de démarrage. Si l'écran reste noir, choisis **Advanced options**, puis une entrée **recovery mode** dans le menu GRUB : même système, sans écran de démarrage. `nexora-splash off` le désactive pour de bon.
 
 ## Portables, mémoire et firmware
 

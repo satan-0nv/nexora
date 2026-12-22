@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA display scale
+Comment=Readable text on very sharp screens, set at the first login
+Exec=/usr/local/bin/nexora-display-scale
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-XFCE-Autostart-Override=true

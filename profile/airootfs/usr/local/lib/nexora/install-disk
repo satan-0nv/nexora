@@ -244,7 +244,8 @@ esac
 pacstrap -K "$target" "${packages[@]}" 9>&-
 
 step 32 "Langue, clavier et heure"
-genfstab -U "$target" >>"$target/etc/fstab"
+# Without the swap of the live system: NEXORA uses compressed memory instead.
+genfstab -U "$target" | awk '$3 != "swap"' >>"$target/etc/fstab"
 bash "$language_tool" --root "$target" "$language" "$keyboard"
 ln -sfn "/usr/share/zoneinfo/$timezone" "$target/etc/localtime"
 printf '%s\n' "$hostname" >"$target/etc/hostname"

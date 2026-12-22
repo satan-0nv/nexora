@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Makes text and buttons readable on very sharp screens (4K, 2.8K laptops),
+# once per user. The choice can be changed in Appearance > Settings.
+#   nexora-display-scale [--print]
+set -euo pipefail
+
+marker="${XDG_CONFIG_HOME:-$HOME/.config}/nexora/display-scale-applied"
+[[ "${1:-}" == --print || ! -e "$marker" ]] || exit 0
+
+# Prints "window-scale font-dpi" for the main screen.
+choose() {
+    xrandr --query 2>/dev/null | awk '
+        / connected/ {
+            main = / primary /
+            if (match($0, /[0-9]+x[0-9]+\+/)) { split(substr($0, RSTART, RLENGTH - 1), px, "x") } else next
+            if (match($0, /[0-9]+mm x [0-9]+mm/)) { split(substr($0, RSTART, RLENGTH), mm, "mm x "); wide = mm[1] + 0 } else wide = 0
+            if (!seen || main) { width = px[1]; height = px[2]; size = wide; seen = 1 }
+        }
+        END {
+            # Projectors and televisions give no size, or a false one.
+            dpi = size >= 150 ? width * 25.4 / size : 0
+            short = width < height ? width : height
+            if (dpi >= 168 && short >= 1440) print 2, 96
+            else if (dpi >= 150) print 1, 120
+            else print 1, 96
+        }'
+}
+
+read -r scale dpi <<<"$(choose)"
+if [[ "${1:-}" == --print ]]; then echo "$scale $dpi"; exit 0; fi
+
+set_value() {
+    xfconf-query -c xsettings -p "$1" -s "$2" 2>/dev/null || xfconf-query -c xsettings -p "$1" -n -t int -s "$2"
+}
+if (( scale != 1 )); then
+    set_value /Gdk/WindowScalingFactor "$scale"
+    # The window borders of the default theme have a double size version.
+    theme="$(xfconf-query -c xfwm4 -p /general/theme 2>/dev/null || true)"
+    if [[ -d "/usr/share/themes/$theme-xhdpi/xfwm4" ]]; then xfconf-query -c xfwm4 -p /general/theme -s "$theme-xhdpi"; fi
+fi
+if (( dpi != 96 )); then set_value /Xft/DPI "$dpi"; fi
+mkdir -p -- "${marker%/*}"
+: >"$marker"

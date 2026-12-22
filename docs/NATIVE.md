@@ -27,13 +27,13 @@ Choix de conception :
 - **Pas de droits root** : seules des interfaces lisibles par tout utilisateur sont utilisées (pas de numéros de série DMI).
 - **Absence de matériel ≠ erreur** : pas de batterie, de PCI, de cpufreq ou de DMI donne des valeurs « inconnues » (`-1`, chaîne vide) et jamais un échec global.
 - **Performances** : NEXORA n'écrit pas de fréquences ni de réglages firmware. Le changement de profil passe par `power-profiles-daemon` (`net.hadess.PowerProfiles`), qui gère `platform_profile`, EPP et polkit. Le profil est relu après changement et le résultat est comparé à la demande. Sans daemon, sans sd-bus ou avec un profil non proposé, la commande échoue avec une raison explicite et ne prétend jamais avoir réussi.
-- **`nexora-performance` (Bash)** utilise `nexora performance` s'il est installé et retombe sur `powerprofilesctl` (script Python) sinon. L'ISO ne contient pas encore le paquet `nexora` (il faut un dépôt local signé), donc elle utilise encore le repli.
+- **`nexora-performance` (Bash)** utilise `nexora performance` s'il est installé et retombe sur `powerprofilesctl` (script Python) sinon. Le paquet `nexora` est dans l'ISO et sur le système installé : c'est donc l'outil natif qui sert, le repli ne concerne qu'un système où il a été retiré.
 
 ## Ce qui n'est pas vérifié
 
-- Le code D-Bus n'a pas encore été exécuté contre un vrai `power-profiles-daemon`. Les tests actuels couvrent le parsing, la correspondance des profils et le comportement sans backend.
+- Le code D-Bus change réellement le profil d'un vrai `power-profiles-daemon` dans une machine virtuelle (test de démarrage de la CI). L'effet sur la fréquence et la consommation d'un vrai PC n'est pas mesuré.
 - Les tests PCI/GPU nécessitent des noms de répertoires contenant `:` ; ils sont préparés au moment du build (`tests/stage-fixtures.sh`) et ne tournent donc que sous Linux.
-- Le profil Archiso n'a pas été reconstruit ni démarré sous QEMU après le retrait de Python.
+- L'ISO et les trois éditions installées démarrent en machine virtuelle dans la CI ; aucun essai sur du matériel réel.
 
 ## Applications par défaut
 

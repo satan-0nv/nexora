@@ -207,6 +207,19 @@ jobs:
             shots/*.log
             shots/work/*.serial
 
+  hardware:
+    name: Drivers for PCs since 2018
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Compare the PCI list with the kernel and the firmware
+        run: |
+          docker run --rm -v "$PWD:/src:ro" archlinux:latest bash -euc '
+            sed -i "/^NoExtract/d" /etc/pacman.conf
+            pacman -Syu --noconfirm --needed linux hwdata python kmod $(grep -oE "^(linux-firmware|sof-firmware)[a-z-]*" /src/profile/packages.x86_64) >/dev/null
+            python /src/tests/integration/hardware_support.py'
+
   installer-windows:
     name: Windows of the installer (container)
     runs-on: ubuntu-latest

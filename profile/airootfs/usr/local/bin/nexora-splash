@@ -35,12 +35,12 @@ boot_options() {
 }
 
 # The recovery entries of GRUB: same system, without the boot screen and with
-# the start-up messages. The default ones ask for a root password we do not set.
+# the basic display, for graphics cards that stay black. The default ones ask for a root password we do not set.
 rescue_entry() {
     [[ -f "$grub" ]] || return 0
     sed -i -E '/^#?GRUB_DISABLE_RECOVERY=/d; /^GRUB_CMDLINE_LINUX_RECOVERY=/d' "$grub"
     if [[ "$action" == on ]]; then
-        printf 'GRUB_DISABLE_RECOVERY=false\nGRUB_CMDLINE_LINUX_RECOVERY="plymouth.enable=0"\n' >>"$grub"
+        printf 'GRUB_DISABLE_RECOVERY=false\nGRUB_CMDLINE_LINUX_RECOVERY="plymouth.enable=0 nomodeset"\n' >>"$grub"
     else
         echo 'GRUB_DISABLE_RECOVERY=true' >>"$grub"
     fi

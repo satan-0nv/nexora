@@ -47,6 +47,9 @@ mkdir -p "$PROFILE/syslinux" "$PROFILE/grub" "$PROFILE/efiboot/loader/entries"
 echo 'APPEND archisobasedir=%INSTALL_DIR% %KERNEL_PARAMS%' > "$PROFILE/syslinux/archiso_sys-linux.cfg"
 echo '    linux /vmlinuz-linux archisobasedir=%INSTALL_DIR% %KERNEL_PARAMS%' > "$PROFILE/grub/grub.cfg"
 echo 'options  archisobasedir=%INSTALL_DIR% %KERNEL_PARAMS%' > "$PROFILE/efiboot/loader/entries/01-archiso-linux.conf"
+echo 'options  archisobasedir=%INSTALL_DIR% accessibility=on %KERNEL_PARAMS%' > "$PROFILE/efiboot/loader/entries/02-archiso-speech-linux.conf"
+mkdir -p "$PROFILE/airootfs/etc/mkinitcpio.conf.d"
+echo 'HOOKS=(base udev microcode archiso block filesystems keyboard)' > "$PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 
 cat > "$MOCK_BIN/unshare" <<'MOCK'
 #!/usr/bin/env bash
@@ -89,8 +92,11 @@ grep -Fq '["/usr/bin/nexora"]="0:0:755"' "$profile/profiledef.sh"
 
 for entry in syslinux/archiso_sys-linux.cfg grub/grub.cfg efiboot/loader/entries/01-archiso-linux.conf; do
     [[ "$(grep -o 'cow_spacesize=50%' "$profile/$entry" | wc -l)" -eq 1 ]] || { echo "cow_spacesize missing in $entry" >&2; exit 1; }
+    [[ "$(grep -o 'quiet splash' "$profile/$entry" | wc -l)" -eq 1 ]] || { echo "Boot screen missing in $entry" >&2; exit 1; }
     grep -q "copytoram=n" "$profile/$entry" || { echo "copytoram=n missing in $entry" >&2; exit 1; }
 done
+! grep -q splash "$profile/efiboot/loader/entries/02-archiso-speech-linux.conf" || { echo "The screen reader entry must stay plain" >&2; exit 1; }
+grep -q '^HOOKS=(base udev plymouth ' "$profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf" || { echo "Plymouth is missing from the live boot image" >&2; exit 1; }
 
 wants="$profile/airootfs/etc/systemd/system/multi-user.target.wants"
 panel="$profile/airootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
@@ -98,6 +104,7 @@ for unit in multi-user.target.wants/{sshd,iwd,systemd-networkd,ModemManager}.ser
     [[ ! -e "$wants/../$unit" ]] || { echo "Unwanted live service: $unit" >&2; exit 1; }
 done
 [[ -e "$wants/systemd-resolved.service" ]]
+[[ -L "$wants/../graphical.target.wants/nexora-auto-performance.service" && ! -L "$wants/nexora-auto-performance.service" ]] || { echo "nexora-auto-performance must start with graphical.target" >&2; exit 1; }
 case "$EDITION" in
     lite)
         [[ -e "$wants/lightdm.service" || -L "$wants/lightdm.service" ]]

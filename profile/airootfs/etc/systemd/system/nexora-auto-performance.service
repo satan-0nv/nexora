@@ -30,4 +30,5 @@ LockPersonality=yes
 SystemCallArchitectures=native
 
 [Install]
-WantedBy=multi-user.target
+# power-profiles-daemon itself starts after multi-user.target.
+WantedBy=graphical.target

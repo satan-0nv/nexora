@@ -8,14 +8,15 @@
 - [x] Microcodes et firmware du profil officiel.
 - [x] Pilotes graphiques libres courants et profils d'énergie.
 - [x] Lanceur `archinstall`.
-- [ ] Construire l'ISO sur un hôte Arch Linux.
-- [ ] Tester le démarrage BIOS/UEFI sous QEMU.
+- [x] Construire l'ISO sur un hôte Arch Linux (conteneur, en CI).
+- [x] Tester le démarrage BIOS/UEFI sous QEMU (en CI).
 - [ ] Tester sur plusieurs PC Intel/AMD et documenter les résultats.
 
 ## 2.1.0 — expérience d'installation
 
-- [x] Installateur NEXORA étape par étape : clavier en premier, disque entier, chiffrement, BIOS et UEFI (testé sur disque virtuel, sans démarrage).
-- [ ] Installation complète sur disque et premier démarrage (VM puis vrai PC).
+- [x] Installateur NEXORA étape par étape : clavier en premier, disque entier, chiffrement, BIOS et UEFI (testé sur disque virtuel).
+- [x] Installation complète et premier démarrage en VM (en CI) ; [ ] sur un vrai PC.
+- [x] Écran de démarrage, avec le mot de passe du disque.
 - [x] Écran de bienvenue, langue et clavier (testés avec des programmes simulés).
 - [x] Pilotes NVIDIA selon la famille de GPU ; [ ] essai sur une vraie carte.
 - [x] Mise à jour avec sauvegarde préalable ; [ ] restauration réelle d'une sauvegarde.
@@ -37,8 +38,8 @@
 - [x] `nexora performance` : profils via `power-profiles-daemon` (D-Bus), lecture de `platform_profile`.
 - [x] Tests unitaires sur fixtures (laptop, desktop, machine sans matériel) et test d'intégration du CLI.
 - [x] Première exécution de la CI Linux (compilation GCC/Clang, ASan/UBSan, Valgrind, paquet Arch).
-- [ ] Test d'intégration D-Bus du gestionnaire de performances contre un vrai `power-profiles-daemon`.
-- [ ] Dépôt local de paquets signé pour livrer `nexora` dans l'ISO (`nexora-performance` l'utilise déjà s'il est présent).
+- [x] Test d'intégration D-Bus du gestionnaire de performances contre un vrai `power-profiles-daemon` (en VM).
+- [x] Paquet `nexora` livré dans l'ISO et sur le système installé.
 - [ ] Vérification du système installé (pas seulement le live).
 
 ## Sécurité et VPN (conception, rien d'implémenté)

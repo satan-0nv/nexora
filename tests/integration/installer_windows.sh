@@ -57,12 +57,13 @@ next() {
         id="$(xdotool search --onlyvisible --class nexora-install 2>/dev/null | tail -n1 || true)"
         # A new window can get the number of the previous one.
         seen="$id:$([[ -z "$id" ]] || xdotool getwindowpid "$id" 2>/dev/null || true)"
-        [[ -z "$id" || "$seen" == "$last" ]] || break
+        # The window that is closing can still be listed: it must stay open.
+        if [[ -n "$id" && "$seen" != "$last" ]] && sleep 0.7 && xwininfo -id "$id" >/dev/null 2>&1; then break; fi
         id=''; sleep 0.25
     done
     number=$((number + 1))
     [[ -n "$id" ]] || { echo "FAIL no window for step $number: $1" >&2; import -window root "$shots/$number-missing.png"; cat "$work/out" >&2; exit 1; }
-    last="$seen" window="$id"; xdotool windowactivate --sync "$id"; sleep 0.7
+    last="$seen" window="$id"; xdotool windowactivate --sync "$id"; sleep 0.3
     local X Y WIDTH HEIGHT
     geometry "$id"
     check "windows: $1 fits on a small screen" "(( $Y >= 0 && $HEIGHT <= 660 && $WIDTH <= 1024 ))"
