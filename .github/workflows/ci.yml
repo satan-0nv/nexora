@@ -160,8 +160,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src:ro" archlinux:latest bash -euc '
             pacman -Syu --noconfirm --needed socat $(grep -xE "cups|cups-filters|ghostscript|ipp-usb|noto-fonts|ttf-jetbrains-mono" /src/profile/packages.x86_64) >/dev/null
-            bash /src/tests/integration/printing.sh || true
-            echo WITHOUT-GS; pacman -Rdd --noconfirm ghostscript >/dev/null; sleep 1; bash /src/tests/integration/printing.sh || echo needs-gs'
+            bash /src/tests/integration/printing.sh'
 
   old-toolchain:
     name: Ubuntu 22.04 (Meson 0.61, GCC 11)
