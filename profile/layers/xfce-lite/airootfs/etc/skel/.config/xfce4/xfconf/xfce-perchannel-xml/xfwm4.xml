@@ -5,6 +5,8 @@
   <property name="general" type="empty">
     <property name="theme" type="string" value="Orchis-Dark"/>
     <property name="use_compositing" type="bool" value="true"/>
+    <!-- xpresent: no tearing, and no OpenGL library kept in memory. -->
+    <property name="vblank_mode" type="string" value="xpresent"/>
     <property name="show_frame_shadow" type="bool" value="false"/>
     <property name="show_popup_shadow" type="bool" value="false"/>
     <property name="show_dock_shadow" type="bool" value="false"/>

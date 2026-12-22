@@ -1,6 +1,7 @@
 # Standard edition: the XFCE base plus the goodies and the modern taskbar.
 # Taskbar layouts are switched with nexora-customize (no Python tool needed).
 xfce4-goodies
+ffmpegthumbnailer
 xfce4-systemload-plugin
 xfce4-netload-plugin
 rofi

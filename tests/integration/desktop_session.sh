@@ -44,7 +44,10 @@ check 'the theme is applied' '[[ "$(as_user xfconf-query -c xsettings -p /Net/Th
 check 'the dock is running' 'pgrep -u tester -f docklike >/dev/null || grep -q docklike /proc/"$(pgrep -u tester -x xfce4-panel | head -n1)"/maps'
 used="$(memory)"
 echo "MEMORY $edition: $used MB for the idle desktop (limit $max MB)"
-ps -u tester -o rss=,comm= --sort=-rss | head -n 20
+# Own share of each program, in MB, biggest first.
+for pid in $(pgrep -u tester); do
+    awk -v name="$(cat /proc/$pid/comm 2>/dev/null)" '/^Pss:/ { printf "PSS %4d %s\n", $2 / 1024, name }' /proc/$pid/smaps_rollup 2>/dev/null || true
+done | sort -rnk2 | head -n 22
 check "the idle desktop stays under $max MB" '(( used <= max ))'
 
 as_user xfce4-popup-whiskermenu || true
