@@ -68,7 +68,9 @@ La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 3
 | Démarrage | UEFI ou BIOS ; **Secure Boot doit être désactivé** |
 | Réseau | Connexion internet pendant l'installation |
 
-Matériel géré et limites connues : [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+NEXORA vise les PC vendus depuis 2018. Sur 706 puces de cette période comparées automatiquement (graphismes, Wi-Fi, réseau, son, stockage), 686 ont un pilote, soit 97 %. Cela ne garantit pas que tout fonctionne sur un modèle donné : voir [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+Écran noir ? Choisis l'entrée **affichage de secours** au démarrage de l'ISO.
 
 ## Images ISO et sommes SHA-256
 

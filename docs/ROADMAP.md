@@ -17,6 +17,7 @@
 - [x] Installateur NEXORA étape par étape : clavier en premier, disque entier, chiffrement, BIOS et UEFI (testé sur disque virtuel).
 - [x] Installation complète et premier démarrage en VM (en CI) ; [ ] sur un vrai PC.
 - [x] Écran de démarrage, avec le mot de passe du disque.
+- [ ] Secure Boot, activé d'usine sur la plupart des PC récents.
 - [x] Écran de bienvenue, langue et clavier (testés avec des programmes simulés).
 - [x] Pilotes NVIDIA selon la famille de GPU ; [ ] essai sur une vraie carte.
 - [x] Mise à jour avec sauvegarde préalable ; [ ] restauration réelle d'une sauvegarde.

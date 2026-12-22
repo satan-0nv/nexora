@@ -26,6 +26,30 @@ Non testé sur du matériel réel : le gestionnaire de performances sur un vrai 
 
 Le code se compile avec Meson sur toute distribution Linux (GCC ou Clang, glibc ou musl). Seul un paquet Arch (`packaging/arch/PKGBUILD`) est fourni. Pas de paquets DEB/RPM/APK : à écrire si besoin.
 
+## PC vendus depuis 2018
+
+La CI compare la liste publique des puces PCI avec les pilotes du noyau livré. Mesure du 23 décembre 2026 : **686 puces sur 706 (97,2 %) ont un pilote**.
+
+| Famille | Puces reconnues |
+|---|---|
+| Graphismes AMD | 118 / 118 |
+| Graphismes NVIDIA (pilote libre) | 264 / 264 |
+| Graphismes Intel | 157 / 171 |
+| Wi-Fi Intel | 14 / 17 |
+| Wi-Fi Realtek, MediaTek, Qualcomm | 28 / 29 |
+| Ethernet Intel, Realtek, Aquantia | 66 / 68 |
+| Son Intel et AMD | 17 / 17 |
+| SSD Samsung et contrôleurs Intel VMD | 22 / 22 |
+
+Ce chiffre compte des puces, pas des PC vendus, et seulement ces familles. Il dit qu'un pilote reconnaît la puce, pas que tout fonctionne : veille, micro, webcam ou lecteur d'empreintes dépendent de chaque modèle. Il ne permet donc pas d'annoncer « 99 % des PC ».
+
+À savoir avant d'installer :
+
+- **Secure Boot** est activé d'usine sur la plupart de ces PC : il faut le désactiver dans le BIOS.
+- **SSD invisible** : passer le contrôleur du mode RAID / Intel RST au mode AHCI. Un Windows déjà installé peut alors ne plus démarrer.
+- **Écran noir** : choisir l'entrée *affichage de secours* du menu de l'ISO (UEFI), ou *recovery mode* sur le système installé.
+- **Non pris en charge ou non vérifié** : Mac avec puce T2 ou Apple Silicon, PC ARM, Wi-Fi Broadcom, webcams MIPI (certains portables Intel récents), modems 4G/5G, lecteurs d'empreintes.
+
 ## Image ISO
 
 - **x86_64 uniquement** (Archiso). Pas d'image ARM.

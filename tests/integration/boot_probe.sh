@@ -40,12 +40,14 @@ fi
 say look-now
 sleep 8
 
-# More memory than the PC has, in pages that compress like ordinary data.
-if [[ "@MEASURE@" == 1 ]]; then
+# A program that uses more memory than it gets, in pages that compress like
+# ordinary data: 500 MB of real memory for 1200 MB, the rest goes to the swap.
+measure="@MEASURE@"
+if [[ "$measure" == 1 ]]; then
     systemctl stop earlyoom.service display-manager.service; sleep 5
     cat >/run/fill.pl <<'PERL'
 use strict; use Time::HiRes qw(time);
-my ($total) = `cat /proc/meminfo` =~ /MemTotal:\s+(\d+)/; my $mb = int($total / 1024 * 1.35);
+my $mb = 1200;
 srand(7); my @words = map { join '', map { chr(97 + int rand 26) } 1 .. 3 + int rand 8 } 1 .. 4000;
 my @models = map { my $s = ''; $s .= $words[rand @words] . ' ' while length $s < 1048576; substr($s, 0, 1048576) } 1 .. 24;
 my $start = time; my @memory;
@@ -56,9 +58,8 @@ my @t = times; printf "fill %.1f s, 60000 random reads %.1f s, processor time in
 PERL
     for mode in N Y N Y; do
         echo "$mode" >/sys/module/zswap/parameters/enabled
-        swapoff -a; swapon -a 2>/dev/null; systemctl restart systemd-zram-setup@zram0.service; swapon --show --noheadings >/dev/null
-        say "measure zswap=$mode $(timeout 200 perl /run/fill.pl || echo "stopped, code $?")"
+        say "measure zswap=$mode $(systemd-run --quiet --pipe --wait -p MemoryMax=500M -p RuntimeMaxSec=90 perl /run/fill.pl || echo "stopped, code $?")"
     done
 fi
-say done
+say finished
 systemctl poweroff
