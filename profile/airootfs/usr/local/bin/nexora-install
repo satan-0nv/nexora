@@ -54,7 +54,7 @@ $text
         *) echo "nexora-install: yad failed (code $code)" >&2; exit 1 ;;
     esac
 }
-question() { yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=440 --borders=18 --image=dialog-question --text="$1" --button="Annuler:1" --button="$2:0" >/dev/null; }
+question() { yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=440 --borders=18 --image=dialog-question --text="$1" --button="${3:-Annuler}:1" --button="$2:0" >/dev/null; }
 notice() { yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=440 --borders=18 --image=dialog-warning --text="$1" --button="OK:0" >/dev/null || true; }
 
 # --- answers
@@ -210,7 +210,7 @@ run() {
     while [[ ! -e "$work/code" ]] && kill -0 "$job" 2>/dev/null; do
         # The details are shown as markup, where these signs have a meaning.
         yad --class=nexora-install --name=nexora-install --window-icon=nexora-logo --title="Installer NEXORA" --center \
-            --width=820 --height=540 --borders=24 --progress --percentage=0 --enable-log="Détails" --log-expanded --log-height=260 \
+            --width=820 --height=540 --borders=24 --progress --enable-log="Détails" --log-expanded --log-height=260 \
             --auto-close --no-buttons --text="$(steps)
 Cela prend de 10 à 40 minutes selon la connexion. N'éteins pas le PC.
 " >/dev/null < <(tail -n +1 -f --pid="$job" "$work/log" 2>/dev/null | awk '
@@ -244,7 +244,7 @@ Vérifie la connexion internet, puis réessaie." "Réessayer" || break
     remarks="$(sed -n 's/^!! //p' "$work/log")"
     if question "<b>NEXORA est installé.</b>${remarks:+
 $(escape "$remarks")}
-Retire l'ISO ou la clé USB, puis redémarre." "Redémarrer"; then sudo systemctl reboot; fi
+Retire l'ISO ou la clé USB, puis redémarre." "Redémarrer" "Plus tard"; then sudo systemctl reboot; fi
 }
 
 screens=(ask_language ask_keyboard ask_network ask_hostname ask_account ask_timezone ask_disk ask_summary)
