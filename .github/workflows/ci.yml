@@ -159,7 +159,8 @@ jobs:
       - name: Print into a file
         run: |
           docker run --rm -v "$PWD:/src:ro" archlinux:latest bash -euc '
-            pacman -Syu --noconfirm --needed socat $(grep -xE "cups|cups-filters|ghostscript|ipp-usb|noto-fonts|ttf-jetbrains-mono" /src/profile/packages.x86_64) >/dev/null
+            pacman -Syu --noconfirm --needed socat gsfonts $(grep -xE "cups|cups-filters|ghostscript|ipp-usb|noto-fonts|ttf-jetbrains-mono" /src/profile/packages.x86_64) >/dev/null
+            cp /src/profile/airootfs/etc/fonts/conf.d/*nexora* /etc/fonts/conf.d/
             bash /src/tests/integration/printing.sh'
 
   old-toolchain:
