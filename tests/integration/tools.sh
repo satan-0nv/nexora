@@ -66,7 +66,7 @@ mkdir -p "$work/live"
 check 'gaming: refused on the live image' '! NEXORA_LIVE_MARKER="$work/live" bash "$bin/nexora-gaming" --yes 2>/dev/null'
 
 # --- firmware
-printf '#!/usr/bin/env bash\nprintf "fwupdmgr %%s\\n" "$*" >>"$LOG"\n[[ "$1" != get-updates ]] || exit "${STUB_UPDATES:-0}"\n[[ "$1" != refresh ]] || exit "${STUB_REFRESH:-0}"\n' >"$stubs/fwupdmgr"
+printf '#!/usr/bin/env bash\nprintf "fwupdmgr %%s\\n" "$*" >>"$LOG"\nfor option; do case "$option" in --no-unreported-check) ;; --*) exit 1 ;; esac; done\n[[ "$1" != get-updates ]] || exit "${STUB_UPDATES:-0}"\n[[ "$1" != refresh ]] || exit "${STUB_REFRESH:-0}"\n' >"$stubs/fwupdmgr"
 chmod +x "$stubs/fwupdmgr"
 : >"$LOG"; echo n | bash "$bin/nexora-firmware" >/dev/null
 check 'firmware: nothing is installed without a yes' '! grep -q "fwupdmgr update" "$LOG"'
@@ -94,6 +94,10 @@ supply ucsi type=USB online=1; check 'laptop: charged over USB-C' 'kind laptop-a
 printf '#!/usr/bin/env bash\nprintf "nexora %%s\\n" "$*" >>"$LOG"\n' >"$stubs/nexora"; chmod +x "$stubs/nexora"
 : >"$LOG"; bash "$bin/nexora-performance" auto >/dev/null; check 'laptop: balanced on USB-C power' 'grep -q "performance balanced" "$LOG"'
 supply ucsi online=0; : >"$LOG"; bash "$bin/nexora-performance" auto >/dev/null; check 'laptop: power saver on battery without a mains entry' 'grep -q "performance power-saver" "$LOG"'
+mkdir -p "$work/runtime"; export RUNTIME_DIRECTORY="$work/runtime"; bash "$bin/nexora-performance" auto >/dev/null; : >"$LOG"; bash "$bin/nexora-performance" auto >/dev/null
+check 'laptop: the chosen profile stays while the power source is the same' '! grep -q "performance power-saver" "$LOG"'
+supply ucsi online=1; bash "$bin/nexora-performance" auto >/dev/null; unset RUNTIME_DIRECTORY
+check 'laptop: a new power source changes the profile' 'grep -q "performance balanced" "$LOG"'
 rm -f "$stubs/nexora"; unset NEXORA_POWER_SUPPLY_ROOT NEXORA_CHASSIS
 
 # --- firewall
@@ -120,6 +124,12 @@ XDG_SESSION_TYPE=tty bash "$bin/nexora-language" fr >/dev/null
 XDG_SESSION_TYPE=tty bash "$bin/nexora-language" fr >/dev/null
 check 'language: locale is generated once' '[[ "$(grep -c "^fr_FR.UTF-8 UTF-8$" "$NEXORA_ETC/locale.gen")" == 1 ]]'
 check 'language: AZERTY keyboard' 'grep -q "set-x11-keymap fr pc105" "$LOG" && grep -q "set-keymap fr-latin1" "$LOG"'
+echo 'root=/dev/mapper/x rd.luks.name=1=x' >"$work/cmdline"; : >"$LOG"
+NEXORA_CMDLINE="$work/cmdline" XDG_SESSION_TYPE=tty bash "$bin/nexora-language" fr >/dev/null
+check 'language: an encrypted disk keeps its boot keyboard' 'grep -q "set-x11-keymap fr" "$LOG" && ! grep -q "set-keymap" "$LOG"'
+printf '#!/usr/bin/env bash\nprintf "kwriteconfig6 %%s\\n" "$*" >>"$LOG"\n' >"$stubs/kwriteconfig6"; chmod +x "$stubs/kwriteconfig6"; : >"$LOG"
+XDG_SESSION_TYPE=wayland bash "$bin/nexora-language" --keyboard fr >/dev/null
+check 'language: Plasma is told about AZERTY' '[[ "$(grep -c "^kwriteconfig6 --notify" "$LOG")" == 3 ]] && grep -q "LayoutList fr$" "$LOG" && ! grep -q "set-locale" "$LOG"'
 check 'language: unknown code refused' '! bash "$bin/nexora-language" "xx" 2>/dev/null'
 check 'language: every entry is complete' '[[ "$(bash "$bin/nexora-language" --list | awk -F"\t" "NF == 2 && \$2 != \"\"" | wc -l)" == 11 ]]'
 

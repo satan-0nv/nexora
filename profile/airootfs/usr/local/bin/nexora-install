@@ -18,6 +18,12 @@ if [[ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || ! command -v yad >/dev/null 2>
 if [[ "$(locale charmap 2>/dev/null)" != UTF-8 ]]; then export LC_ALL=C.UTF-8; fi
 
 edition="$(sed -n 's/^EDITION=//p' "$conf")"
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/nexora-install.lock"
+if ! flock -n 9; then
+    yad --class=nexora-install --title="Installer NEXORA" --center --borders=18 --image=dialog-information \
+        --text="L'installateur est déjà ouvert." --button="OK:0" >/dev/null || true
+    exit 0
+fi
 work="$(mktemp -d)"; chmod 700 "$work"
 trap 'rm -rf -- "$work"' EXIT
 
@@ -52,7 +58,7 @@ question() { yad --class=nexora-install --name=nexora-install --title="Installer
 notice() { yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=440 --borders=18 --image=dialog-warning --text="$1" --button="OK:0" >/dev/null || true; }
 
 # --- answers
-language=fr keyboard='' hostname=nexora username='' password='' timezone='' disk='' disk_label='' encrypt=0 disk_password='' nvidia=0
+language=fr keyboard='' hostname=nexora username='' password='' timezone='' disk='' disk_id='' disk_label='' encrypt=0 disk_password='' nvidia=0
 table="$(nexora-language --table)"
 field() { awk -F'|' -v code="$1" -v n="$2" '$1 == code { print $n }' <<<"$table"; }
 # A list of the languages; the current choice comes first and is selected.
@@ -81,7 +87,7 @@ ask_keyboard() {
         notice "Le clavier n'a pas pu être activé. Vérifie-le bien dans l'écran suivant."
     fi
     window "Clavier : <b>$(field "$keyboard" 7)</b>
-Écris ici pour vérifier, par exemple : a z q m é @ ! 1 2 3" --form --separator= --field="Essai" "" || return
+Écris ici pour vérifier, par exemple : a z q m é @ ! 1 2 3" --form --separator= --field="Essai" "" || return 4
 }
 online() { curl -fsS --max-time 8 -o /dev/null https://geo.mirror.pkgbuild.com/ 2>/dev/null; }
 ask_network() {
@@ -105,6 +111,7 @@ ask_password() {
     while true; do
         window "$1" --form --separator=$'\n' --field="Mot de passe:H" "" --field="Encore une fois:H" "" || return
         first="$(sed -n 1p <<<"$reply")" second="$(sed -n 2p <<<"$reply")"
+        if [[ -n "$first" && -z "$second" ]]; then notice "Remplis les deux cases (touche Tab pour passer à la suivante)."; continue; fi
         if [[ "$first" != "$second" ]]; then notice "Les deux mots de passe sont différents."; continue; fi
         if (( ${#first} < $2 )); then notice "Au moins $2 caractères, s'il te plaît."; continue; fi
         reply="$first"; return
@@ -115,19 +122,20 @@ ask_account() {
         window "Ton compte pourra administrer le PC. Nom court, en minuscules et sans accent." --form --separator= --field="Nom d'utilisateur" "$username" || return
         if [[ ! "$reply" =~ ^[a-z][a-z0-9_-]{0,30}$ ]]; then notice "Ce nom n'est pas valable. Exemple : sam"; continue; fi
         username="$reply"
-        ask_password "Mot de passe de <b>$username</b>. Il sert à ouvrir la session et à administrer le PC." 6 || return
+        if "$lib/install-disk" --reserved "$username"; then notice "« $username » est réservé au système. Choisis un autre nom."; continue; fi
+        ask_password "Mot de passe de <b>$username</b>. Il sert à ouvrir la session et à administrer le PC." 6 || continue
         password="$reply"; return
     done
 }
 ask_timezone() {
     local zones default="${timezone:-$(field "$language" 6)}"
     mapfile -t zones < <(printf '%s\n' "$default"; timedatectl list-timezones | grep -Fxv -- "$default")
-    window "Où es-tu ? Tape le début du nom pour chercher." --list --no-headers --column=zone --print-column=1 --separator= "${zones[@]}" || return
+    window "Où es-tu ? Clique dans la liste et tape le nom d'une ville pour chercher." --list --no-headers --column=zone --search-column=1 --regex-search --print-column=1 --separator= "${zones[@]}" || return
     timezone="${reply:-$default}"
 }
 ask_disk() {
     local items=() path size model content method
-    while IFS=$'\t' read -r path size model content; do
+    while IFS=$'\t' read -r path size model content _; do
         items+=("$path" "$(escape "$model")" "$size" "$path" "$(escape "$content")")
     done < <(sudo "$lib/install-disk" --list)
     if (( ! ${#items[@]} )); then
@@ -136,10 +144,12 @@ ask_disk() {
     fi
     window "Sur quel disque installer NEXORA ? <b>Tout ce qu'il contient sera effacé.</b>
 Pour garder un autre système ou choisir les partitions : quitte, puis lance « nexora-install --text » dans un terminal." \
-        --list --column=path:HD --column="Disque" --column="Taille" --column="Nom" --column="Contenu actuel" --print-column=1 --separator= "${items[@]}" || return
-    if [[ -z "$reply" ]]; then notice "Choisis un disque dans la liste."; return 4; fi
+        --list --column=path:HD --column="Disque" --column="Taille" --column="Nom" --column="Contenu actuel" --print-column=1 --separator= \
+        none "Choisis un disque :" "" "" "" "${items[@]}" || return
+    if [[ -z "$reply" || "$reply" == none ]]; then notice "Choisis un disque dans la liste."; return 4; fi
     disk="$reply"
     disk_label="$(sudo "$lib/install-disk" --list | awk -F'\t' -v d="$disk" '$1 == d { print $3 ", " $2 " (" $4 ")" }')"
+    disk_id="$(sudo "$lib/install-disk" --list | awk -F'\t' -v d="$disk" '$1 == d { print $5 }')"
     local plain="Effacer le disque" secret="Effacer le disque et le chiffrer (conseillé sur un portable)"
     if (( encrypt )) || [[ "$(nexora-laptop --status 2>/dev/null)" == laptop-* ]]; then
         method=(1 "$secret" 0 "$plain")
@@ -148,12 +158,12 @@ Pour garder un autre système ou choisir les partitions : quitte, puis lance « 
     fi
     window "Comment utiliser $(escape "$disk_label") ?
 Chiffré, son contenu est illisible en cas de vol, mais <b>sans le mot de passe, personne ne peut le récupérer</b>." \
-        "${list[@]}" "${method[@]}" || return
+        "${list[@]}" "${method[@]}" || return 4
     encrypt="${reply:-${method[0]}}"
     disk_password=''
     if (( encrypt )); then
         while true; do
-            ask_password "Mot de passe du disque, demandé à chaque démarrage. Note-le en lieu sûr." 8 || return
+            ask_password "Mot de passe du disque, demandé à chaque démarrage. Note-le en lieu sûr." 8 || return 4
             # Accents are typed differently on the text screen of the boot.
             if LC_ALL=C grep -q '[^ -~]' <<<"$reply"; then notice "Sans accent ni symbole spécial : l'écran de démarrage les gère mal."; continue; fi
             disk_password="$reply"; break
@@ -161,7 +171,7 @@ Chiffré, son contenu est illisible en cas de vol, mais <b>sans le mot de passe,
     fi
 }
 write_config() {
-    printf '%s\n' "DISK=$disk" "ENCRYPT=$encrypt" "HOSTNAME=$hostname" "USERNAME=$username" "LANGUAGE=$language" \
+    printf '%s\n' "DISK=$disk" "DISK_ID=$disk_id" "ENCRYPT=$encrypt" "HOSTNAME=$hostname" "USERNAME=$username" "LANGUAGE=$language" \
         "KEYBOARD=$keyboard" "TIMEZONE=$timezone" "EDITION=$edition" "NVIDIA=$nvidia" >"$work/config"
 }
 ask_summary() {
@@ -197,19 +207,20 @@ run() {
       printf '%s\n%s\n' "$password" "$disk_password" | sudo "$lib/install-disk" "$@" "$work/config" >>"$work/log" 2>&1 || code=$?
       echo "$code" >"$work/code" ) &
     job=$!
-    while [[ ! -e "$work/code" ]]; do
-        ( tail -n +1 -f --pid="$job" "$work/log" 2>/dev/null | awk '
-            /^@@ / { print $2; sub(/^@@ [0-9]+ /, ""); print "#" $0; fflush(); next }
-            { gsub(/\r/, ""); print "#" $0; fflush() }' || true ) \
-            | yad --class=nexora-install --name=nexora-install --window-icon=nexora-logo --title="Installer NEXORA" --center \
-                --width=720 --height=480 --borders=18 --progress --percentage=0 --enable-log="Détails" --log-expanded --log-height=260 \
-                --auto-close --no-buttons --text="$(steps)
+    while [[ ! -e "$work/code" ]] && kill -0 "$job" 2>/dev/null; do
+        # The details are shown as markup, where these signs have a meaning.
+        yad --class=nexora-install --name=nexora-install --window-icon=nexora-logo --title="Installer NEXORA" --center \
+            --width=720 --height=480 --borders=18 --progress --percentage=0 --enable-log="Détails" --log-expanded --log-height=260 \
+            --auto-close --no-buttons --text="$(steps)
 Cela prend de 10 à 40 minutes selon la connexion. N'éteins pas le PC.
-" >/dev/null 2>&1 || true
+" >/dev/null 2>&1 < <(tail -n +1 -f --pid="$job" "$work/log" 2>/dev/null | awk '
+            { gsub(/\\/, "/"); gsub(/&/, "\\&amp;"); gsub(/</, "\\&lt;"); gsub(/>/, "\\&gt;") }
+            /^@@ / { print $2; sub(/^@@ [0-9]+ /, ""); print "#" $0; fflush(); next }
+            { gsub(/\r/, ""); print "#" $0; fflush() }') || true
         sleep 1
     done
     wait "$job" || true
-    result="$(<"$work/code")"
+    result="$(cat "$work/code" 2>/dev/null || echo 1)"
 }
 install_now() {
     run
@@ -218,14 +229,21 @@ install_now() {
 Vérifie la connexion internet, puis réessaie." "Réessayer" || break
         run --desktop
     done
+    local remarks advice=''
+    if [[ "$result" == 3 ]]; then
+        sudo "$lib/install-disk" --close || true
+        advice=" Relance l'installateur quand la connexion marche."
+    fi
     if [[ "$result" != 0 ]]; then
         yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=720 --height=480 --borders=18 \
-            --image=dialog-error --text="<b>L'installation n'est pas terminée.</b> Les dernières lignes :" \
+            --image=dialog-error --text="<b>L'installation n'est pas terminée.</b>$advice Les dernières lignes :" \
             --text-info --wrap --button="Fermer:0" < <(tail -n 40 "$work/log") >/dev/null || true
         cp -- "$work/log" "${HOME:-/tmp}/nexora-install.log" 2>/dev/null || true
         exit 1
     fi
-    if question "<b>NEXORA est installé.</b>
+    remarks="$(sed -n 's/^!! //p' "$work/log")"
+    if question "<b>NEXORA est installé.</b>${remarks:+
+$(escape "$remarks")}
 Retire l'ISO ou la clé USB, puis redémarre." "Redémarrer"; then sudo systemctl reboot; fi
 }
 

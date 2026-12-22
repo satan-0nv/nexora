@@ -2,11 +2,14 @@
 # Erases one disk and installs NEXORA on it. Called by nexora-install, which
 # asks the questions and the confirmation.
 #   install-disk --list              disks that can be used (tab separated)
+#   install-disk --reserved NAME     succeeds when an account cannot have this name
 #   install-disk --check CONFIG      only verifies the answers
 #   install-disk CONFIG              passwords on standard input: user, then disk
 #   install-disk --desktop CONFIG    second part only, after a network failure
+#   install-disk --close             gives up after a network failure
 # CONFIG holds KEY=VALUE lines; it is parsed, never executed, and has no secret.
-# Lines starting with "@@ N text" report the progress in percent.
+# Lines starting with "@@ N text" report the progress in percent; "!! text" is
+# something the user must know although the installation worked.
 set -euo pipefail
 
 lib="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,11 +21,18 @@ minimum=$((20 * 1024 * 1024 * 1024))
 types=disk; [[ "${NEXORA_TEST:-0}" != 1 ]] || types='disk|loop'
 
 step() { printf '@@ %s %s\n' "$1" "$2"; }
+warn() { printf '!! %s\n' "$1"; }
 die() { printf 'ERREUR : %s\n' "$1" >&2; exit 1; }
 
 # The disk the live system was started from must never be offered.
 live_disk() {
-    local source
+    local source uuid
+    # Still true when the image was copied to memory and is not mounted.
+    uuid="$(sed -n 's/.*archisosearchuuid=\([^ ]*\).*/\1/p' /proc/cmdline)"
+    if [[ -n "$uuid" ]]; then
+        source="$(blkid -U "$uuid" 2>/dev/null || true)"
+        [[ -z "$source" ]] || lsblk -nrso PATH,TYPE "$source" 2>/dev/null | awk '$2 == "disk" || $2 == "rom" { print $1 }'
+    fi
     source="$(findmnt -nro SOURCE /run/archiso/bootmnt 2>/dev/null | head -n1 || true)"
     [[ "$source" == /dev/* ]] || return 0
     lsblk -nrso PATH,TYPE "$source" 2>/dev/null | awk '$2 == "disk" || $2 == "rom" { print $1 }'
@@ -46,16 +56,58 @@ disk_problem() {
     fi
 }
 
+# Changes when another disk gets the same name (USB disks plugged again).
+disk_id() { lsblk -bdnro SIZE,SERIAL,WWN "$1" | sha256sum | cut -c1-16; }
+
 if [[ "${1:-}" == --list ]]; then
     while read -r disk type; do
         [[ "$type" =~ ^($types)$ && -z "$(disk_problem "$disk")" ]] || continue
         size="$(lsblk -dnro SIZE "$disk")"
         model="$(lsblk -dno MODEL "$disk" | tr '\t' ' ' | sed 's/^ *//; s/ *$//')"
         content="$(lsblk -nro TYPE,FSTYPE "$disk" | awk '$1 == "part" { printf "%s%s", sep, ($2 == "" ? "?" : $2); sep = ", " }')"
-        printf '%s\t%s\t%s\t%s\n' "$disk" "$size" "${model:-Disque}" "${content:-vide}"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$disk" "$size" "${model:-Disque}" "${content:-vide}" "$(disk_id "$disk")"
     done < <(lsblk -dnro PATH,TYPE)
     exit 0
 fi
+
+close_target() {
+    local try
+    sync
+    # pacman leaves this program running, with a socket on the new disk.
+    if [[ -d "$target/etc/pacman.d/gnupg" ]]; then
+        gpgconf --homedir "$target/etc/pacman.d/gnupg" --kill all 2>/dev/null || true
+    fi
+    for try in 1 2 3; do
+        if ! mountpoint -q "$target" || umount -R "$target"; then break; fi
+        (( try < 3 )) || return 1
+        sleep 2
+    done
+    if [[ -e "/dev/mapper/$mapper" ]]; then cryptsetup close "$mapper"; fi
+    rm -f -- "$active"
+}
+# One installation at a time.
+lock() {
+    exec 9>/run/nexora-install.lock
+    flock -n 9 || die "une installation est déjà en cours"
+}
+# Exists while the target belongs to this program.
+active=/run/nexora-install.active
+
+if [[ "${1:-}" == --close ]]; then
+    (( EUID == 0 )) || die "les droits administrateur sont nécessaires"
+    lock
+    [[ ! -e "$active" ]] || close_target
+    exit 0
+fi
+
+# Accounts and groups that the system creates for itself.
+reserved() {
+    case "$1" in
+        root|bin|daemon|adm|sys|lp|disk|log|power|network|storage|render|kvm|tty|optical|proc|kmem|mem|floppy|lock|utmp|clock|sgx|rfkill|uucp|locate|audit|gamemode|wireshark|mail|ftp|http|nobody|dbus|games|wheel|users|video|audio|input|git|cups|avahi|sddm|lightdm|polkitd|rtkit|colord|geoclue|saned|scanner|flatpak|fwupd|passim|tss|uuidd|alpm|brltty|usbmux|dhcpcd|nexora-live|systemd-*|nm-*) return 0 ;;
+    esac
+    getent group "$1" >/dev/null || getent passwd "$1" >/dev/null
+}
+if [[ "${1:-}" == --reserved ]]; then reserved "${2:?name}"; exit; fi
 
 mode=install
 case "${1:-}" in --check) mode=check; shift ;; --desktop) mode=desktop; shift ;; esac
@@ -64,7 +116,7 @@ config="${1:?configuration}"
 declare -A answer=()
 while IFS='=' read -r key value || [[ -n "$key" ]]; do
     case "$key" in
-        DISK|ENCRYPT|HOSTNAME|USERNAME|LANGUAGE|KEYBOARD|TIMEZONE|EDITION|NVIDIA) answer["$key"]="$value" ;;
+        DISK|DISK_ID|ENCRYPT|HOSTNAME|USERNAME|LANGUAGE|KEYBOARD|TIMEZONE|EDITION|NVIDIA) answer["$key"]="$value" ;;
         '') ;;
         *) die "réglage inconnu : $key" ;;
     esac
@@ -77,11 +129,7 @@ language="${answer[LANGUAGE]:-}" keyboard="${answer[KEYBOARD]:-}" nvidia="${answ
 [[ "$encrypt" =~ ^[01]$ && "$nvidia" =~ ^[01]$ ]] || die "réglage invalide"
 [[ "$hostname" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || die "nom d'ordinateur invalide"
 [[ "$username" =~ ^[a-z][a-z0-9_-]{0,30}$ ]] || die "nom d'utilisateur invalide"
-# Accounts that the system creates for itself.
-case "$username" in
-    root|bin|daemon|mail|ftp|http|nobody|dbus|games|wheel|users|video|audio|input|git|cups|avahi|sddm|lightdm|polkitd|rtkit|colord|geoclue|saned|scanner|flatpak|fwupd|passim|tss|uuidd|alpm|brltty|usbmux|dhcpcd|nexora-live|systemd-*|nm-*)
-        die "ce nom d'utilisateur est réservé au système" ;;
-esac
+! reserved "$username" || die "ce nom d'utilisateur est réservé au système"
 [[ "$timezone" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$ && -f "${NEXORA_ZONES:-/usr/share/zoneinfo}/$timezone" ]] || die "fuseau horaire inconnu"
 case "$edition" in lite|standard|full) ;; *) die "édition inconnue" ;; esac
 table="$(bash "$language_tool" --table)"
@@ -92,19 +140,15 @@ IFS='|' read -r _ _ layout variant keymap _ < <(row "$keyboard")
 if [[ "$mode" != desktop ]]; then
     problem="$(disk_problem "$disk")"
     [[ -z "$problem" ]] || die "$disk : $problem"
+    [[ "${answer[DISK_ID]:-}" == "$(disk_id "$disk")" ]] || die "$disk n'est plus le même disque : choisis-le à nouveau"
 fi
 [[ "$mode" != check ]] || exit 0
 
 (( EUID == 0 )) || die "les droits administrateur sont nécessaires"
+lock
 
 # Partition N of the disk (nvme0n1p1, sda1).
 part() { if [[ "$disk" == *[0-9] ]]; then echo "${disk}p$1"; else echo "$disk$1"; fi; }
-close_target() {
-    sync
-    if mountpoint -q "$target"; then umount -R "$target"; fi
-    if [[ -e "/dev/mapper/$mapper" ]]; then cryptsetup close "$mapper"; fi
-}
-
 desktop() {
     local try
     step 45 "Installation du bureau NEXORA ($edition)"
@@ -120,10 +164,10 @@ desktop() {
     if (( nvidia )); then
         step 90 "Pilote NVIDIA"
         arch-chroot "$target" /usr/local/bin/nexora-drivers --install --yes \
-            || echo "Le pilote NVIDIA n'a pas été installé. Réessaie plus tard avec nexora-drivers." >&2
+            || warn "Le pilote NVIDIA n'a pas été installé. Réessaie plus tard avec nexora-drivers."
     fi
     step 97 "Fermeture du disque"
-    close_target
+    close_target || warn "Un programme utilise encore le disque. L'installation est complète : redémarre."
     step 100 "NEXORA est installé"
 }
 
@@ -143,13 +187,16 @@ fi
 if mountpoint -q "$target"; then die "$target est déjà utilisé"; fi
 [[ ! -e "/dev/mapper/$mapper" ]] || die "un disque nommé $mapper est déjà ouvert"
 
+# On exit rather than on error: this also covers functions and signals.
 failed() {
-    trap - ERR
+    trap - EXIT
     echo "L'installation s'est arrêtée. Le disque $disk n'est pas utilisable tel quel." >&2
     close_target || true
     exit 1
 }
-trap failed ERR
+trap failed EXIT
+trap 'exit 1' INT TERM HUP
+: >"$active"
 
 step 2 "Préparation du disque $disk"
 # Both old and new computers can start from this layout: a BIOS boot partition,
@@ -170,7 +217,8 @@ root_device="$system"
 if (( encrypt )); then
     step 4 "Chiffrement du disque"
     printf '%s' "$disk_password" | cryptsetup luksFormat --batch-mode --type luks2 --key-file=- "$system"
-    printf '%s' "$disk_password" | cryptsetup open --key-file=- "$system" "$mapper"
+    # Lets an SSD know its free blocks, as other distributions do.
+    printf '%s' "$disk_password" | cryptsetup open --allow-discards --persistent --key-file=- "$system" "$mapper"
     root_device="/dev/mapper/$mapper"
 fi
 disk_password=''
@@ -193,7 +241,7 @@ case "$(sed -n 's/^vendor_id[[:space:]]*: //p' /proc/cpuinfo | head -n1)" in
     GenuineIntel) packages+=(intel-ucode) ;;
     AuthenticAMD) packages+=(amd-ucode) ;;
 esac
-pacstrap -K "$target" "${packages[@]}"
+pacstrap -K "$target" "${packages[@]}" 9>&-
 
 step 32 "Langue, clavier et heure"
 genfstab -U "$target" >>"$target/etc/fstab"
@@ -229,9 +277,9 @@ arch-chroot "$target" grub-install --target=i386-pc "$disk"
 arch-chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot --removable
 if [[ -d /sys/firmware/efi/efivars && "${NEXORA_TEST:-0}" != 1 ]]; then
     arch-chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=NEXORA \
-        || echo "L'entrée de démarrage NEXORA n'a pas été ajoutée ; le démarrage de secours sera utilisé." >&2
+        || warn "L'entrée de démarrage NEXORA n'a pas été ajoutée ; le démarrage de secours sera utilisé."
 fi
 arch-chroot "$target" grub-mkconfig -o /boot/grub/grub.cfg
 
-trap - ERR
+trap - EXIT
 desktop

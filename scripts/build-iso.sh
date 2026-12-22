@@ -159,6 +159,8 @@ for service in NetworkManager.service bluetooth.service "$DISPLAY_MANAGER.servic
     esac
     ln -sfn "$target" "$WANTS/$service"
 done
+# The live session needs the memory guard even more: it has no swap on disk.
+if [[ "$DISPLAY_MANAGER" == lightdm ]]; then ln -sfn /usr/lib/systemd/system/earlyoom.service "$WANTS/earlyoom.service"; fi
 
 # A live system writes into RAM, and archiso caps that space at 256 MB: a
 # browser cache or one installed package fills it and applications crash. Raise

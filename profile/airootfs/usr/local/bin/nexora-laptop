@@ -9,13 +9,13 @@ supplies="${NEXORA_POWER_SUPPLY_ROOT:-/sys/class/power_supply}"
 chassis="${NEXORA_CHASSIS:-/sys/class/dmi/id/chassis_type}"
 value() { local text=""; [[ ! -r "$1" ]] || read -r text <"$1" || true; printf '%s' "$text"; }
 
-battery="" online=0 unplugged=0
+batteries=() online=0 unplugged=0
 for supply in "$supplies"/*; do
     case "$(value "$supply/type")" in
         Battery)
             # Mice, keyboards and headsets have batteries too.
             [[ "$(value "$supply/scope")" != Device && "$(value "$supply/present")" != 0 ]] || continue
-            [[ -n "$battery" ]] || battery="$supply"
+            batteries+=("$supply")
             [[ "$(value "$supply/status")" != Discharging ]] || unplugged=1 ;;
         # Many recent laptops only charge over USB-C.
         Mains|USB*)
@@ -27,8 +27,8 @@ done
 # types as nx_chassis_is_portable() in the native tool.
 kind=desktop
 case "$(value "$chassis")" in 8|9|10|11|14|30|31|32) kind=laptop-ac ;; esac
-[[ -z "$battery" ]] || kind=laptop-ac
-if [[ -n "$battery" ]] && (( ! online && unplugged )); then kind=laptop-battery; fi
+(( ! ${#batteries[@]} )) || kind=laptop-ac
+if (( ${#batteries[@]} )) && (( ! online && unplugged )); then kind=laptop-battery; fi
 
 case "${1:-}" in
     --status) echo "$kind"; exit 0 ;;
@@ -40,11 +40,14 @@ case "$kind" in
     laptop-ac) echo "PC portable." ;;
     laptop-battery) echo "PC portable, sur batterie." ;;
 esac
-[[ -n "$battery" ]] || { echo "Batterie absente."; exit 0; }
+(( ${#batteries[@]} )) || { echo "Batterie absente."; exit 0; }
+for battery in "${batteries[@]}"; do
+(( ${#batteries[@]} == 1 )) || echo "${battery##*/} :"
 echo "Charge : $(value "$battery/capacity") %"
 for unit in energy charge; do
     full="$(value "$battery/${unit}_full")" design="$(value "$battery/${unit}_full_design")"
     [[ "$full" =~ ^[1-9][0-9]*$ && "$design" =~ ^[1-9][0-9]*$ ]] || continue
     echo "Capacité restante par rapport au neuf : $(( full * 100 / design )) %"
     break
+done
 done

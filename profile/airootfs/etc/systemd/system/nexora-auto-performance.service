@@ -2,9 +2,14 @@
 Description=Choose an initial NEXORA power profile
 Wants=power-profiles-daemon.service
 After=power-profiles-daemon.service
+# A USB-C charger can send many events at once; the last one counts.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
+# Remembers the last power source.
+RuntimeDirectory=nexora-power
+RuntimeDirectoryPreserve=yes
 ExecStart=/usr/local/bin/nexora-performance auto
 
 # The helper only reads /sys/class/power_supply and talks to the system bus.

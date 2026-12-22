@@ -6,7 +6,8 @@
 set -euo pipefail
 
 etc=/etc
-[[ "${NEXORA_TEST:-0}" != 1 ]] || etc="$NEXORA_ETC"
+cmdline=/proc/cmdline
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then etc="$NEXORA_ETC" cmdline="${NEXORA_CMDLINE:-/dev/null}"; fi
 
 # code | locale | X layout | X variant | console keymap | time zone | name
 table='fr|fr_FR|fr||fr-latin1|Europe/Paris|Français (AZERTY)
@@ -67,24 +68,31 @@ row="$(find_row "${1:-}")"
 [[ -n "$row" ]] || { echo "Usage: nexora-language --list | [--keyboard] CODE" >&2; exit 2; }
 IFS='|' read -r _ locale layout variant keymap _ name <<<"$row"
 
+problem=0
 # The running session first: a password may be typed right after this.
 if [[ "${XDG_SESSION_TYPE:-}" == wayland || -n "${WAYLAND_DISPLAY:-}" ]]; then
     if command -v kwriteconfig6 >/dev/null 2>&1; then
-        kwriteconfig6 --file kxkbrc --group Layout --key Use --type bool true
-        kwriteconfig6 --file kxkbrc --group Layout --key LayoutList "$layout"
-        kwriteconfig6 --file kxkbrc --group Layout --key VariantList "$variant"
-        # KWin only reads the file again when it is told to.
-        dbus-send --session --type=signal /Layouts org.kde.keyboard.reloadConfig || true
+        # --notify: KWin only reads the file again when it is told to.
+        { kwriteconfig6 --notify --file kxkbrc --group Layout --key VariantList "$variant" \
+            && kwriteconfig6 --notify --file kxkbrc --group Layout --key LayoutList "$layout" \
+            && kwriteconfig6 --notify --file kxkbrc --group Layout --key Use --type bool true; } || problem=1
     fi
 elif [[ -n "${DISPLAY:-}" ]] && command -v setxkbmap >/dev/null 2>&1; then
     setxkbmap -model pc105 -layout "$layout" -variant "$variant" -option '' \
-        || echo "The keyboard of this session was not changed." >&2
+        || problem=1
 fi
+(( ! problem )) || echo "Le clavier de cette session n'a pas pu être changé." >&2
 
 run=(); if (( EUID != 0 )) && [[ "${NEXORA_TEST:-0}" != 1 ]]; then run=(sudo); fi
-"${run[@]}" localectl --no-convert set-keymap "$keymap"
-"${run[@]}" localectl --no-convert set-x11-keymap "$layout" pc105 "$variant"
-(( ! only_keyboard )) || exit 0
+# The password of an encrypted disk is typed at boot with the console keyboard:
+# changing that one could lock the disk.
+if grep -Eq '(^| )(rd\.luks|cryptdevice=)' "$cmdline"; then
+    echo "Disque chiffré : son mot de passe se tape toujours avec l'ancien clavier au démarrage."
+else
+    "${run[@]}" localectl --no-convert set-keymap "$keymap" || problem=1
+fi
+"${run[@]}" localectl --no-convert set-x11-keymap "$layout" pc105 "$variant" || problem=1
+(( ! only_keyboard )) || exit "$problem"
 
 if ! grep -Eq "^${locale}\.UTF-8 UTF-8" "$etc/locale.gen" 2>/dev/null; then
     echo "$locale.UTF-8 UTF-8" | "${run[@]}" tee -a "$etc/locale.gen" >/dev/null
@@ -92,3 +100,4 @@ fi
 "${run[@]}" locale-gen
 "${run[@]}" localectl set-locale "LANG=$locale.UTF-8"
 echo "$name : clavier et langue réglés. La langue change à la prochaine ouverture de session."
+exit "$problem"

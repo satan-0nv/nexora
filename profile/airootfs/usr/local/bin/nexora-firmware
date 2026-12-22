@@ -8,7 +8,7 @@ live=/run/archiso
 [[ "${NEXORA_TEST:-0}" != 1 ]] || live="${NEXORA_LIVE_MARKER:-/nonexistent}"
 case "${1:-}" in ''|--check) ;; *) echo "Usage: nexora-firmware [--check]" >&2; exit 2 ;; esac
 [[ ! -d "$live" ]] || { echo "Installe d'abord NEXORA sur le disque." >&2; exit 1; }
-command -v fwupdmgr >/dev/null 2>&1 || { echo "fwupd n'est pas installé : sudo pacman -S fwupd" >&2; exit 1; }
+command -v fwupdmgr >/dev/null 2>&1 || { echo "fwupd n'est pas installé : sudo systemctl mask passim.service && sudo pacman -S fwupd" >&2; exit 1; }
 
 # fwupdmgr answers 2 when there is nothing to do.
 code=0; fwupdmgr refresh || code=$?
@@ -22,4 +22,4 @@ echo
 echo "Sauvegarde tes fichiers importants, branche le chargeur, et n'éteins pas le PC pendant la mise à jour."
 read -rp "Installer ces mises à jour ? [o/N] " answer
 [[ "$answer" == [oOyY]* ]] || exit 0
-sudo fwupdmgr update --no-reported-check
+sudo fwupdmgr update --no-unreported-check

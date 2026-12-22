@@ -96,7 +96,7 @@ done
 
 encrypted=0
 if grep -qsE '^[^#[:space:]]' "$target/etc/crypttab" "$target/etc/crypttab.initramfs" \
-    || grep -rqsE 'cryptdevice=|rd\.luks' "$target/boot/loader/entries" "$target/boot/grub/grub.cfg" "$target/etc/default/grub" "$target/etc/kernel/cmdline" "$target/boot/limine.conf"; then
+    || grep -rqsE 'cryptdevice=|rd\.luks' --include='*.conf' --include=grub.cfg --include=grub --include=cmdline "$target/boot" "$target/etc/default/grub" "$target/etc/kernel/cmdline"; then
     encrypted=1
 fi
 

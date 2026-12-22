@@ -12,16 +12,15 @@ if [[ ! -d /run/archiso ]]; then
     echo "L'installateur ne fonctionne que depuis l'ISO live NEXORA." >&2
     exit 1
 fi
-(( EUID == 0 )) || exec sudo -- "$0" "$@"
-
 edition="$(sed -n 's/^EDITION=//p' /etc/nexora/edition.conf)"
 case "$edition" in
     lite|standard|full) ;;
     *) echo "Édition inconnue dans /etc/nexora/edition.conf." >&2; exit 1 ;;
 esac
 
-# The keyboard comes first: the passwords are typed with it.
-if [[ "${1:-}" != --resume ]]; then
+# The keyboard comes first: the passwords are typed with it. This happens before
+# sudo, which hides the graphical session.
+if [[ "${2:-}" != asked ]]; then
     codes=()
     echo "Clavier / Keyboard"
     while IFS=$'\t' read -r code name; do
@@ -33,6 +32,7 @@ if [[ "${1:-}" != --resume ]]; then
     fi
     echo
 fi
+(( EUID == 0 )) || exec sudo -- "$0" "${1:---text}" asked
 
 live_keymap="$(sed -n 's/^KEYMAP=\([A-Za-z0-9_-]*\).*/\1/p' /etc/vconsole.conf 2>/dev/null | head -n1 || true)"
 live_keymap="${live_keymap:-us}"

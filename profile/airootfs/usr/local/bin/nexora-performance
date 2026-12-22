@@ -28,20 +28,26 @@ profile_get() { if use_native; then nexora performance status | sed -n 's/^Activ
 set_profile() {
     local profile="$1"
     require_powerprofilesctl
-    profile_set "$profile"
+    profile_set "$profile" || return
     printf 'Active profile: '
     profile_get
 }
 
 auto_profile() {
     require_powerprofilesctl
+    local source=mains state="${RUNTIME_DIRECTORY:+$RUNTIME_DIRECTORY/power-source}"
+    [[ "$(bash "${BASH_SOURCE[0]%/*}/nexora-laptop" --status)" != laptop-battery ]] || source=battery
+    # The service also starts when a USB-C device is plugged in: keep the
+    # profile the user chose as long as the power source is the same.
+    if [[ -n "$state" && -r "$state" && "$(<"$state")" == "$source" ]]; then return 0; fi
     # Balanced on AC/desktops; power saver when running on battery.
-    if [[ "$(bash "${BASH_SOURCE[0]%/*}/nexora-laptop" --status)" == laptop-battery ]]; then
+    if [[ "$source" == battery ]]; then
         # Not every machine offers power-saver: fall back instead of failing.
         set_profile power-saver || { echo "power-saver unavailable, using balanced." >&2; set_profile balanced; }
     else
         set_profile balanced
     fi
+    [[ -z "$state" ]] || echo "$source" >"$state"
 }
 
 menu() {
