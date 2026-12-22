@@ -55,7 +55,7 @@ next() {
         id=''; sleep 0.25
     done
     number=$((number + 1))
-    [[ -n "$id" ]] || { echo "FAIL no window for step $number: $1" >&2; import -window root "$shots/$number-missing.png"; cat "$work/out"; exit 1; }
+    [[ -n "$id" ]] || { echo "FAIL no window for step $number: $1" >&2; import -window root "$shots/$number-missing.png"; cat "$work/out" >&2; exit 1; }
     last="$seen" window="$id"; xdotool windowactivate --sync "$id"; sleep 0.7
     local Y HEIGHT
     eval "$(xdotool getwindowgeometry --shell "$id" | grep -E '^(Y|HEIGHT)=[0-9]+$')"

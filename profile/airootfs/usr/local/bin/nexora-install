@@ -43,7 +43,7 @@ steps() {
 window() {
     local text="$1" code=0; shift
     reply="$(yad --class=nexora-install --name=nexora-install --window-icon=nexora-logo --title="Installer NEXORA" \
-        --center --width=720 --height=480 --borders=18 --text="$(steps)
+        --maximized --width=720 --height=480 --borders=32 --text="$(steps)
 $text
 " "$@" --button="Retour:2" --button="Continuer:0")" || code=$?
     case "$code" in
@@ -70,7 +70,7 @@ rows() {
 list=(--list --no-headers --column=code:HD --column=nom --print-column=1 --separator= --search-column=2)
 
 ask_language() {
-    local items; mapfile -t items < <(rows "$language")
+    local items; mapfile -t items < <(rows "$language" | sed 's/ (AZERTY)$//')
     window "Dans quelle langue NEXORA doit-il s'afficher ? / Which language?" "${list[@]}" "${items[@]}" || return
     [[ -n "$reply" && -n "$(field "$reply" 1)" ]] || reply="$language"
     # The keyboard and the time zone follow the language until they are chosen.
@@ -186,7 +186,7 @@ ask_summary() {
     window "Vérifie bien : c'est la dernière étape avant l'effacement.
 
   Édition : <b>$edition</b>
-  Langue : $(field "$language" 7)        Clavier : <b>$(field "$keyboard" 7)</b>
+  Langue : $(field "$language" 7 | sed 's/ (AZERTY)$//')        Clavier : <b>$(field "$keyboard" 7)</b>
   Fuseau horaire : $timezone
   Nom du PC : $hostname        Compte : $username
   Pilote NVIDIA : $( (( nvidia )) && echo oui || echo "pas nécessaire")
@@ -209,11 +209,11 @@ run() {
     job=$!
     while [[ ! -e "$work/code" ]] && kill -0 "$job" 2>/dev/null; do
         # The details are shown as markup, where these signs have a meaning.
-        yad --class=nexora-install --name=nexora-install --window-icon=nexora-logo --title="Installer NEXORA" --center \
-            --width=720 --height=480 --borders=18 --progress --percentage=0 --enable-log="Détails" --log-expanded --log-height=260 \
+        yad --class=nexora-install --name=nexora-install --window-icon=nexora-logo --title="Installer NEXORA" --maximized \
+            --width=720 --height=480 --borders=32 --progress --percentage=0 --enable-log="Détails" --log-expanded --log-height=260 \
             --auto-close --no-buttons --text="$(steps)
 Cela prend de 10 à 40 minutes selon la connexion. N'éteins pas le PC.
-" >/dev/null 2>&1 < <(tail -n +1 -f --pid="$job" "$work/log" 2>/dev/null | awk '
+" >/dev/null < <(tail -n +1 -f --pid="$job" "$work/log" 2>/dev/null | awk '
             { gsub(/\\/, "/"); gsub(/&/, "\\&amp;"); gsub(/</, "\\&lt;"); gsub(/>/, "\\&gt;") }
             /^@@ / { print $2; sub(/^@@ [0-9]+ /, ""); print "#" $0; fflush(); next }
             { gsub(/\r/, ""); print "#" $0; fflush() }') || true
@@ -235,7 +235,7 @@ Vérifie la connexion internet, puis réessaie." "Réessayer" || break
         advice=" Relance l'installateur quand la connexion marche."
     fi
     if [[ "$result" != 0 ]]; then
-        yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=720 --height=480 --borders=18 \
+        yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --maximized --width=720 --height=480 --borders=32 \
             --image=dialog-error --text="<b>L'installation n'est pas terminée.</b>$advice Les dernières lignes :" \
             --text-info --wrap --button="Fermer:0" < <(tail -n 40 "$work/log") >/dev/null || true
         cp -- "$work/log" "${HOME:-/tmp}/nexora-install.log" 2>/dev/null || true
