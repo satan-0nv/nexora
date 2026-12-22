@@ -9,7 +9,7 @@ shots="$1"; mkdir -p "$shots"
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 failed=0
 check() { if eval "$2"; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$1" >&2; failed=1; fi; }
-pacman -Syu --noconfirm --needed yad xorg-server-xvfb xorg-setxkbmap xorg-xkbcomp xdotool xfwm4 dbus imagemagick adwaita-icon-theme ttf-dejavu tzdata >/dev/null
+pacman -Syu --noconfirm --needed yad xorg-server-xvfb xorg-setxkbmap xorg-xkbcomp xdotool xorg-xwininfo xfwm4 dbus imagemagick adwaita-icon-theme ttf-dejavu tzdata >/dev/null
 
 work="$(mktemp -d)"; mkdir -p "$work"/{lib,live,stubs,home}
 export WORK="$work" NEXORA_TEST=1 NEXORA_LIB="$work/lib" NEXORA_LIVE_MARKER="$work/live" NEXORA_EDITION_CONF="$work/edition.conf" \
@@ -44,6 +44,12 @@ bash "$src/profile/airootfs/usr/local/bin/nexora-install" </dev/null >"$work/out
 installer=$!
 
 last='' window='' number=0
+# geometry ID: sets X, Y, WIDTH and HEIGHT, without the window borders.
+geometry() {
+    local text; text="$(xwininfo -id "$1")"
+    X="$(sed -n 's/.*Absolute upper-left X: *//p' <<<"$text")" Y="$(sed -n 's/.*Absolute upper-left Y: *//p' <<<"$text")"
+    WIDTH="$(sed -n 's/^ *Width: *//p' <<<"$text")" HEIGHT="$(sed -n 's/^ *Height: *//p' <<<"$text")"
+}
 # Waits for a window that was not there before, then shows it.
 next() {
     local id='' seen=''
@@ -57,8 +63,8 @@ next() {
     number=$((number + 1))
     [[ -n "$id" ]] || { echo "FAIL no window for step $number: $1" >&2; import -window root "$shots/$number-missing.png"; cat "$work/out" >&2; exit 1; }
     last="$seen" window="$id"; xdotool windowactivate --sync "$id"; sleep 0.7
-    local Y HEIGHT
-    eval "$(xdotool getwindowgeometry --shell "$id" | grep -E '^(Y|HEIGHT)=[0-9]+$')"
+    local X Y WIDTH HEIGHT
+    geometry "$id"
     check "windows: $1 fits on a small screen" "(( $Y >= 0 && $Y + $HEIGHT <= 768 ))"
     import -window root "$shots/$(printf '%02d' "$number")-$1.png"
 }
@@ -66,8 +72,8 @@ key() { xdotool key --clearmodifiers "$@"; sleep 0.3; }
 write() { xdotool type --clearmodifiers --delay 40 "$1"; sleep 0.3; }
 proceed() {
     local X Y WIDTH HEIGHT
-    eval "$(xdotool getwindowgeometry --shell "$window" | grep -E '^(X|Y|WIDTH|HEIGHT)=[0-9]+$')"
-    xdotool mousemove "$((X + WIDTH - 60))" "$((Y + HEIGHT - 35))" click 1
+    geometry "$window"
+    xdotool mousemove "$((X + WIDTH - 80))" "$((Y + HEIGHT - 50))" click 1
     sleep 0.3
 }
 next language; proceed
