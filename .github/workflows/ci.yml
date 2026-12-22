@@ -131,14 +131,22 @@ jobs:
           docker run --rm --privileged -v "$PWD:/src:ro" -v /target:/target archlinux:latest \
             bash /src/tests/integration/install_target.sh "${{ matrix.edition }}"
 
+      # Not privileged: the AppArmor profile that the Ubuntu host has for "gs"
+      # would apply to a privileged container and block Ghostscript.
+      - name: Print from the installed system
+        run: |
+          sudo tar -C /target --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./var/cache/pacman -c . | docker import - nexora-target
+          docker run --rm -v "$PWD:/src:ro" nexora-target /usr/bin/bash -euc '
+            pacman -S --noconfirm --needed socat >/dev/null
+            bash /src/tests/integration/printing.sh'
+
       # XFCE editions: open the installed desktop, measure it, photograph it.
       - name: Open the desktop
-        if: matrix.edition != 'full'
+        if: (success() || failure()) && matrix.edition != 'full'
         env:
           EDITION: ${{ matrix.edition }}
         run: |
           max=450; [ "$EDITION" = lite ] && max=350
-          sudo tar -C /target --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./var/cache/pacman -c . | docker import - nexora-target
           mkdir -p shots
           docker run --rm --privileged --shm-size 1g -v "$PWD:/src:ro" -v "$PWD/shots:/shots" nexora-target \
             /usr/bin/bash /src/tests/integration/desktop_session.sh "$EDITION" "$max"
