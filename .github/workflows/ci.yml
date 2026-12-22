@@ -151,6 +151,17 @@ jobs:
           path: shots/
           retention-days: 7
 
+  printing:
+    name: Printing (container)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Print into a file
+        run: |
+          docker run --rm -v "$PWD:/src:ro" archlinux:latest bash -euc '
+            pacman -Syu --noconfirm --needed $(grep -xE "cups|cups-filters|ghostscript|ipp-usb" /src/profile/packages.x86_64) >/dev/null
+            bash /src/tests/integration/printing.sh'
+
   old-toolchain:
     name: Ubuntu 22.04 (Meson 0.61, GCC 11)
     runs-on: ubuntu-22.04

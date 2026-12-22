@@ -56,10 +56,12 @@ pipewire-pulse
 wireplumber
 pipewire-jack
 
-# Printing: started on demand only. ipp-usb handles recent USB printers.
+# Printing: started on demand only. ghostscript converts documents for printers
+# that do not read PDF. ipp-usb handles recent USB printers.
 # cups-browsed is left out on purpose: it listens on the network.
 cups
 cups-filters
+ghostscript
 ipp-usb
 
 # Power management and diagnostics

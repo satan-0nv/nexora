@@ -80,15 +80,7 @@ sleep 4; shot customize
 check 'the customization menu opens' 'running yad'
 pkill -u tester -x yad || true
 
-# A real print job, through the filters, into a file instead of a printer.
-echo 'FileDevice Yes' >>/etc/cups/cups-files.conf
-cupsd; sleep 2
-lpadmin -p test -E -v file:///tmp/printed -m drv:///sample.drv/generic.ppd || true
-echo 'NEXORA prints' | as_user lp -d test - || true
-for _ in {1..20}; do [[ -s /tmp/printed ]] && break; sleep 1; done
-check 'a document prints' '[[ -s /tmp/printed ]]'
-lpstat -W all -o || true
-killall cupsd 2>/dev/null || pkill -x cupsd || true
+check 'documents print' 'bash "$(dirname -- "${BASH_SOURCE[0]}")/printing.sh"'
 
 panel="$(pgrep -u tester -x xfce4-panel | head -n1)"
 echo "--- session messages"; grep -iE 'critical|error|crash|segfault|restart' /tmp/session.log | sort | uniq -c | sort -rn | head -n 25 || true
