@@ -9,7 +9,7 @@ shots="$1"; mkdir -p "$shots"
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 failed=0
 check() { if eval "$2"; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$1" >&2; failed=1; fi; }
-pacman -Syu --noconfirm --needed yad xorg-server-xvfb xorg-setxkbmap xorg-xkbcomp xdotool openbox imagemagick adwaita-icon-theme ttf-dejavu tzdata >/dev/null
+pacman -Syu --noconfirm --needed yad xorg-server-xvfb xorg-setxkbmap xorg-xkbcomp xdotool xfwm4 dbus imagemagick adwaita-icon-theme ttf-dejavu tzdata >/dev/null
 
 work="$(mktemp -d)"; mkdir -p "$work"/{lib,live,stubs,home}
 export WORK="$work" NEXORA_TEST=1 NEXORA_LIB="$work/lib" NEXORA_LIVE_MARKER="$work/live" NEXORA_EDITION_CONF="$work/edition.conf" \
@@ -38,30 +38,35 @@ chmod +x "$NEXORA_LIB/install-disk"
 export PATH="$work/stubs:$PATH"
 
 Xvfb :7 -screen 0 1366x768x24 >/dev/null 2>&1 &
-sleep 2; openbox >/dev/null 2>&1 &
+sleep 2; dbus-run-session xfwm4 --compositor=off >/dev/null 2>&1 &
 sleep 1
 bash "$src/profile/airootfs/usr/local/bin/nexora-install" </dev/null >"$work/out" 2>&1 &
 installer=$!
 
-last='' number=0
+last='' window='' number=0
 # Waits for a window that was not there before, then shows it.
 next() {
-    local id=''
+    local id='' seen=''
     for _ in {1..60}; do
         id="$(xdotool search --onlyvisible --class nexora-install 2>/dev/null | tail -n1 || true)"
-        [[ -z "$id" || "$id" == "$last" ]] || break
+        # A new window can get the number of the previous one.
+        seen="$id:$([[ -z "$id" ]] || xdotool getwindowpid "$id" 2>/dev/null || true)"
+        [[ -z "$id" || "$seen" == "$last" ]] || break
         id=''; sleep 0.25
     done
     number=$((number + 1))
     [[ -n "$id" ]] || { echo "FAIL no window for step $number: $1" >&2; import -window root "$shots/$number-missing.png"; cat "$work/out"; exit 1; }
-    last="$id"; xdotool windowactivate --sync "$id"; sleep 0.7
+    last="$seen" window="$id"; xdotool windowactivate --sync "$id"; sleep 0.7
+    local Y HEIGHT
+    eval "$(xdotool getwindowgeometry --shell "$id" | grep -E '^(Y|HEIGHT)=[0-9]+$')"
+    check "windows: $1 fits on a small screen" "(( $Y >= 0 && $Y + $HEIGHT <= 768 ))"
     import -window root "$shots/$(printf '%02d' "$number")-$1.png"
 }
 key() { xdotool key --clearmodifiers "$@"; sleep 0.3; }
 write() { xdotool type --clearmodifiers --delay 40 "$1"; sleep 0.3; }
 proceed() {
     local X Y WIDTH HEIGHT
-    eval "$(xdotool getwindowgeometry --shell "$last" | grep -E '^(X|Y|WIDTH|HEIGHT)=[0-9]+$')"
+    eval "$(xdotool getwindowgeometry --shell "$window" | grep -E '^(X|Y|WIDTH|HEIGHT)=[0-9]+$')"
     xdotool mousemove "$((X + WIDTH - 60))" "$((Y + HEIGHT - 35))" click 1
     sleep 0.3
 }
