@@ -3,13 +3,18 @@
 # printer: once for a PostScript printer, once for one that wants pixels.
 # Run as root in a disposable Arch container with the NEXORA print packages.
 set -euo pipefail
+trap 'echo "printing.sh: line $LINENO failed" >&2' ERR
 
 [[ "$EUID" -eq 0 && -f /.dockerenv ]] || { echo "Only for disposable containers." >&2; exit 1; }
 failed=0
 printf 'FileDevice Yes\nSandboxing off\n' >>/etc/cups/cups-files.conf
 sed -i 's/^LogLevel.*/LogLevel debug/' /etc/cups/cupsd.conf
-cupsd
+ls -la /etc/cups
+cupsd -t
+mkdir -p /run/cups /var/log/cups
+cupsd -f &
 for _ in {1..20}; do lpstat -r 2>/dev/null | grep "is running" >/dev/null && break; sleep 0.5; done
+lpstat -r || { tail -n 30 /var/log/cups/error_log; exit 1; }
 echo 'NEXORA prints' >/tmp/document.txt
 for model in generic.ppd deskjet.ppd; do
     out="/var/spool/cups/$model.out"
