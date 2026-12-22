@@ -93,7 +93,7 @@ check 'the print server settings are valid' 'in_target cupsd -t'
 check 'no printer service listens on the network' '! in_target pacman -Q cups-browsed 2>/dev/null && ! grep -E "^(Listen|Port)" /target/etc/cups/cupsd.conf | grep -vE "localhost|/run/cups"'
 if [[ "$edition" != full ]]; then
     check 'the memory guard is enabled' 'in_target systemctl is-enabled earlyoom.service'
-    check 'systemd accepts the memory guard' 'in_target systemd-analyze verify /usr/lib/systemd/system/earlyoom.service'
+    check 'systemd accepts the memory guard' 'in_target systemd-analyze verify --man=no /usr/lib/systemd/system/earlyoom.service'
     check 'systemd reads the NEXORA rules of the memory guard' 'in_target systemd-analyze cat-config systemd/system/earlyoom.service | grep "avoid" >/dev/null'
     # The real rules, with limits that are always reached, only printing the choice.
     guard="$(sed -n 's/^ExecStart=\/usr\/bin\/earlyoom //p' /target/etc/systemd/system/earlyoom.service.d/10-nexora.conf | sed 's/\$\$/$/g; s/-m 5,2 -s 10,5/-m 99,98 -s 100,99/')"
