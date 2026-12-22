@@ -19,7 +19,7 @@ mkdir -p "$work/lib" "$work/look" /mnt
 cp "$src/profile/airootfs/usr/local/lib/nexora/install-disk" "$work/lib/"
 printf '#!/usr/bin/env bash\necho "desktop $*"\n[[ ! -e "%s/no-network" ]]\n' "$work" >"$work/lib/apply-target"
 chmod +x "$work/lib/"*
-export NEXORA_TEST=1 NEXORA_LANGUAGE_TOOL="$src/profile/airootfs/usr/local/bin/nexora-language"
+export NEXORA_TEST=1 NEXORA_ETC=/etc NEXORA_LANGUAGE_TOOL="$src/profile/airootfs/usr/local/bin/nexora-language"
 tool="$work/lib/install-disk"
 
 truncate -s 30G "$work/disk.img"; truncate -s 5G "$work/small.img"

@@ -189,8 +189,10 @@ $warning" --form --separator= --field="Effacer tout le contenu de $disk:CHK" FAL
 # run OPTIONS...: the work goes on in the background; closing the window that
 # shows it only opens it again.
 run() {
-    local job viewer
+    local job
     : >"$work/log"; rm -f "$work/code"
+    # The log belongs to the live user on purpose.
+    # shellcheck disable=SC2024
     ( code=0
       printf '%s\n%s\n' "$password" "$disk_password" | sudo "$lib/install-disk" "$@" "$work/config" >>"$work/log" 2>&1 || code=$?
       echo "$code" >"$work/code" ) &

@@ -7,7 +7,7 @@
 
 ## Objectifs
 
-- Base Arch Linux et installation guidée via `archinstall`.
+- Base Arch Linux et installateur graphique étape par étape (`archinstall` reste disponible en mode texte).
 - Bureau XFCE pour limiter l'empreinte mémoire et rester fluide sur des configurations modestes.
 - Bureau complet dès la première connexion : Firefox, Thunar, Mousepad, XFCE Terminal, File Roller, Ristretto, Evince, Galculator, Parole, Pavucontrol, capture d'écran, gestionnaire de tâches et paramètres XFCE, avec associations de fichiers par défaut.
 - Outils natifs en C (`nexora`) : détection matérielle et gestionnaire de performances au-dessus de `power-profiles-daemon`. Voir [docs/NATIVE.md](docs/NATIVE.md).

@@ -1,18 +1,24 @@
 # Installation et premier démarrage
 
-> L'installation est testée dans un conteneur Arch en CI (paquets, services, réglages, pare-feu). Le partitionnement, le chargeur de démarrage et le premier démarrage ne le sont pas : essaie d'abord dans une machine virtuelle et sauvegarde tes données.
+> L'installation est testée en CI : assistant avec des réponses simulées, partitions, chiffrement et chargeur de démarrage sur un disque virtuel, bureau dans un conteneur. Le premier démarrage d'un système installé ne l'est pas : essaie d'abord dans une machine virtuelle et sauvegarde tes données.
 
-1. Démarrer l'ISO de l'édition voulue. L'écran **Bienvenue dans NEXORA** permet de choisir la langue et le clavier.
-2. Se connecter à internet : les paquets sont téléchargés pendant l'installation.
-3. Ouvrir **Installer NEXORA Linux**. L'assistant `archinstall` prépare le disque et le système de base :
-   - vérifier deux fois le disque cible, son contenu peut être effacé ;
-   - choisir le chargeur de démarrage et créer un utilisateur administrateur (sudo) ;
-   - laisser **Profile** vide, NEXORA installe son propre bureau ensuite.
-4. Juste après, NEXORA demande la langue, le clavier, le fuseau horaire et le nom de l'ordinateur. Si le clavier choisi n'est pas celui utilisé pour taper les mots de passe, il prévient ; sur un disque chiffré, le mot de passe du disque garde l'ancien clavier.
-5. L'installateur ajoute ensuite automatiquement l'édition NEXORA : bureau, applications, thème, outils et services. Une carte NVIDIA récente est détectée et son pilote proposé.
-6. Redémarrer sans l'ISO.
+1. Démarrer l'ISO de l'édition voulue et ouvrir **Installer NEXORA Linux**.
+2. Répondre aux écrans, un par un (**Retour** permet de corriger) :
+   - **Langue** ;
+   - **Clavier** : il est activé tout de suite, avec une case pour l'essayer. Les mots de passe sont donc tapés avec lui ;
+   - **Réseau** : l'écran ne s'affiche que sans connexion internet, car les logiciels sont téléchargés ;
+   - **Nom du PC**, **Compte** administrateur et **Fuseau horaire** ;
+   - **Disque** : le disque choisi est effacé en entier, avec ou sans chiffrement. Le disque de l'ISO, les disques utilisés et ceux de moins de 20 Gio ne sont pas proposés ;
+   - **Résumé** : rien n'est effacé avant d'avoir coché la case de confirmation.
+3. Attendre la fin, puis redémarrer sans l'ISO.
 
-Si la connexion coupe pendant l'étape 5, relancer depuis le live : `nexora-install --resume`.
+Le disque reçoit une partition de démarrage de 1 Gio et une partition système ext4. Il démarre sur les PC BIOS et UEFI. Secure Boot doit être désactivé. **Sans le mot de passe d'un disque chiffré, ses données sont perdues** : note-le en lieu sûr.
+
+Si la connexion coupe pendant l'installation du bureau, l'assistant propose de réessayer sans tout recommencer.
+
+### Garder un autre système ou choisir les partitions
+
+`nexora-install --text`, dans un terminal, demande le clavier puis lance `archinstall`. Choisir un utilisateur administrateur (sudo) et laisser **Profile** vide : NEXORA installe son bureau ensuite. Après une coupure : `nexora-install --resume`.
 
 ## Outils du système installé
 

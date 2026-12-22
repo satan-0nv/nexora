@@ -14,7 +14,7 @@
 
 ## 2.1.0 — expérience d'installation
 
-- [x] Installateur NEXORA : `archinstall` pour la base, puis l'édition choisie (testé en conteneur).
+- [x] Installateur NEXORA étape par étape : clavier en premier, disque entier, chiffrement, BIOS et UEFI (testé sur disque virtuel, sans démarrage).
 - [ ] Installation complète sur disque et premier démarrage (VM puis vrai PC).
 - [x] Écran de bienvenue, langue et clavier (testés avec des programmes simulés).
 - [x] Pilotes NVIDIA selon la famille de GPU ; [ ] essai sur une vraie carte.
