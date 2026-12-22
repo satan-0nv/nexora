@@ -136,9 +136,11 @@ jobs:
       - name: Print from the installed system
         run: |
           sudo tar -C /target --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./var/cache/pacman -c . | docker import - nexora-target
-          docker run --rm -v "$PWD:/src:ro" nexora-target /usr/bin/bash -euc '
-            pacman -S --noconfirm --needed socat >/dev/null
-            bash /src/tests/integration/printing.sh'
+          # The pacman sandbox needs the privileges, the print test must not have them.
+          docker run --privileged --name printer nexora-target /usr/bin/pacman -S --noconfirm --needed socat >/dev/null
+          docker commit printer nexora-print >/dev/null
+          docker rm printer >/dev/null
+          docker run --rm -v "$PWD:/src:ro" nexora-print /usr/bin/bash /src/tests/integration/printing.sh
 
       # XFCE editions: open the installed desktop, measure it, photograph it.
       - name: Open the desktop
