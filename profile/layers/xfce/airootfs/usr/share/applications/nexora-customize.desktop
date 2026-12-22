@@ -7,4 +7,5 @@ Comment[fr]=Barres, couleurs, fond d'écran, effets et tous les réglages
 Exec=/usr/local/bin/nexora-customize
 Icon=nexora-logo
 Terminal=false
+StartupWMClass=nexora-customize
 Categories=Settings;

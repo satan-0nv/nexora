@@ -5,4 +5,5 @@ Name[fr]=Bienvenue dans NEXORA
 Exec=/usr/local/bin/nexora-welcome
 Icon=nexora-logo
 Terminal=false
+StartupWMClass=nexora-welcome
 Categories=System;

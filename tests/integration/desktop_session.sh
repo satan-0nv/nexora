@@ -52,6 +52,21 @@ sleep 4; shot menu
 as_user xdotool key Escape
 as_user nexora-welcome >/dev/null 2>&1 &
 sleep 4; shot welcome-again
+check 'the taskbar can recognize the welcome screen' 'as_user xdotool search --onlyvisible --class "^nexora-welcome$" >/dev/null'
+
+# Drag the window to the left; the place it leaves must show the wallpaper again
+# at once, while the button is still held.
+check 'the compositor is on' '[[ "$(as_user xfconf-query -c xfwm4 -p /general/use_compositing)" == true ]]'
+X=0 Y=0 WIDTH=0 HEIGHT=0
+eval "$(as_user xdotool search --onlyvisible --class '^nexora-welcome$' getwindowgeometry --shell | grep -E '^(X|Y|WIDTH|HEIGHT)=[0-9]+$')"
+as_user xdotool mousemove "$((X + WIDTH / 2))" "$((Y - 15))" mousedown 1
+for step in {1..18}; do as_user xdotool mousemove "$((X + WIDTH / 2 - step * 20))" "$((Y - 15))"; done
+sleep 0.2; shot dragging
+as_user xdotool mouseup 1
+area="280x$HEIGHT+$((X + WIDTH - 290))+$Y"
+different="$(compare -metric AE -fuzz 5% -extract "$area" "/shots/$edition-desktop.png" "/shots/$edition-dragging.png" null: 2>&1 | grep -oE '^[0-9.e+]+' || true)"
+echo "DRAG $edition: window ${WIDTH}x$HEIGHT+$X+$Y, ${different:-unknown} different pixels in $area"
+check 'a moved window leaves no trace' '(( WIDTH > 300 )) && [[ "${different:-none}" == 0 ]]'
 pkill -u tester -x yad || true
 as_user thunar >/dev/null 2>&1 &
 as_user xfce4-terminal >/dev/null 2>&1 &

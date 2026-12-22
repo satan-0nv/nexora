@@ -8,6 +8,8 @@ if [[ "$(locale charmap 2>/dev/null)" != UTF-8 ]]; then export LC_ALL=C.UTF-8; f
 marker="${XDG_CONFIG_HOME:-$HOME/.config}/nexora/welcome-done"
 [[ "${1:-}" != --autostart || ! -e "$marker" ]] || exit 0
 command -v yad >/dev/null 2>&1 || exit 0
+# The taskbar finds the name and icon of a window through its class.
+yad() { command yad --class=nexora-welcome --name=nexora-welcome "$@"; }
 terminal=/usr/local/lib/nexora/run-in-terminal
 live=0; [[ ! -d "${NEXORA_LIVE_MARKER:-/run/archiso}" ]] || live=1
 

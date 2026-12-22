@@ -20,6 +20,8 @@ if ! command -v yad >/dev/null 2>&1; then
     exec xfce4-settings-manager
 fi
 
+# The taskbar finds the name and icon of a window through its class.
+yad() { command yad --class=nexora-customize --name=nexora-customize "$@"; }
 error() { yad --title="$title" --image=dialog-error --text="$1" --button=OK:0 --center || true; }
 
 set_value() {

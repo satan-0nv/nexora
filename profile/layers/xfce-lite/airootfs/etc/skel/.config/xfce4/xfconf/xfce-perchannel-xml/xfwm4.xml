@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- NEXORA Lite window manager: compositor off to save CPU, GPU and memory. -->
+<!-- NEXORA Lite window manager: compositor on, so that a moved
+     window leaves no trace behind it, but no shadow or transparency. -->
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
     <property name="theme" type="string" value="Orchis-Dark"/>
-    <property name="use_compositing" type="bool" value="false"/>
+    <property name="use_compositing" type="bool" value="true"/>
+    <property name="show_frame_shadow" type="bool" value="false"/>
+    <property name="show_popup_shadow" type="bool" value="false"/>
+    <property name="show_dock_shadow" type="bool" value="false"/>
     <property name="title_font" type="string" value="Inter Semi-Bold 10"/>
     <property name="title_alignment" type="string" value="center"/>
     <property name="button_layout" type="string" value="|HMC"/>
