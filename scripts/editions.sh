@@ -16,6 +16,8 @@ NEXORA_LIVE_ONLY=(
     /usr/local/lib/nexora/create-live-user
     /usr/local/lib/nexora/apply-target
     /usr/local/lib/nexora/configure-target
+    /usr/local/lib/nexora/install-disk
+    /usr/local/lib/nexora/install-text
     /usr/local/lib/nexora/shim
     /usr/local/bin/nexora-install
     /usr/share/applications/nexora-installer.desktop

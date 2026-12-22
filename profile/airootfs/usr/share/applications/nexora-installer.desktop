@@ -2,7 +2,8 @@
 Type=Application
 Name=Install NEXORA Linux
 Name[fr]=Installer NEXORA Linux
-Exec=/usr/local/lib/nexora/run-in-terminal nexora-install
+Exec=nexora-install
+StartupWMClass=nexora-install
 Icon=system-software-install
 Terminal=false
 Categories=System;

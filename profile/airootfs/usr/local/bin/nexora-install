@@ -1,122 +1,244 @@
 #!/usr/bin/env bash
-# NEXORA installer. archinstall handles the disk, the base system and the user;
-# nexora-apply-target then turns that base into the running NEXORA edition.
-#   nexora-install            full installation
-#   nexora-install --resume   only the NEXORA part, on a system already in /mnt
+# NEXORA installer, one question per screen: language, keyboard, network, name,
+# account, time zone, disk, summary, then the installation itself.
+#   nexora-install            graphical assistant
+#   nexora-install --text     archinstall in the terminal (custom partitions)
+#   nexora-install --resume   continues an interrupted --text installation
 set -euo pipefail
 
-lib=/usr/local/lib/nexora
-target=/mnt
-
-if [[ ! -d /run/archiso ]]; then
-    echo "L'installateur ne fonctionne que depuis l'ISO live NEXORA." >&2
-    exit 1
-fi
-(( EUID == 0 )) || exec sudo -- "$0" "$@"
-
-edition="$(sed -n 's/^EDITION=//p' /etc/nexora/edition.conf)"
-case "$edition" in
-    lite|standard|full) ;;
-    *) echo "Édition inconnue dans /etc/nexora/edition.conf." >&2; exit 1 ;;
+lib=/usr/local/lib/nexora live=/run/archiso conf=/etc/nexora/edition.conf
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then lib="$NEXORA_LIB" live="$NEXORA_LIVE_MARKER" conf="$NEXORA_EDITION_CONF"; fi
+[[ -d "$live" ]] || { echo "L'installateur ne fonctionne que depuis l'ISO live NEXORA." >&2; exit 1; }
+case "${1:-}" in
+    --text|--resume) exec "$lib/install-text" "$@" ;;
+    '') ;;
+    *) echo "Usage: nexora-install [--text | --resume]" >&2; exit 2 ;;
 esac
+if [[ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || ! command -v yad >/dev/null 2>&1; then exec "$lib/install-text"; fi
+if [[ "$(locale charmap 2>/dev/null)" != UTF-8 ]]; then export LC_ALL=C.UTF-8; fi
 
-live_keymap="$(sed -n 's/^KEYMAP=\([A-Za-z0-9_-]*\).*/\1/p' /etc/vconsole.conf 2>/dev/null | head -n1 || true)"
-live_keymap="${live_keymap:-us}"
+edition="$(sed -n 's/^EDITION=//p' "$conf")"
+work="$(mktemp -d)"; chmod 700 "$work"
+trap 'rm -rf -- "$work"' EXIT
 
-# Full also gets the long-term kernel, to start the computer from the boot menu
-# when an update breaks the main one. The first kernel is the default.
-kernels='"linux"'
-[[ "$edition" != full ]] || kernels='"linux", "linux-lts"'
-
-resume=0
-[[ "${1:-}" != --resume ]] || resume=1
-
-if (( ! resume )); then
-    if mountpoint -q "$target"; then
-        echo "$target est déjà monté. Termine avec « nexora-install --resume »," >&2
-        echo "ou démonte-le (umount -R $target) pour recommencer." >&2
-        exit 1
-    fi
-    cat <<TEXT
-Installation de NEXORA ($edition)
-
-L'assistant suivant prépare le disque et le système de base.
-  - Choisis le disque avec soin : ce qu'il contient peut être effacé.
-  - Crée au moins un utilisateur avec les droits administrateur (sudo).
-  - Laisse « Profile » vide : NEXORA installe son propre bureau ensuite.
-  - La langue, le clavier, l'heure et le nom du PC sont demandés juste après.
-
-Clavier utilisé en ce moment : $live_keymap
-S'il n'est pas le bon, annule et change-le d'abord dans « Langue et clavier » :
-tes mots de passe seront tapés avec lui.
-
-TEXT
-    computer="$(nexora-laptop --status || true)"
-    case "$computer" in
-        laptop-*)
-            echo "PC portable détecté. En cas de vol, seul un disque chiffré protège tes fichiers :"
-            echo "l'assistant le propose dans la partie disque (note bien le mot de passe)."
-            [[ "$computer" != laptop-battery ]] || echo "ATTENTION : branche le chargeur avant de continuer."
-            echo ;;
-    esac
-    read -rp "Entrée pour continuer, Ctrl+C pour annuler. " _
-
-    config="$(mktemp)"
-    trap 'rm -f -- "$config"' EXIT
-    lang="$(sed -n 's/^LANG=\([A-Za-z_]*\).*/\1/p' /etc/locale.conf 2>/dev/null | head -n1 || true)"
-    [[ "$lang" == *_* ]] || lang=en_US
-    cat >"$config" <<JSON
-{
-  "hostname": "nexora",
-  "kernels": [$kernels],
-  "locale_config": {"kb_layout": "$live_keymap", "sys_enc": "UTF-8", "sys_lang": "$lang"},
-  "network_config": {"type": "nm"},
-  "ntp": true,
-  "swap": {"enabled": true, "algorithm": "zstd"}
+# --- windows
+titles=("Langue" "Clavier" "Réseau" "Nom du PC" "Compte" "Fuseau horaire" "Disque" "Résumé" "Installation")
+escape() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<<"$1"; }
+# The list of steps, with the current one in bold.
+steps() {
+    local i text=''
+    for i in "${!titles[@]}"; do
+        (( i == 0 )) || text+='  ›  '
+        if (( i == step )); then text+="<b>${titles[i]}</b>"; else text+="<span alpha='55%'>${titles[i]}</span>"; fi
+    done
+    printf '<small>%s</small>\n\n<big><b>%s</b></big>' "$text" "${titles[step]}"
 }
-JSON
-    # archinstall offers to reboot when it is done, which would skip the NEXORA
-    # part. The shim only records that wish; this script reboots at the end.
-    PATH="$lib/shim:$PATH" archinstall --config "$config" || {
-        echo "archinstall a échoué. Rien de NEXORA n'a été installé." >&2
-        exit 1
-    }
-fi
+# window TEXT OPTIONS...: result in "reply"; returns 0 continue, 2 back.
+window() {
+    local text="$1" code=0; shift
+    reply="$(yad --class=nexora-install --name=nexora-install --window-icon=nexora-logo --title="Installer NEXORA" \
+        --center --width=720 --height=480 --borders=18 --text="$(steps)
+$text
+" "$@" --button="Retour:2" --button="Continuer:0")" || code=$?
+    case "$code" in
+        0|2) return "$code" ;;
+        1|252)
+            if question "Quitter l'installation ? Rien n'a été modifié sur le disque." "Quitter"; then exit 0; fi
+            return 4 ;;
+        *) echo "nexora-install: yad failed (code $code)" >&2; exit 1 ;;
+    esac
+}
+question() { yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=440 --borders=18 --image=dialog-question --text="$1" --button="Annuler:1" --button="$2:0" >/dev/null; }
+notice() { yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=440 --borders=18 --image=dialog-warning --text="$1" --button="OK:0" >/dev/null || true; }
 
-if ! mountpoint -q "$target" || [[ ! -s "$target/etc/fstab" || ! -x "$target/usr/bin/pacman" ]]; then
-    echo "Aucun système installé dans $target : installation annulée ou incomplète." >&2
-    if (( resume )); then
-        echo "Si tu as redémarré depuis, remonte d'abord le système déjà installé dans $target" >&2
-        echo "(la partition principale, puis celle de démarrage), sans refaire l'installation." >&2
+# --- answers
+language=fr keyboard='' hostname=nexora username='' password='' timezone='' disk='' disk_label='' encrypt=0 disk_password='' nvidia=0
+table="$(nexora-language --table)"
+field() { awk -F'|' -v code="$1" -v n="$2" '$1 == code { print $n }' <<<"$table"; }
+# A list of the languages; the current choice comes first and is selected.
+rows() {
+    local code
+    printf '%s\n%s\n' "$1" "$(field "$1" 7)"
+    while IFS='|' read -r code _; do [[ "$code" == "$1" ]] || printf '%s\n%s\n' "$code" "$(field "$code" 7)"; done <<<"$table"
+}
+list=(--list --no-headers --column=code:HD --column=nom --print-column=1 --separator= --search-column=2)
+
+ask_language() {
+    local items; mapfile -t items < <(rows "$language")
+    window "Dans quelle langue NEXORA doit-il s'afficher ? / Which language?" "${list[@]}" "${items[@]}" || return
+    [[ -n "$reply" && -n "$(field "$reply" 1)" ]] || reply="$language"
+    # The keyboard and the time zone follow the language until they are chosen.
+    if [[ "$reply" != "$language" ]]; then keyboard='' timezone=''; fi
+    language="$reply"
+}
+ask_keyboard() {
+    local items; mapfile -t items < <(rows "${keyboard:-$language}")
+    window "Quel clavier utilises-tu ? Il est activé tout de suite, pour que tes mots de passe soient tapés avec lui." \
+        "${list[@]}" "${items[@]}" || return
+    [[ -n "$reply" && -n "$(field "$reply" 1)" ]] || reply="${keyboard:-$language}"
+    keyboard="$reply"
+    if ! nexora-language --keyboard "$keyboard" >"$work/keyboard" 2>&1; then
+        notice "Le clavier n'a pas pu être activé. Vérifie-le bien dans l'écran suivant."
     fi
-    exit 1
-fi
+    window "Clavier : <b>$(field "$keyboard" 7)</b>
+Écris ici pour vérifier, par exemple : a z q m é @ ! 1 2 3" --form --separator= --field="Essai" "" || return
+}
+online() { curl -fsS --max-time 8 -o /dev/null https://geo.mirror.pkgbuild.com/ 2>/dev/null; }
+ask_network() {
+    while ! online; do
+        window "Pas de connexion internet. Elle est nécessaire : les logiciels sont téléchargés pendant l'installation.
 
-"$lib/configure-target" "$target" "$edition" "$live_keymap" \
-    || echo "Ces réglages n'ont pas pu être appliqués. Ils restent modifiables après l'installation." >&2
+Branche un câble, ou choisis ton Wi-Fi avec l'icône réseau de la barre des tâches, puis clique sur Continuer." \
+            --image=network-wireless || return
+    done
+}
+ask_hostname() {
+    while true; do
+        window "Le nom de ce PC sur le réseau : lettres sans accent, chiffres et tirets." --form --separator= --field="Nom du PC" "$hostname" || return
+        if [[ "$reply" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then hostname="$reply"; return; fi
+        notice "Ce nom n'est pas valable. Exemple : pc-salon"
+    done
+}
+# ask_password TEXT MINIMUM: twice the same, in "reply".
+ask_password() {
+    local first second
+    while true; do
+        window "$1" --form --separator=$'\n' --field="Mot de passe:H" "" --field="Encore une fois:H" "" || return
+        first="$(sed -n 1p <<<"$reply")" second="$(sed -n 2p <<<"$reply")"
+        if [[ "$first" != "$second" ]]; then notice "Les deux mots de passe sont différents."; continue; fi
+        if (( ${#first} < $2 )); then notice "Au moins $2 caractères, s'il te plaît."; continue; fi
+        reply="$first"; return
+    done
+}
+ask_account() {
+    while true; do
+        window "Ton compte pourra administrer le PC. Nom court, en minuscules et sans accent." --form --separator= --field="Nom d'utilisateur" "$username" || return
+        if [[ ! "$reply" =~ ^[a-z][a-z0-9_-]{0,30}$ ]]; then notice "Ce nom n'est pas valable. Exemple : sam"; continue; fi
+        username="$reply"
+        ask_password "Mot de passe de <b>$username</b>. Il sert à ouvrir la session et à administrer le PC." 6 || return
+        password="$reply"; return
+    done
+}
+ask_timezone() {
+    local zones default="${timezone:-$(field "$language" 6)}"
+    mapfile -t zones < <(printf '%s\n' "$default"; timedatectl list-timezones | grep -Fxv -- "$default")
+    window "Où es-tu ? Tape le début du nom pour chercher." --list --no-headers --column=zone --print-column=1 --separator= "${zones[@]}" || return
+    timezone="${reply:-$default}"
+}
+ask_disk() {
+    local items=() path size model content method
+    while IFS=$'\t' read -r path size model content; do
+        items+=("$path" "$(escape "$model")" "$size" "$path" "$(escape "$content")")
+    done < <(sudo "$lib/install-disk" --list)
+    if (( ! ${#items[@]} )); then
+        notice "Aucun disque utilisable. Il faut au moins 20 Gio, et aucune de ses partitions ne doit être ouverte."
+        return 2
+    fi
+    window "Sur quel disque installer NEXORA ? <b>Tout ce qu'il contient sera effacé.</b>
+Pour garder un autre système ou choisir les partitions : quitte, puis lance « nexora-install --text » dans un terminal." \
+        --list --column=path:HD --column="Disque" --column="Taille" --column="Nom" --column="Contenu actuel" --print-column=1 --separator= "${items[@]}" || return
+    if [[ -z "$reply" ]]; then notice "Choisis un disque dans la liste."; return 4; fi
+    disk="$reply"
+    disk_label="$(sudo "$lib/install-disk" --list | awk -F'\t' -v d="$disk" '$1 == d { print $3 ", " $2 " (" $4 ")" }')"
+    local plain="Effacer le disque" secret="Effacer le disque et le chiffrer (conseillé sur un portable)"
+    if (( encrypt )) || [[ "$(nexora-laptop --status 2>/dev/null)" == laptop-* ]]; then
+        method=(1 "$secret" 0 "$plain")
+    else
+        method=(0 "$plain" 1 "$secret")
+    fi
+    window "Comment utiliser $(escape "$disk_label") ?
+Chiffré, son contenu est illisible en cas de vol, mais <b>sans le mot de passe, personne ne peut le récupérer</b>." \
+        "${list[@]}" "${method[@]}" || return
+    encrypt="${reply:-${method[0]}}"
+    disk_password=''
+    if (( encrypt )); then
+        while true; do
+            ask_password "Mot de passe du disque, demandé à chaque démarrage. Note-le en lieu sûr." 8 || return
+            # Accents are typed differently on the text screen of the boot.
+            if LC_ALL=C grep -q '[^ -~]' <<<"$reply"; then notice "Sans accent ni symbole spécial : l'écran de démarrage les gère mal."; continue; fi
+            disk_password="$reply"; break
+        done
+    fi
+}
+write_config() {
+    printf '%s\n' "DISK=$disk" "ENCRYPT=$encrypt" "HOSTNAME=$hostname" "USERNAME=$username" "LANGUAGE=$language" \
+        "KEYBOARD=$keyboard" "TIMEZONE=$timezone" "EDITION=$edition" "NVIDIA=$nvidia" >"$work/config"
+}
+ask_summary() {
+    local warning='' problem
+    nvidia=0; [[ "$(nexora-drivers --status 2>/dev/null)" != nvidia-supported ]] || nvidia=1
+    write_config
+    if ! problem="$(sudo "$lib/install-disk" --check "$work/config" 2>&1)"; then
+        notice "$(escape "$problem")"; return 2
+    fi
+    [[ "$(nexora-laptop --status 2>/dev/null)" != laptop-battery ]] || warning="
+<b>Branche le chargeur avant de continuer.</b>"
+    window "Vérifie bien : c'est la dernière étape avant l'effacement.
 
-if ! "$lib/apply-target" "$target" "$edition"; then
-    cat >&2 <<TEXT
+  Édition : <b>$edition</b>
+  Langue : $(field "$language" 7)        Clavier : <b>$(field "$keyboard" 7)</b>
+  Fuseau horaire : $timezone
+  Nom du PC : $hostname        Compte : $username
+  Pilote NVIDIA : $( (( nvidia )) && echo oui || echo "pas nécessaire")
+  Disque : <b>$disk</b>, $(escape "$disk_label")$( (( encrypt )) && echo ", chiffré")
+$warning" --form --separator= --field="Effacer tout le contenu de $disk:CHK" FALSE || return
+    if [[ "$reply" != TRUE ]]; then notice "Coche la case pour confirmer l'effacement de $disk."; return 4; fi
+}
 
-La partie NEXORA n'est pas terminée. Le système Arch de base est installé.
-Vérifie la connexion internet, puis relance : nexora-install --resume
-TEXT
-    exit 1
-fi
+# --- installation
+# run OPTIONS...: the work goes on in the background; closing the window that
+# shows it only opens it again.
+run() {
+    local job viewer
+    : >"$work/log"; rm -f "$work/code"
+    ( code=0
+      printf '%s\n%s\n' "$password" "$disk_password" | sudo "$lib/install-disk" "$@" "$work/config" >>"$work/log" 2>&1 || code=$?
+      echo "$code" >"$work/code" ) &
+    job=$!
+    while [[ ! -e "$work/code" ]]; do
+        ( tail -n +1 -f --pid="$job" "$work/log" 2>/dev/null | awk '
+            /^@@ / { print $2; sub(/^@@ [0-9]+ /, ""); print "#" $0; fflush(); next }
+            { gsub(/\r/, ""); print "#" $0; fflush() }' || true ) \
+            | yad --class=nexora-install --name=nexora-install --window-icon=nexora-logo --title="Installer NEXORA" --center \
+                --width=720 --height=480 --borders=18 --progress --percentage=0 --enable-log="Détails" --log-expanded --log-height=260 \
+                --auto-close --no-buttons --text="$(steps)
+Cela prend de 10 à 40 minutes selon la connexion. N'éteins pas le PC.
+" >/dev/null 2>&1 || true
+        sleep 1
+    done
+    wait "$job" || true
+    result="$(<"$work/code")"
+}
+install_now() {
+    run
+    while [[ "$result" == 3 ]]; do
+        question "Le bureau n'a pas pu être téléchargé. Le système de base est prêt.
+Vérifie la connexion internet, puis réessaie." "Réessayer" || break
+        run --desktop
+    done
+    if [[ "$result" != 0 ]]; then
+        yad --class=nexora-install --name=nexora-install --title="Installer NEXORA" --center --width=720 --height=480 --borders=18 \
+            --image=dialog-error --text="<b>L'installation n'est pas terminée.</b> Les dernières lignes :" \
+            --text-info --wrap --button="Fermer:0" < <(tail -n 40 "$work/log") >/dev/null || true
+        cp -- "$work/log" "${HOME:-/tmp}/nexora-install.log" 2>/dev/null || true
+        exit 1
+    fi
+    if question "<b>NEXORA est installé.</b>
+Retire l'ISO ou la clé USB, puis redémarre." "Redémarrer"; then sudo systemctl reboot; fi
+}
 
-case "$(nexora-drivers --status 2>/dev/null || true)" in
-    nvidia-supported)
-        read -rp "Carte NVIDIA récente détectée. Installer le pilote NVIDIA ? [O/n] " answer
-        if [[ "$answer" != [nN]* ]]; then
-            arch-chroot "$target" /usr/local/bin/nexora-drivers --install --yes \
-                || echo "Le pilote n'a pas été installé. Réessaie plus tard avec nexora-drivers." >&2
-        fi ;;
-    nvidia-legacy)
-        echo "Carte NVIDIA ancienne : le pilote libre nouveau est utilisé." ;;
-esac
-
-sync
-echo
-echo "NEXORA est installé. Retire l'ISO ou la clé USB au redémarrage."
-read -rp "Redémarrer maintenant ? [O/n] " answer
-[[ "$answer" == [nN]* ]] || systemctl reboot
+screens=(ask_language ask_keyboard ask_network ask_hostname ask_account ask_timezone ask_disk ask_summary)
+step=0
+while (( step < ${#screens[@]} )); do
+    code=0; "${screens[step]}" || code=$?
+    case "$code" in
+        0) step=$((step + 1)) ;;
+        # The network screen only shows when there is no connection: going back
+        # from the next one must not stop there.
+        2) step=$((step > 0 ? step - 1 : 0))
+           if (( step == 2 )); then step=1; fi ;;
+        4) ;;
+        *) exit "$code" ;;
+    esac
+done
+install_now

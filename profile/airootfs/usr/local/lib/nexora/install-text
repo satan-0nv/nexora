@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Text installer, for custom partitions. archinstall handles the disk, the base system and the user;
+# nexora-apply-target then turns that base into the running NEXORA edition.
+#   nexora-install --text     full installation
+#   nexora-install --resume   only the NEXORA part, on a system already in /mnt
+set -euo pipefail
+
+lib=/usr/local/lib/nexora
+target=/mnt
+
+if [[ ! -d /run/archiso ]]; then
+    echo "L'installateur ne fonctionne que depuis l'ISO live NEXORA." >&2
+    exit 1
+fi
+(( EUID == 0 )) || exec sudo -- "$0" "$@"
+
+edition="$(sed -n 's/^EDITION=//p' /etc/nexora/edition.conf)"
+case "$edition" in
+    lite|standard|full) ;;
+    *) echo "Édition inconnue dans /etc/nexora/edition.conf." >&2; exit 1 ;;
+esac
+
+# The keyboard comes first: the passwords are typed with it.
+if [[ "${1:-}" != --resume ]]; then
+    codes=()
+    echo "Clavier / Keyboard"
+    while IFS=$'\t' read -r code name; do
+        codes+=("$code"); printf '  %2d) %s\n' "${#codes[@]}" "$name"
+    done < <(nexora-language --list)
+    read -rp "Numéro (Entrée garde le clavier actuel) : " answer || answer=''
+    if [[ "$answer" =~ ^[0-9]{1,2}$ ]] && (( 10#$answer >= 1 && 10#$answer <= ${#codes[@]} )); then
+        nexora-language --keyboard "${codes[10#$answer - 1]}" || echo "Le clavier n'a pas pu être changé." >&2
+    fi
+    echo
+fi
+
+live_keymap="$(sed -n 's/^KEYMAP=\([A-Za-z0-9_-]*\).*/\1/p' /etc/vconsole.conf 2>/dev/null | head -n1 || true)"
+live_keymap="${live_keymap:-us}"
+
+# Full also gets the long-term kernel, to start the computer from the boot menu
+# when an update breaks the main one. The first kernel is the default.
+kernels='"linux"'
+[[ "$edition" != full ]] || kernels='"linux", "linux-lts"'
+
+resume=0
+[[ "${1:-}" != --resume ]] || resume=1
+
+if (( ! resume )); then
+    if mountpoint -q "$target"; then
+        echo "$target est déjà monté. Termine avec « nexora-install --resume »," >&2
+        echo "ou démonte-le (umount -R $target) pour recommencer." >&2
+        exit 1
+    fi
+    cat <<TEXT
+Installation de NEXORA ($edition)
+
+L'assistant suivant prépare le disque et le système de base.
+  - Choisis le disque avec soin : ce qu'il contient peut être effacé.
+  - Crée au moins un utilisateur avec les droits administrateur (sudo).
+  - Laisse « Profile » vide : NEXORA installe son propre bureau ensuite.
+  - La langue, le clavier, l'heure et le nom du PC sont demandés juste après.
+
+Clavier utilisé en ce moment : $live_keymap
+S'il n'est pas le bon, annule et change-le d'abord dans « Langue et clavier » :
+tes mots de passe seront tapés avec lui.
+
+TEXT
+    computer="$(nexora-laptop --status || true)"
+    case "$computer" in
+        laptop-*)
+            echo "PC portable détecté. En cas de vol, seul un disque chiffré protège tes fichiers :"
+            echo "l'assistant le propose dans la partie disque (note bien le mot de passe)."
+            [[ "$computer" != laptop-battery ]] || echo "ATTENTION : branche le chargeur avant de continuer."
+            echo ;;
+    esac
+    read -rp "Entrée pour continuer, Ctrl+C pour annuler. " _
+
+    config="$(mktemp)"
+    trap 'rm -f -- "$config"' EXIT
+    lang="$(sed -n 's/^LANG=\([A-Za-z_]*\).*/\1/p' /etc/locale.conf 2>/dev/null | head -n1 || true)"
+    [[ "$lang" == *_* ]] || lang=en_US
+    cat >"$config" <<JSON
+{
+  "hostname": "nexora",
+  "kernels": [$kernels],
+  "locale_config": {"kb_layout": "$live_keymap", "sys_enc": "UTF-8", "sys_lang": "$lang"},
+  "network_config": {"type": "nm"},
+  "ntp": true,
+  "swap": {"enabled": true, "algorithm": "zstd"}
+}
+JSON
+    # archinstall offers to reboot when it is done, which would skip the NEXORA
+    # part. The shim only records that wish; this script reboots at the end.
+    PATH="$lib/shim:$PATH" archinstall --config "$config" || {
+        echo "archinstall a échoué. Rien de NEXORA n'a été installé." >&2
+        exit 1
+    }
+fi
+
+if ! mountpoint -q "$target" || [[ ! -s "$target/etc/fstab" || ! -x "$target/usr/bin/pacman" ]]; then
+    echo "Aucun système installé dans $target : installation annulée ou incomplète." >&2
+    if (( resume )); then
+        echo "Si tu as redémarré depuis, remonte d'abord le système déjà installé dans $target" >&2
+        echo "(la partition principale, puis celle de démarrage), sans refaire l'installation." >&2
+    fi
+    exit 1
+fi
+
+"$lib/configure-target" "$target" "$edition" "$live_keymap" \
+    || echo "Ces réglages n'ont pas pu être appliqués. Ils restent modifiables après l'installation." >&2
+
+if ! "$lib/apply-target" "$target" "$edition"; then
+    cat >&2 <<TEXT
+
+La partie NEXORA n'est pas terminée. Le système Arch de base est installé.
+Vérifie la connexion internet, puis relance : nexora-install --resume
+TEXT
+    exit 1
+fi
+
+case "$(nexora-drivers --status 2>/dev/null || true)" in
+    nvidia-supported)
+        read -rp "Carte NVIDIA récente détectée. Installer le pilote NVIDIA ? [O/n] " answer
+        if [[ "$answer" != [nN]* ]]; then
+            arch-chroot "$target" /usr/local/bin/nexora-drivers --install --yes \
+                || echo "Le pilote n'a pas été installé. Réessaie plus tard avec nexora-drivers." >&2
+        fi ;;
+    nvidia-legacy)
+        echo "Carte NVIDIA ancienne : le pilote libre nouveau est utilisé." ;;
+esac
+
+sync
+echo
+echo "NEXORA est installé. Retire l'ISO ou la clé USB au redémarrage."
+read -rp "Redémarrer maintenant ? [O/n] " answer
+[[ "$answer" == [nN]* ]] || systemctl reboot

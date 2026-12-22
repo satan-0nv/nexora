@@ -64,7 +64,7 @@ while true; do
     }
     case "$action" in
         language) choose_language ;;
-        install) "$terminal" nexora-install ;;
+        install) nexora-install || true ;;
         look) customize ;;
         update) "$terminal" nexora-update ;;
         rollback) "$terminal" nexora-update --rollback ;;

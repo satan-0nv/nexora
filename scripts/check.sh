@@ -7,7 +7,7 @@ cd "$ROOT"
 shell_files=(scripts/*.sh profile/airootfs/usr/local/bin/* profile/airootfs/usr/local/lib/nexora/[a-z]*
              profile/airootfs/usr/local/lib/nexora/shim/* packaging/*/PKGBUILD
              profile/layers/*/airootfs/usr/local/bin/* tests/stage-fixtures.sh tests/integration/cli_fixtures.sh tests/integration/live_user.sh tests/integration/customize.sh
-             tests/integration/tools.sh tests/integration/install_target.sh tests/integration/desktop_session.sh)
+             tests/integration/tools.sh tests/integration/install_target.sh tests/integration/desktop_session.sh tests/integration/installer.sh tests/integration/install_disk.sh tests/integration/printing.sh)
 for file in "${shell_files[@]}"; do
     [[ -f "$file" ]] || continue
     bash -n "$file"
@@ -62,6 +62,7 @@ bash tests/integration/customize.sh profile/layers/xfce/airootfs/usr/local/bin/n
     profile/layers/xfce-modern/airootfs/usr/share/nexora/layouts/dock.xml
 
 bash tests/integration/tools.sh profile/airootfs/usr/local/bin
+bash tests/integration/installer.sh profile/airootfs/usr/local/bin
 
 bash tests/integration/live_user.sh profile/airootfs/usr/local/lib/nexora/create-live-user
 

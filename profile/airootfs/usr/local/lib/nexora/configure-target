@@ -60,7 +60,7 @@ while true; do
     echo
     echo "Attention : tes mots de passe ont été tapés avec le clavier « $typed_with »."
     echo "Avec « ${keymaps[keyboard]} », certaines touches changent et le mot de passe peut être refusé."
-    ask "Utiliser quand même ce clavier ? [o/N] "
+    ask "Utiliser quand même ce clavier ? [o = oui, Entrée = revenir à « $typed_with »] "
     [[ "$answer" != [oOyY]* ]] || break
     [[ -n "$answer" ]] || { default="$(position "$typed_with" "${keymaps[@]}")"; [[ -n "$default" ]] || break; }
 done

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Sets the system language and keyboard.
 #   nexora-language --list | --table | CODE
+#   nexora-language --keyboard CODE        keyboard only, right now
 #   nexora-language --root DIR [--keep-console] LANGUAGE KEYBOARD   (installer)
 set -euo pipefail
 
@@ -60,25 +61,34 @@ CONF
     exit 0
 fi
 
+only_keyboard=0
+if [[ "${1:-}" == --keyboard ]]; then only_keyboard=1; shift; fi
 row="$(find_row "${1:-}")"
-[[ -n "$row" ]] || { echo "Usage: nexora-language --list | CODE" >&2; exit 2; }
+[[ -n "$row" ]] || { echo "Usage: nexora-language --list | [--keyboard] CODE" >&2; exit 2; }
 IFS='|' read -r _ locale layout variant keymap _ name <<<"$row"
 
+# The running session first: a password may be typed right after this.
+if [[ "${XDG_SESSION_TYPE:-}" == wayland || -n "${WAYLAND_DISPLAY:-}" ]]; then
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kxkbrc --group Layout --key Use --type bool true
+        kwriteconfig6 --file kxkbrc --group Layout --key LayoutList "$layout"
+        kwriteconfig6 --file kxkbrc --group Layout --key VariantList "$variant"
+        # KWin only reads the file again when it is told to.
+        dbus-send --session --type=signal /Layouts org.kde.keyboard.reloadConfig || true
+    fi
+elif [[ -n "${DISPLAY:-}" ]] && command -v setxkbmap >/dev/null 2>&1; then
+    setxkbmap -model pc105 -layout "$layout" -variant "$variant" -option '' \
+        || echo "The keyboard of this session was not changed." >&2
+fi
+
 run=(); if (( EUID != 0 )) && [[ "${NEXORA_TEST:-0}" != 1 ]]; then run=(sudo); fi
+"${run[@]}" localectl --no-convert set-keymap "$keymap"
+"${run[@]}" localectl --no-convert set-x11-keymap "$layout" pc105 "$variant"
+(( ! only_keyboard )) || exit 0
+
 if ! grep -Eq "^${locale}\.UTF-8 UTF-8" "$etc/locale.gen" 2>/dev/null; then
     echo "$locale.UTF-8 UTF-8" | "${run[@]}" tee -a "$etc/locale.gen" >/dev/null
 fi
 "${run[@]}" locale-gen
 "${run[@]}" localectl set-locale "LANG=$locale.UTF-8"
-"${run[@]}" localectl --no-convert set-keymap "$keymap"
-"${run[@]}" localectl --no-convert set-x11-keymap "$layout" pc105 "$variant"
-
-# Apply the keyboard to the running session as well.
-if [[ "${XDG_SESSION_TYPE:-}" == x11 ]] && command -v setxkbmap >/dev/null 2>&1; then
-    setxkbmap -layout "$layout" -variant "$variant" || true
-elif command -v kwriteconfig6 >/dev/null 2>&1; then
-    kwriteconfig6 --file kxkbrc --group Layout --key Use --type bool true
-    kwriteconfig6 --file kxkbrc --group Layout --key LayoutList "$layout"
-    kwriteconfig6 --file kxkbrc --group Layout --key VariantList "$variant"
-fi
 echo "$name : clavier et langue réglés. La langue change à la prochaine ouverture de session."

@@ -162,6 +162,21 @@ jobs:
           path: shots/
           retention-days: 7
 
+  install-disk:
+    name: Install on a virtual disk (encrypted ${{ matrix.encrypt }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        encrypt: [0, 1]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Partition, encrypt and install
+        run: |
+          docker run --rm --privileged --ipc=host -v /dev:/dev -v /run/udev:/run/udev:ro -v "$PWD:/src:ro" archlinux:latest \
+            bash /src/tests/integration/install_disk.sh "${{ matrix.encrypt }}"
+
   printing:
     name: Printing (container)
     runs-on: ubuntu-latest

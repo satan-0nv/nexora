@@ -126,7 +126,7 @@ check 'the user owns the files' '[[ -z "$(find "$home" ! -uid 1000)" ]]'
 check 'existing user files are kept' '[[ "$(cat "$home/.config/kwinrc")" == mine ]]'
 check 'zram settings from archinstall are kept' '[[ "$(cat /target/etc/systemd/zram-generator.conf)" == "[zram0]" ]]'
 check 'no live user, autologin or passwordless sudo' '! grep -q nexora-live /target/etc/passwd && ! grep -rqs "NOPASSWD\|autologin-user=\|^\[Autologin\]" /target/etc/sudoers.d /target/etc/lightdm/lightdm.conf.d /target/etc/sddm.conf.d'
-check 'no live-only file' '[[ ! -e /target/usr/local/bin/nexora-install && ! -e /target/usr/local/lib/nexora/create-live-user && ! -e /target/usr/local/lib/nexora/configure-target ]]'
+check 'no live-only file' '[[ ! -e /target/usr/local/bin/nexora-install && ! -e /target/usr/local/lib/nexora/install-disk && ! -e /target/usr/local/lib/nexora/install-text && ! -e /target/usr/local/lib/nexora/create-live-user && ! -e /target/usr/local/lib/nexora/configure-target ]]'
 check 'no installer leftovers' '[[ -z "$(find /target/var/cache -maxdepth 1 -name "nexora.*")" ]]'
 if [[ "$session" == xfce ]]; then
     check 'every panel plugin exists' '
