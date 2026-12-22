@@ -178,6 +178,15 @@ done
 (( ${#boot_configs[@]} )) || { echo "No boot entry found in the releng profile; cannot set cow_spacesize." >&2; exit 1; }
 sed -i -E '/archisobasedir=/ s/archisobasedir=/cow_spacesize=50% copytoram=n archisobasedir=/' "${boot_configs[@]}"
 
+# Boot screen of the live system (Escape shows the messages). The entries for
+# the screen reader keep the plain start-up.
+sed -i -E '/archisobasedir=/ { /accessibility=on/! s/archisobasedir=/quiet splash archisobasedir=/ }' "${boot_configs[@]}"
+initcpio="$BUILD_PROFILE/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+grep -Eq '^HOOKS=\(base udev ' "$initcpio" || { echo "Unexpected HOOKS in $initcpio" >&2; exit 1; }
+sed -i 's/^HOOKS=(base udev /HOOKS=(base udev plymouth /' "$initcpio"
+mkdir -p "$BUILD_PROFILE/airootfs/etc/plymouth"
+printf '[Daemon]\nTheme=nexora\nShowDelay=0\n' > "$BUILD_PROFILE/airootfs/etc/plymouth/plymouthd.conf"
+
 bash -n "$BUILD_PROFILE/profiledef.sh"
 mkarchiso -v -r -w "$WORK_DIR" -o "$OUT_DIR" "$BUILD_PROFILE"
 printf '\nBuild complete. ISO output: %s\n' "$OUT_DIR"

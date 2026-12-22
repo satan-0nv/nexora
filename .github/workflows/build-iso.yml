@@ -33,18 +33,44 @@ jobs:
         env:
           EDITION: ${{ matrix.edition }}
         run: |
-          docker run --rm --privileged -e EDITION -v "$PWD:/src" -w /src archlinux:latest bash -euxc '
+          NEXORA_PKGREL="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d.%H%M)"
+          export NEXORA_PKGREL
+          docker run --rm --privileged -e EDITION -e NEXORA_PKGREL -v "$PWD:/src" -w /src archlinux:latest bash -euxc '
             pacman-key --init
             pacman-key --populate archlinux
             pacman -Syu --noconfirm --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs
             useradd -m builder
             cp -r /src /home/builder/src
             chown -R builder: /home/builder/src
-            runuser -u builder -- /home/builder/src/scripts/build-packages.sh
+            runuser -u builder -- env NEXORA_PKGREL="$NEXORA_PKGREL" /home/builder/src/scripts/build-packages.sh
             mkdir -p out
             cp -r /home/builder/src/out/packages out/
             NEXORA_ALLOW_ROOT=1 ./scripts/build-iso.sh --edition "$EDITION"
           '
+
+      - name: Start the ISO in a virtual machine (BIOS and UEFI)
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          mkdir -p shots
+          docker run --rm --privileged -e EDITION -v "$PWD:/src:ro" -v "$PWD/shots:/shots" archlinux:latest bash -euc '
+            pacman -Syu --noconfirm --needed python qemu-system-x86 qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu edk2-ovmf >/dev/null
+            failed=0
+            for firmware in bios uefi; do
+              echo "== $firmware"
+              python /src/tests/integration/boot_vm.py --iso /src/out/*.iso "/shots/$firmware" "$EDITION" "$firmware" || failed=1
+            done
+            exit "$failed"
+          '
+
+      - name: Screenshots of the start-up
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: iso-boot-${{ matrix.edition }}
+          path: |
+            shots/*/*.png
+            shots/*/work/*.serial
 
       - name: Checksums
         run: |

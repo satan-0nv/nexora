@@ -85,3 +85,10 @@ ttf-jetbrains-mono
 papirus-icon-theme
 capitaine-cursors
 librsvg
+
+# Boot screen (nexora-splash)
+plymouth
+
+# Waiting updates: checkupdates finds them, notify-send tells the user
+pacman-contrib
+libnotify

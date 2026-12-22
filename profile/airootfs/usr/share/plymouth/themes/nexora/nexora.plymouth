@@ -1,0 +1,55 @@
+[Plymouth Theme]
+Name=NEXORA
+Description=Boot screen of NEXORA Linux: logo, turning dots, disk password.
+ModuleName=two-step
+
+[two-step]
+Font=Inter 12
+TitleFont=Inter 24
+MonospaceFont=JetBrains Mono 12
+ImageDir=/usr/share/plymouth/themes/nexora
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.36
+HorizontalAlignment=.5
+VerticalAlignment=.68
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.68
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.55
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x1e2420
+BackgroundEndColor=0x1e2420
+ProgressBarBackgroundColor=0x3a403c
+ProgressBarForegroundColor=0x35a854
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+
+[shutdown]
+UseEndAnimation=false
+
+[reboot]
+UseEndAnimation=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Mise à jour...
+SubTitle=N'éteins pas l'ordinateur
+
+[system-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Mise à jour du système...
+SubTitle=N'éteins pas l'ordinateur
+
+[firmware-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Mise à jour du firmware...
+SubTitle=N'éteins pas l'ordinateur

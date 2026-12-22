@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# The NEXORA boot screen (Plymouth): logo and disk password.
+#   nexora-splash on|off|status
+# The boot menu keeps a second entry per kernel without the boot screen.
+set -euo pipefail
+
+root=''
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then root="${NEXORA_ROOT:-}"; fi
+hook="$root/etc/mkinitcpio.conf.d/zz-nexora-splash.conf"
+grub="$root/etc/default/grub"
+
+case "${1:-}" in
+    status) if [[ -e "$hook" ]]; then echo "Écran de démarrage : activé"; else echo "Écran de démarrage : désactivé"; fi; exit 0 ;;
+    on|off) action="$1" ;;
+    *) echo "Usage: nexora-splash on|off|status" >&2; exit 2 ;;
+esac
+[[ -n "$root" ]] || (( EUID == 0 )) || exec sudo -- "$0" "$@"
+
+# Adds or removes the word "splash" on the lines that hold kernel options.
+#   edit_options FILE PREFIX   PREFIX: extended expression before the options, without ( )
+edit_options() {
+    local file="$1" prefix="$2"
+    [[ -f "$file" ]] || return 0
+    sed -i -E "/$prefix/ { s/(^|[[:space:]\"'])splash([[:space:]\"']|\$)/\1\2/g; s/[[:space:]]+([\"']?)\$/\1/ }" "$file"
+    [[ "$action" == off ]] || sed -i -E "s/($prefix.*[^\"'[:space:]])([\"']?)[[:space:]]*\$/\1 splash\2/" "$file"
+}
+
+boot_options() {
+    local file
+    edit_options "$grub" '^GRUB_CMDLINE_LINUX_DEFAULT='
+    edit_options "$root/etc/kernel/cmdline" '^'
+    for file in "$root"/{boot,efi,boot/efi}/loader/entries/*.conf; do edit_options "$file" '^options[[:space:]]'; done
+    while IFS= read -r file; do edit_options "$file" '^[[:space:]]*[kernel_]*cmdline:[[:space:]]'
+    done < <(find "$root/boot" -maxdepth 4 -name limine.conf 2>/dev/null)
+}
+
+# The recovery entries of GRUB: same system, without the boot screen and with
+# the start-up messages. The default ones ask for a root password we do not set.
+rescue_entry() {
+    [[ -f "$grub" ]] || return 0
+    sed -i -E '/^#?GRUB_DISABLE_RECOVERY=/d; /^GRUB_CMDLINE_LINUX_RECOVERY=/d' "$grub"
+    if [[ "$action" == on ]]; then
+        printf 'GRUB_DISABLE_RECOVERY=false\nGRUB_CMDLINE_LINUX_RECOVERY="plymouth.enable=0"\n' >>"$grub"
+    else
+        echo 'GRUB_DISABLE_RECOVERY=true' >>"$grub"
+    fi
+}
+
+rebuild() {
+    [[ -z "$root" ]] || return 0
+    mkinitcpio -P || return 1
+    [[ ! -f /boot/grub/grub.cfg ]] || grub-mkconfig -o /boot/grub/grub.cfg
+}
+
+turn_off() { action=off; rm -f -- "$hook"; boot_options; rescue_entry; }
+
+if [[ "$action" == off ]]; then
+    turn_off
+    rebuild
+    echo "Écran de démarrage désactivé."
+    exit 0
+fi
+
+[[ -e "$root/usr/share/plymouth/themes/nexora/nexora.plymouth" && -e "$root/usr/lib/plymouth/two-step.so" ]] \
+    || { echo "Plymouth ou le thème NEXORA n'est pas installé." >&2; exit 1; }
+mkdir -p "$root/etc/plymouth" "${hook%/*}"
+# The defaults wait up to 8 seconds for a graphics card; no need for more.
+printf '[Daemon]\nTheme=nexora\nShowDelay=0\n' >"$root/etc/plymouth/plymouthd.conf"
+cat >"$hook" <<'HOOK'
+# Written by nexora-splash. Adds the boot screen to whatever HOOKS are chosen in
+# the other files, before the step that asks for the disk password.
+if [[ " ${HOOKS[*]} " != *" plymouth "* ]]; then
+    _nexora_hooks=()
+    for _nexora_hook in "${HOOKS[@]}"; do
+        _nexora_hooks+=("$_nexora_hook")
+        [[ "$_nexora_hook" != systemd && "$_nexora_hook" != udev ]] || _nexora_hooks+=(plymouth)
+    done
+    HOOKS=("${_nexora_hooks[@]}")
+    unset _nexora_hooks _nexora_hook
+fi
+HOOK
+boot_options
+rescue_entry
+if ! rebuild; then
+    echo "L'écran de démarrage n'a pas pu être préparé ; je le désactive." >&2
+    turn_off
+    rebuild
+    exit 1
+fi
+echo "Écran de démarrage activé."

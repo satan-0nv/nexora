@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 # Adds the signed NEXORA package repository to pacman.
-#   nexora-repo URL KEY_FILE FINGERPRINT
+#   nexora-repo                              the official repository
+#   nexora-repo URL KEY_FILE FINGERPRINT     another one
 # Signatures stay mandatory (SigLevel = Required). The key is refused unless it
 # has exactly the fingerprint you were given through another channel.
 set -euo pipefail
 
-(( $# == 3 )) || { echo "Usage: nexora-repo URL KEY_FILE FINGERPRINT" >&2; exit 2; }
+data=/usr/share/nexora/repo
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then data="${NEXORA_REPO_DATA:-$data}"; fi
+if (( $# == 0 )); then
+    [[ -s "$data/nexora.asc" && -s "$data/FINGERPRINT" && -s "$data/URL" ]] \
+        || { echo "Aucun dépôt NEXORA n'est publié pour l'instant." >&2; exit 1; }
+    set -- "$(<"$data/URL")" "$data/nexora.asc" "$(<"$data/FINGERPRINT")"
+fi
+(( $# == 3 )) || { echo "Usage: nexora-repo [URL KEY_FILE FINGERPRINT]" >&2; exit 2; }
 (( EUID == 0 )) || exec sudo -- "$0" "$@"
 url="$1" key="$2" fingerprint="${3^^}"
 [[ "$url" =~ ^(https|file)://[A-Za-z0-9._~:/%+-]+$ ]] || { echo "L'adresse doit commencer par https://" >&2; exit 2; }

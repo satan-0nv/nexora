@@ -5,7 +5,8 @@
 pkgbase=nexora-desktop
 pkgname=('nexora-desktop-lite' 'nexora-desktop-standard' 'nexora-desktop-full')
 pkgver=2.0.0
-pkgrel=1
+# Date of the commit when published: an update must have a higher number.
+pkgrel="${NEXORA_PKGREL:-1}"
 arch=('any')
 url='https://github.com/satanbruleur2juif/nexora'
 license=('MIT')

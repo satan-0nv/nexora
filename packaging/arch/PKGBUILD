@@ -6,7 +6,8 @@
 # docs/NATIVE.md); it is not installed by hand into arbitrary paths.
 pkgname=nexora
 pkgver=2.0.0
-pkgrel=1
+# Date of the commit when published: an update must have a higher number.
+pkgrel="${NEXORA_PKGREL:-1}"
 pkgdesc='NEXORA Linux native tools: hardware detection and performance manager'
 arch=('x86_64')
 url='https://github.com/satanbruleur2juif/nexora'

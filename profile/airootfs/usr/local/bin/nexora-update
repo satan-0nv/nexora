@@ -3,18 +3,49 @@
 #   nexora-update              snapshot, then update
 #   nexora-update --rollback   choose a snapshot and restore it
 #   nexora-update --list       show the snapshots
+#   nexora-update --check      list the waiting updates, change nothing
+#   nexora-update --notify     same, as a notification (started at login)
 set -euo pipefail
 
 live=/run/archiso
 [[ "${NEXORA_TEST:-0}" != 1 ]] || live="${NEXORA_LIVE_MARKER:-/nonexistent}"
+[[ "${1:-}" != --notify || ! -d "$live" ]] || exit 0
 [[ ! -d "$live" ]] || { echo "Le live ne se met pas à jour. Installe d'abord NEXORA." >&2; exit 1; }
 run=(); (( EUID == 0 )) || run=(sudo)
 
+# Prints the waiting updates. checkupdates works on a copy of the package lists,
+# without root: an update never starts halfway because of it.
+waiting() {
+    local list code=0
+    list="$(checkupdates --nocolor 2>/dev/null)" || code=$?
+    # 2: nothing to update.
+    (( code == 0 || code == 2 )) || return 1
+    [[ -z "$list" ]] || printf '%s\n' "$list"
+}
+
+notify() {
+    local list count answer
+    sleep "${NEXORA_NOTIFY_DELAY:-120}"
+    # Phone connections and the like: checking downloads about 10 MB.
+    ! nmcli -t -f GENERAL.METERED device show 2>/dev/null | grep -q ':yes' || return 0
+    list="$(waiting)" || return 0
+    [[ -n "$list" ]] || return 0
+    count="$(wc -l <<<"$list")"
+    answer="$(notify-send --app-name=NEXORA --icon=nexora-logo --action=update='Mettre à jour' \
+        'Mises à jour disponibles' "$count paquet(s) à mettre à jour. Une sauvegarde est faite avant.")" || return 0
+    [[ "$answer" != update ]] || exec /usr/local/lib/nexora/run-in-terminal nexora-update
+}
+
 case "${1:-}" in
+    --notify) notify; exit 0 ;;
+    --check)
+        list="$(waiting)" || { echo "Impossible de vérifier les mises à jour. Es-tu connecté à Internet ?" >&2; exit 1; }
+        if [[ -n "$list" ]]; then printf '%s\n' "$list"; else echo "Tout est à jour."; fi
+        exit 0 ;;
     --rollback) exec "${run[@]}" timeshift --restore ;;
     --list) exec "${run[@]}" timeshift --list ;;
     '') ;;
-    *) echo "Usage: nexora-update [--rollback | --list]" >&2; exit 2 ;;
+    *) echo "Usage: nexora-update [--check | --rollback | --list]" >&2; exit 2 ;;
 esac
 
 echo "==> Sauvegarde du système (tes fichiers personnels n'en font pas partie)"

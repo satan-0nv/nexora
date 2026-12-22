@@ -94,6 +94,18 @@ in_target systemctl set-default graphical.target
 if [[ -f "$target/etc/default/grub" && -f "$target/boot/grub/grub.cfg" && -e "$target/boot/vmlinuz-linux-lts" ]]; then
     grep -q '^GRUB_TOP_LEVEL=' "$target/etc/default/grub" \
         || echo 'GRUB_TOP_LEVEL="/boot/vmlinuz-linux"' >>"$target/etc/default/grub"
-    in_target grub-mkconfig -o /boot/grub/grub.cfg
+fi
+
+echo "==> Boot screen"
+# Also writes the boot menu again. A PC without a boot screen still works.
+if ! in_target /usr/local/bin/nexora-splash on; then
+    echo "The boot screen is not enabled." >&2
+    [[ ! -f "$target/boot/grub/grub.cfg" ]] || in_target grub-mkconfig -o /boot/grub/grub.cfg
+fi
+
+# NEXORA updates, once a signed repository is published with its key.
+if [[ -s "$target/usr/share/nexora/repo/nexora.asc" ]]; then
+    echo "==> NEXORA updates"
+    in_target /usr/local/bin/nexora-repo || echo "The NEXORA repository was not added; run nexora-repo later." >&2
 fi
 echo "==> NEXORA $edition is installed in $target"

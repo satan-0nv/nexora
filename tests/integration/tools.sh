@@ -171,5 +171,44 @@ check 'update: snapshot comes before the update' '[[ "$(grep -nm1 "^timeshift --
 : >"$LOG"
 check 'update: stops when the snapshot fails and the user says no' '! STUB_TIMESHIFT_FAIL=1 bash "$bin/nexora-update" <<<n >/dev/null 2>&1 && ! grep -q "^pacman" "$LOG"'
 check 'update: refused on the live image' '! NEXORA_LIVE_MARKER="$work/live" bash "$bin/nexora-update" 2>/dev/null'
+printf '#!/usr/bin/env bash\n[[ -z "${STUB_UPDATES:-}" ]] || echo "$STUB_UPDATES"\nexit "${STUB_CHECK:-0}"\n' >"$stubs/checkupdates"
+printf '#!/usr/bin/env bash\necho "GENERAL.METERED:${STUB_METERED:-no}"\n' >"$stubs/nmcli"
+printf '#!/usr/bin/env bash\nprintf "notify %%s\\n" "$*" >>"$LOG"\n' >"$stubs/notify-send"
+chmod +x "$stubs"/{checkupdates,nmcli,notify-send}
+export NEXORA_NOTIFY_DELAY=0
+: >"$LOG"
+check 'update: --check lists the updates and installs nothing' '[[ "$(STUB_UPDATES="nexora 1 -> 2" bash "$bin/nexora-update" --check)" == "nexora 1 -> 2" && ! -s "$LOG" ]]'
+check 'update: --check when there is nothing' 'STUB_CHECK=2 bash "$bin/nexora-update" --check | grep -q "à jour"'
+check 'update: --check without Internet says so' '! STUB_CHECK=1 bash "$bin/nexora-update" --check 2>/dev/null'
+STUB_UPDATES=$'a 1 -> 2\nb 1 -> 2' bash "$bin/nexora-update" --notify
+check 'update: the user is told how many' 'grep "^notify" "$LOG" | grep -q "2 paquet" && ! grep -q "^pacman" "$LOG"'
+: >"$LOG"; STUB_CHECK=2 bash "$bin/nexora-update" --notify; STUB_METERED=yes STUB_UPDATES='a 1 -> 2' bash "$bin/nexora-update" --notify
+STUB_UPDATES='a 1 -> 2' NEXORA_LIVE_MARKER="$work/live" bash "$bin/nexora-update" --notify
+check 'update: silent when up to date, on a phone connection and on the live image' '[[ ! -s "$LOG" ]]'
+check 'repository: nothing is added before one is published' '! NEXORA_REPO_DATA="$work/none" bash "$bin/nexora-repo" 2>/dev/null'
+
+# --- boot screen
+splash() { NEXORA_ROOT="$root" bash "$bin/nexora-splash" "$@"; }
+hooks() { bash -c 'source "$1"; for f in "$2"/*.conf; do source "$f"; done; echo "${HOOKS[*]}"' _ "$root/etc/mkinitcpio.conf" "$root/etc/mkinitcpio.conf.d"; }
+root="$work/splash"
+mkdir -p "$root"/{etc/default,etc/kernel,boot/loader/entries,boot/limine,usr/lib/plymouth,usr/share/plymouth/themes/nexora}
+check 'splash: refused without Plymouth' '! splash on 2>/dev/null && [[ ! -e "$root/etc/mkinitcpio.conf.d/zz-nexora-splash.conf" ]]'
+touch "$root/usr/lib/plymouth/two-step.so" "$root/usr/share/plymouth/themes/nexora/nexora.plymouth"
+echo 'HOOKS=(base systemd autodetect sd-encrypt filesystems)' >"$root/etc/mkinitcpio.conf"
+printf 'GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet"\nGRUB_CMDLINE_LINUX="rd.luks.name=1=root"\nGRUB_DISABLE_RECOVERY=true\n' >"$root/etc/default/grub"
+printf 'title a\noptions root=UUID=1 rw\n' >"$root/boot/loader/entries/a.conf"
+printf 'root=UUID=1 rw\n' >"$root/etc/kernel/cmdline"
+printf '/a\n    protocol: linux\n    cmdline: root=UUID=1 rw\n' >"$root/boot/limine/limine.conf"
+cp -r "$root" "$work/before"
+splash on >/dev/null; splash on >/dev/null
+check 'splash: shown before the disk password' '[[ "$(hooks)" == "base systemd plymouth autodetect sd-encrypt filesystems" ]]'
+check 'splash: GRUB, added once' 'grep -qx "GRUB_CMDLINE_LINUX_DEFAULT=\"loglevel=3 quiet splash\"" "$root/etc/default/grub" && grep -qx "GRUB_CMDLINE_LINUX=\"rd.luks.name=1=root\"" "$root/etc/default/grub"'
+check 'splash: GRUB keeps entries without it' 'grep -qx "GRUB_DISABLE_RECOVERY=false" "$root/etc/default/grub" && grep -qx "GRUB_CMDLINE_LINUX_RECOVERY=\"plymouth.enable=0\"" "$root/etc/default/grub"'
+check 'splash: the other boot loaders' 'grep -qx "options root=UUID=1 rw splash" "$root/boot/loader/entries/a.conf" && grep -qx "root=UUID=1 rw splash" "$root/etc/kernel/cmdline" && grep -qx "    cmdline: root=UUID=1 rw splash" "$root/boot/limine/limine.conf"'
+echo 'HOOKS=(base udev plymouth encrypt)' >"$root/etc/mkinitcpio.conf"
+check 'splash: never twice' '[[ "$(hooks)" == "base udev plymouth encrypt" ]]'
+cp "$work/before/etc/mkinitcpio.conf" "$root/etc/mkinitcpio.conf"
+splash off >/dev/null
+check 'splash: off puts everything back' 'diff -r -x plymouthd.conf -x plymouth -x mkinitcpio.conf.d "$work/before" "$root" && [[ ! -e "$root/etc/mkinitcpio.conf.d/zz-nexora-splash.conf" ]]'
 
 exit "$failed"

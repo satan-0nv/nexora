@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA updates
+Name[fr]=Mises à jour NEXORA
+Comment=Tells you when updates are waiting
+Comment[fr]=Prévient quand des mises à jour attendent
+Exec=/usr/local/bin/nexora-update --notify
+Icon=nexora-logo
