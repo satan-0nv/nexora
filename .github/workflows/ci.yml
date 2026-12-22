@@ -134,6 +134,7 @@ jobs:
       # Not privileged: the AppArmor profile that the Ubuntu host has for "gs"
       # would apply to a privileged container and block Ghostscript.
       - name: Print from the installed system
+        if: success() || failure()
         run: |
           sudo tar -C /target --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./var/cache/pacman -c . | docker import - nexora-target
           # The pacman sandbox needs the privileges, the print test must not have them.
