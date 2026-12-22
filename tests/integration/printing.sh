@@ -27,7 +27,8 @@ for model in generic deskjet; do
         for _ in {1..40}; do [[ -z "$(lpstat -o "$model" 2>/dev/null)" ]] && break; sleep 0.5; done
     fi
     kill "$printer" 2>/dev/null || true
-    if [[ -s "$out" ]]; then
+    # A job that failed in a filter still sends a few bytes.
+    if [[ -s "$out" ]] && (( $(stat -c %s "$out") > 300 )); then
         printf 'ok   prints with %s (%s bytes)\n' "$model" "$(stat -c %s "$out")"
     else
         printf 'FAIL prints with %s\n' "$model" >&2; failed=1
