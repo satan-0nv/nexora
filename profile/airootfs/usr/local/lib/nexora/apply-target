@@ -28,6 +28,24 @@ echo "==> Desktop and applications ($edition)"
 mapfile -t names <"$list"
 in_target pacman -Syu --needed --noconfirm "${names[@]}"
 
+# Applications in the language of the system. Missing translations are not fatal.
+case "$(sed -n 's/^LANG=\([A-Za-z_]*\).*/\1/p' "$target/etc/locale.conf" 2>/dev/null)" in
+    fr_*) firefox=fr office=fr ;;
+    en_GB) firefox=en-gb office=en-gb ;;
+    es_*) firefox=es-es office=es ;;
+    de_*) firefox=de office=de ;;
+    it_*) firefox=it office=it ;;
+    pt_PT) firefox=pt-pt office=pt ;;
+    pt_BR) firefox=pt-br office=pt-br ;;
+    *) firefox='' office='' ;;
+esac
+if [[ -n "$firefox" ]]; then
+    translations=("firefox-i18n-$firefox")
+    if in_target pacman -Q libreoffice-fresh >/dev/null 2>&1; then translations+=("libreoffice-fresh-$office"); fi
+    in_target pacman -S --needed --noconfirm "${translations[@]}" \
+        || echo "Translations not installed: ${translations[*]}" >&2
+fi
+
 echo "==> NEXORA configuration"
 staging="$(mktemp -d "$target/var/cache/nexora.XXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT

@@ -34,6 +34,8 @@ _install_edition() {
     find "$pkgdir" -type f -exec chmod 644 {} +
     find "$pkgdir/usr/local/bin" -type f -exec chmod 755 {} +
     [[ ! -d "$pkgdir/usr/local/lib/nexora" ]] || find "$pkgdir/usr/local/lib/nexora" -type f -exec chmod 755 {} +
+    # pacman keeps the settings the user changed (as .pacnew) when it upgrades.
+    mapfile -t backup < <(cd "$pkgdir" && find etc -type f | sort)
     install -Dm644 "$root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
 

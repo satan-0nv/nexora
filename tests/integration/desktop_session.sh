@@ -54,6 +54,7 @@ as_user nexora-welcome >/dev/null 2>&1 &
 sleep 4; shot welcome-again
 check 'the taskbar can recognize the welcome screen' 'as_user xdotool search --onlyvisible --class "^nexora-welcome$" >/dev/null'
 
+check 'the logo starts with its svg tag' '[[ "$(head -c 4 /usr/share/icons/hicolor/scalable/apps/nexora-logo.svg)" == "<svg" ]]'
 # Drag the window to the left; the place it leaves must show the wallpaper again
 # at once, while the button is still held.
 check 'the compositor is on' '[[ "$(as_user xfconf-query -c xfwm4 -p /general/use_compositing)" == true ]]'

@@ -18,7 +18,7 @@ fi
 # Uncomment the [multilib] section that Arch ships disabled; nothing else.
 if ! grep -q '^\[multilib\]' "$conf"; then
     grep -q '^#\[multilib\]' "$conf" || { echo "Section [multilib] introuvable dans $conf." >&2; exit 1; }
-    cp -p -- "$conf" "$conf.nexora-backup"
+    [[ -e "$conf.nexora-backup" ]] || cp -p -- "$conf" "$conf.nexora-backup"
     sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' "$conf"
 fi
 packages=(steam gamemode lib32-gamemode mangohud lib32-mangohud gamescope

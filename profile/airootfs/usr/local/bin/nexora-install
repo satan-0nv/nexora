@@ -20,6 +20,9 @@ case "$edition" in
     *) echo "Édition inconnue dans /etc/nexora/edition.conf." >&2; exit 1 ;;
 esac
 
+live_keymap="$(sed -n 's/^KEYMAP=\([A-Za-z0-9_-]*\).*/\1/p' /etc/vconsole.conf 2>/dev/null | head -n1 || true)"
+live_keymap="${live_keymap:-us}"
+
 resume=0
 [[ "${1:-}" != --resume ]] || resume=1
 
@@ -36,20 +39,24 @@ L'assistant suivant prépare le disque et le système de base.
   - Choisis le disque avec soin : ce qu'il contient peut être effacé.
   - Crée au moins un utilisateur avec les droits administrateur (sudo).
   - Laisse « Profile » vide : NEXORA installe son propre bureau ensuite.
+  - La langue, le clavier, l'heure et le nom du PC sont demandés juste après.
+
+Clavier utilisé en ce moment : $live_keymap
+S'il n'est pas le bon, annule et change-le d'abord dans « Langue et clavier » :
+tes mots de passe seront tapés avec lui.
 
 TEXT
     read -rp "Entrée pour continuer, Ctrl+C pour annuler. " _
 
     config="$(mktemp)"
     trap 'rm -f -- "$config"' EXIT
-    lang="$(sed -n 's/^LANG=\([A-Za-z_]*\).*/\1/p' /etc/locale.conf 2>/dev/null | head -n1)"
-    keymap="$(sed -n 's/^KEYMAP=\([A-Za-z0-9_-]*\).*/\1/p' /etc/vconsole.conf 2>/dev/null | head -n1)"
+    lang="$(sed -n 's/^LANG=\([A-Za-z_]*\).*/\1/p' /etc/locale.conf 2>/dev/null | head -n1 || true)"
     [[ "$lang" == *_* ]] || lang=en_US
     cat >"$config" <<JSON
 {
   "hostname": "nexora",
   "kernels": ["linux"],
-  "locale_config": {"kb_layout": "${keymap:-us}", "sys_enc": "UTF-8", "sys_lang": "$lang"},
+  "locale_config": {"kb_layout": "$live_keymap", "sys_enc": "UTF-8", "sys_lang": "$lang"},
   "network_config": {"type": "nm"},
   "ntp": true,
   "swap": {"enabled": true, "algorithm": "zstd"}
@@ -65,8 +72,15 @@ fi
 
 if ! mountpoint -q "$target" || [[ ! -s "$target/etc/fstab" || ! -x "$target/usr/bin/pacman" ]]; then
     echo "Aucun système installé dans $target : installation annulée ou incomplète." >&2
+    if (( resume )); then
+        echo "Si tu as redémarré depuis, remonte d'abord le système déjà installé dans $target" >&2
+        echo "(la partition principale, puis celle de démarrage), sans refaire l'installation." >&2
+    fi
     exit 1
 fi
+
+"$lib/configure-target" "$target" "$edition" "$live_keymap" \
+    || echo "Ces réglages n'ont pas pu être appliqués. Ils restent modifiables après l'installation." >&2
 
 if ! "$lib/apply-target" "$target" "$edition"; then
     cat >&2 <<TEXT

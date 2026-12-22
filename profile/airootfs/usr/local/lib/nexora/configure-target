@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Asks for the language, keyboard, time zone and computer name of the system
+# that archinstall just put in TARGET. Enter keeps the value in [brackets].
+#   configure-target TARGET EDITION [KEYMAP]
+# KEYMAP is the console keymap that was in use when the passwords were typed.
+set -euo pipefail
+
+target="$(realpath -e -- "${1:?target}")"
+edition="${2:?edition}"
+typed_with="${3:-us}"
+[[ "$target" != / && -d "$target/etc" ]] || { echo "Not an installed system: $target" >&2; exit 2; }
+language="${NEXORA_LANGUAGE_TOOL:-/usr/local/bin/nexora-language}"
+zones="$target/usr/share/zoneinfo"
+
+codes=() locales=() keymaps=() timezones=() names=()
+while IFS='|' read -r code locale _ _ keymap timezone name; do
+    codes+=("$code"); locales+=("$locale"); keymaps+=("$keymap"); timezones+=("$timezone"); names+=("$name")
+done < <("$language" --table)
+
+# Prints the number of the first entry equal to VALUE, or nothing.
+position() {
+    local value="$1" i; shift
+    for ((i = 1; i <= $#; i++)); do [[ "${!i}" != "$value" ]] || { echo "$((i - 1))"; return; }; done
+}
+# A closed input counts as Enter.
+ask() { answer=""; read -rp "$1" answer || true; }
+# choose TITLE DEFAULT: sets "chosen" to a table index.
+choose() {
+    local i
+    echo; echo "$1"
+    for i in "${!codes[@]}"; do printf '  %2d) %s\n' "$((i + 1))" "${names[i]}"; done
+    while true; do
+        ask "Numéro [$(($2 + 1))] : "
+        [[ -n "$answer" ]] || { chosen="$2"; return; }
+        if [[ "$answer" =~ ^[0-9]{1,2}$ ]] && (( 10#$answer >= 1 && 10#$answer <= ${#codes[@]} )); then
+            chosen=$((10#$answer - 1)); return
+        fi
+        echo "Choisis un numéro entre 1 et ${#codes[@]}."
+    done
+}
+
+echo
+echo "Réglages de ton nouveau système (Entrée garde la valeur entre crochets)"
+
+# --- language
+current="$(sed -n 's/^LANG="\{0,1\}\([A-Za-z_]*\).*/\1/p' "$target/etc/locale.conf" 2>/dev/null | head -n1 || true)"
+default="$(position "$current" "${locales[@]}")"
+choose "Langue du système / System language" "${default:-$(position en "${codes[@]}")}"
+lang="$chosen"
+
+# --- keyboard
+current="$(sed -n 's/^KEYMAP="\{0,1\}\([A-Za-z0-9_-]*\).*/\1/p' "$target/etc/vconsole.conf" 2>/dev/null | head -n1 || true)"
+default="$(position "${current:-$typed_with}" "${keymaps[@]}")"
+while true; do
+    choose "Clavier / Keyboard" "${default:-$lang}"
+    keyboard="$chosen"
+    [[ "${keymaps[keyboard]}" != "$typed_with" ]] || break
+    echo
+    echo "Attention : tes mots de passe ont été tapés avec le clavier « $typed_with »."
+    echo "Avec « ${keymaps[keyboard]} », certaines touches changent et le mot de passe peut être refusé."
+    ask "Utiliser quand même ce clavier ? [o/N] "
+    [[ "$answer" != [oOyY]* ]] || break
+    [[ -n "$answer" ]] || { default="$(position "$typed_with" "${keymaps[@]}")"; [[ -n "$default" ]] || break; }
+done
+
+# --- time zone
+timezone="$(readlink "$target/etc/localtime" 2>/dev/null | sed -n 's|.*/zoneinfo/||p' || true)"
+# UTC is what archinstall leaves when nothing was chosen.
+if [[ -z "$timezone" || "$timezone" == UTC || "$timezone" == Etc/UTC ]]; then timezone="${timezones[lang]}"; fi
+echo; echo "Fuseau horaire / Time zone (une ville suffit : Paris, Montreal, Casablanca...)"
+while true; do
+    ask "Ville [$timezone] : "
+    [[ -n "$answer" ]] || break
+    answer="${answer// /_}"
+    if [[ ! "$answer" =~ ^[A-Za-z0-9_+/-]+$ ]]; then echo "Écris le nom sans accent."; continue; fi
+    mapfile -t found < <(cd "$zones" && find . -type f -o -type l | sed 's|^\./||' \
+        | grep -E '^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)/|^UTC$' \
+        | grep -iE "(^|/)$(sed 's/+/[+]/g' <<<"$answer")\$" | sort)
+    if (( ${#found[@]} == 1 )); then timezone="${found[0]}"; echo "  $timezone"; break; fi
+    if (( ${#found[@]} > 1 )); then printf '  %s\n' "${found[@]}"; echo "Écris le nom complet."; continue; fi
+    echo "Ville inconnue. Essaie la grande ville la plus proche."
+done
+
+# --- computer name
+hostname="$(head -n1 "$target/etc/hostname" 2>/dev/null || true)"
+echo
+while true; do
+    ask "Nom de l'ordinateur [${hostname:-nexora}] : "
+    answer="${answer:-${hostname:-nexora}}"
+    if [[ "$answer" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then hostname="$answer"; break; fi
+    hostname=nexora
+    echo "Lettres sans accent, chiffres et tirets seulement (63 au maximum)."
+done
+
+encrypted=0
+if grep -qsE '^[^#[:space:]]' "$target/etc/crypttab" "$target/etc/crypttab.initramfs" \
+    || grep -rqsE 'cryptdevice=|rd\.luks' "$target/boot/loader/entries" "$target/boot/grub/grub.cfg" "$target/etc/default/grub" "$target/etc/kernel/cmdline" "$target/boot/limine.conf"; then
+    encrypted=1
+fi
+
+echo; echo "==> Réglages"
+options=()
+# The disk password is typed at boot with the console keyboard. Leave that one
+# alone, or the disk could not be unlocked any more.
+if (( encrypted )) && [[ "${keymaps[keyboard]}" != "$typed_with" ]]; then
+    options=(--keep-console)
+    echo "Disque chiffré : son mot de passe se tape toujours avec le clavier « $typed_with »."
+fi
+"$language" --root "$target" "${options[@]}" "${codes[lang]}" "${codes[keyboard]}"
+if [[ -e "$zones/$timezone" ]]; then
+    ln -sfn "/usr/share/zoneinfo/$timezone" "$target/etc/localtime"
+fi
+printf '%s\n' "$hostname" >"$target/etc/hostname"
+if [[ "$edition" == full ]]; then
+    IFS='|' read -r _ _ layout variant _ < <("$language" --table | awk -F'|' -v code="${codes[keyboard]}" '$1 == code')
+    mkdir -p "$target/etc/xdg"
+    printf '[Layout]\nUse=true\nLayoutList=%s\nVariantList=%s\n' "$layout" "$variant" >"$target/etc/xdg/kxkbrc"
+fi
+echo "    ${names[lang]} | clavier ${names[keyboard]} | $timezone | $hostname"

@@ -1,31 +1,68 @@
 #!/usr/bin/env bash
 # Sets the system language and keyboard.
-#   nexora-language --list | CODE
+#   nexora-language --list | --table | CODE
+#   nexora-language --root DIR [--keep-console] LANGUAGE KEYBOARD   (installer)
 set -euo pipefail
 
 etc=/etc
 [[ "${NEXORA_TEST:-0}" != 1 ]] || etc="$NEXORA_ETC"
 
-# code | locale | X layout | X variant | console keymap | name
-table='fr|fr_FR|fr||fr-latin1|Français (AZERTY)
-fr-be|fr_BE|be||be-latin1|Français (Belgique)
-fr-ch|fr_CH|ch|fr|fr_CH-latin1|Français (Suisse)
-fr-ca|fr_CA|ca||cf|Français (Canada)
-en|en_US|us||us|English (US)
-en-gb|en_GB|gb||uk|English (UK)
-es|es_ES|es||es|Español
-de|de_DE|de||de-latin1|Deutsch
-it|it_IT|it||it|Italiano
-pt|pt_PT|pt||pt-latin1|Português
-pt-br|pt_BR|br||br-abnt2|Português (Brasil)'
+# code | locale | X layout | X variant | console keymap | time zone | name
+table='fr|fr_FR|fr||fr-latin1|Europe/Paris|Français (AZERTY)
+fr-be|fr_BE|be||be-latin1|Europe/Brussels|Français (Belgique)
+fr-ch|fr_CH|ch|fr|fr_CH-latin1|Europe/Zurich|Français (Suisse)
+fr-ca|fr_CA|ca||cf|America/Toronto|Français (Canada)
+en|en_US|us||us|America/New_York|English (US)
+en-gb|en_GB|gb||uk|Europe/London|English (UK)
+es|es_ES|es||es|Europe/Madrid|Español
+de|de_DE|de||de-latin1|Europe/Berlin|Deutsch
+it|it_IT|it||it|Europe/Rome|Italiano
+pt|pt_PT|pt||pt-latin1|Europe/Lisbon|Português
+pt-br|pt_BR|br||br-abnt2|America/Sao_Paulo|Português (Brasil)'
 
 if [[ "${1:-}" == --list ]]; then
-    while IFS='|' read -r code _ _ _ _ name; do printf '%s\t%s\n' "$code" "$name"; done <<<"$table"
+    while IFS='|' read -r code _ _ _ _ _ name; do printf '%s\t%s\n' "$code" "$name"; done <<<"$table"
     exit 0
 fi
-row="$(awk -F'|' -v code="${1:-}" '$1 == code' <<<"$table")"
+if [[ "${1:-}" == --table ]]; then printf '%s\n' "$table"; exit 0; fi
+
+find_row() { awk -F'|' -v code="$1" '$1 == code' <<<"$table"; }
+
+# A system that is not running yet has no localectl: write its files directly.
+if [[ "${1:-}" == --root ]]; then
+    root="${2:?directory}"; shift 2
+    keep_console=0
+    if [[ "${1:-}" == --keep-console ]]; then keep_console=1; shift; fi
+    language_row="$(find_row "${1:-}")" keyboard_row="$(find_row "${2:-}")"
+    [[ -n "$language_row" && -n "$keyboard_row" ]] || { echo "Unknown language or keyboard." >&2; exit 2; }
+    IFS='|' read -r _ locale _ <<<"$language_row"
+    IFS='|' read -r _ _ layout variant keymap _ <<<"$keyboard_row"
+    for name in "$locale" en_US; do
+        grep -Eqs "^${name}\.UTF-8 UTF-8" "$root/etc/locale.gen" || echo "$name.UTF-8 UTF-8" >>"$root/etc/locale.gen"
+    done
+    arch-chroot "$root" locale-gen
+    echo "LANG=$locale.UTF-8" >"$root/etc/locale.conf"
+    if (( ! keep_console )); then
+        touch "$root/etc/vconsole.conf"
+        sed -i '/^KEYMAP=/d' "$root/etc/vconsole.conf"
+        echo "KEYMAP=$keymap" >>"$root/etc/vconsole.conf"
+    fi
+    mkdir -p "$root/etc/X11/xorg.conf.d"
+    cat >"$root/etc/X11/xorg.conf.d/00-keyboard.conf" <<CONF
+Section "InputClass"
+        Identifier "system-keyboard"
+        MatchIsKeyboard "on"
+        Option "XkbLayout" "$layout"
+        Option "XkbModel" "pc105"
+        Option "XkbVariant" "$variant"
+EndSection
+CONF
+    exit 0
+fi
+
+row="$(find_row "${1:-}")"
 [[ -n "$row" ]] || { echo "Usage: nexora-language --list | CODE" >&2; exit 2; }
-IFS='|' read -r _ locale layout variant keymap name <<<"$row"
+IFS='|' read -r _ locale layout variant keymap _ name <<<"$row"
 
 run=(); if (( EUID != 0 )) && [[ "${NEXORA_TEST:-0}" != 1 ]]; then run=(sudo); fi
 if ! grep -Eq "^${locale}\.UTF-8 UTF-8" "$etc/locale.gen" 2>/dev/null; then

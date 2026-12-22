@@ -1,6 +1,6 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- NEXORA start-menu logo: a stylised N in a rounded square. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- NEXORA logo. Programs that load icons by name only recognize an SVG
+       file when it starts with its svg tag: put nothing before it. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#5b3cf0"/>

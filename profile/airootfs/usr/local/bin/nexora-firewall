@@ -14,6 +14,14 @@ valid() {
     (( first >= 1 && last <= 65535 && first <= last ))
 }
 
+# Is port range $1 inside range $2, for the same protocol?
+inside() {
+    [[ "${1#*/}" == "${2#*/}" ]] || return 1
+    local a="${1%/*}" b="${2%/*}"
+    (( 10#${a%-*} >= 10#${b%-*} && 10#${a#*-} <= 10#${b#*-} ))
+}
+
+# rules [none]: "none" leaves the opened ports out.
 rules() {
     # Creating then deleting makes the replacement work whether or not the
     # table exists; nft applies the whole file at once or not at all.
@@ -29,19 +37,29 @@ table inet nexora {
         meta l4proto { icmp, ipv6-icmp } accept
         udp sport 67 udp dport 68 accept
         ip6 saddr fe80::/10 udp dport 546 accept
-        udp dport 5353 accept
+        ip daddr 224.0.0.251 udp dport 5353 accept
+        ip6 daddr ff02::fb udp dport 5353 accept
 NFT
     local entry
-    if [[ -r "$ports" ]]; then
+    if [[ "${1:-}" != none && -r "$ports" ]]; then
         while IFS= read -r entry; do
             [[ -n "$entry" && "$entry" != \#* ]] || continue
             valid "$entry" || { echo "Ligne ignorée dans $ports : $entry" >&2; continue; }
-            printf '        %s dport %s accept\n' "${entry#*/}" "${entry%/*}"
+            local range="${entry%/*}" first last
+            # 10#: a leading zero must not turn the port into an octal number.
+            first=$((10#${range%-*})) last=$((10#${range#*-}))
+            (( first == last )) || first="$first-$last"
+            printf '        %s dport %s accept\n' "${entry#*/}" "$first"
         done <"$ports"
     fi
     printf '    }\n}\n'
 }
-apply() { rules | nft -f -; }
+# Never leave the computer open because of one bad port.
+apply() {
+    rules | nft -f - && return
+    echo "Les ports ouverts n'ont pas pu être chargés : tout ce qui entre est bloqué." >&2
+    rules none | nft -f -
+}
 
 command="${1:-status}"
 case "$command" in
@@ -68,6 +86,13 @@ case "$command" in
         fi ;;
     allow|deny)
         mkdir -p -- "${ports%/*}"; touch "$ports"
+        if [[ "$command" == deny ]]; then
+            while IFS= read -r entry; do
+                [[ "$entry" != "$2" ]] && valid "$entry" && inside "$2" "$entry" || continue
+                echo "Le port $2 reste ouvert par $entry. Ferme d'abord : nexora-firewall deny $entry" >&2
+                exit 1
+            done <"$ports"
+        fi
         kept="$(grep -Fxv -- "$2" "$ports" || true)"
         { [[ -z "$kept" ]] || printf '%s\n' "$kept"; [[ "$command" == deny ]] || printf '%s\n' "$2"; } >"$ports"
         if nft list table inet nexora >/dev/null 2>&1; then apply; fi

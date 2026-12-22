@@ -70,6 +70,9 @@ fw allow 22/tcp >/dev/null; fw allow 1714-1764/udp >/dev/null; fw allow 22/tcp >
 check 'firewall: ports are opened once' '[[ "$(fw rules | grep -c "tcp dport 22 accept")" == 1 ]] && fw rules | grep >/dev/null "udp dport 1714-1764 accept"'
 fw deny 22/tcp >/dev/null
 check 'firewall: ports are closed again' '! fw rules | grep >/dev/null "dport 22 "'
+check 'firewall: a port inside an open range is not reported closed' '! fw deny 1720/udp 2>/dev/null && fw deny 1720/tcp >/dev/null'
+fw allow 022/tcp >/dev/null
+check 'firewall: leading zeros are not octal' 'fw rules | grep >/dev/null "tcp dport 22 accept"'
 for bad in 0/tcp 70000/tcp 20-10/udp 22 '22/tcp accept' '22/tcp;' ''; do
     check "firewall: refuses '$bad'" '! fw allow "$bad" 2>/dev/null'
 done
@@ -85,6 +88,38 @@ check 'language: locale is generated once' '[[ "$(grep -c "^fr_FR.UTF-8 UTF-8$" 
 check 'language: AZERTY keyboard' 'grep -q "set-x11-keymap fr pc105" "$LOG" && grep -q "set-keymap fr-latin1" "$LOG"'
 check 'language: unknown code refused' '! bash "$bin/nexora-language" "xx" 2>/dev/null'
 check 'language: every entry is complete' '[[ "$(bash "$bin/nexora-language" --list | awk -F"\t" "NF == 2 && \$2 != \"\"" | wc -l)" == 11 ]]'
+
+# --- questions of the installer
+printf '#!/usr/bin/env bash\nprintf "arch-chroot %%s\\n" "$*" >>"$LOG"\n' >"$stubs/arch-chroot"
+chmod +x "$stubs/arch-chroot"
+root="$work/target"
+new_target() {
+    rm -rf -- "$root"; mkdir -p "$root"/etc "$root"/usr/share/zoneinfo/{Europe,America}
+    touch "$root"/usr/share/zoneinfo/{UTC,Europe/Paris,Europe/Berlin,America/New_York,America/Montreal}
+    echo 'LANG=en_US.UTF-8' >"$root/etc/locale.conf"; echo 'KEYMAP=us' >"$root/etc/vconsole.conf"
+    echo 'FONT=lat9w-16' >>"$root/etc/vconsole.conf"; echo nexora >"$root/etc/hostname"
+}
+# configure EDITION KEYMAP ANSWER...
+configure() {
+    local edition="$1" keymap="$2"; shift 2
+    printf '%s\n' "$@" | NEXORA_LANGUAGE_TOOL="$bin/nexora-language" bash "$bin/../lib/nexora/configure-target" "$root" "$edition" "$keymap" >"$work/questions" 2>&1
+}
+new_target; configure lite us 1 1 o montreal mon-pc
+check 'installer: language' 'grep -qx "LANG=fr_FR.UTF-8" "$root/etc/locale.conf" && grep -qx "fr_FR.UTF-8 UTF-8" "$root/etc/locale.gen" && grep -q "locale-gen" "$LOG"'
+check 'installer: keyboard' 'grep -qx "KEYMAP=fr-latin1" "$root/etc/vconsole.conf" && [[ "$(grep -c KEYMAP "$root/etc/vconsole.conf")" == 1 ]] && grep -q "XkbLayout\" \"fr\"" "$root/etc/X11/xorg.conf.d/00-keyboard.conf"'
+check 'installer: other console settings are kept' 'grep -qx "FONT=lat9w-16" "$root/etc/vconsole.conf"'
+check 'installer: time zone and computer name' 'grep -q "America/Montreal | mon-pc" "$work/questions" && [[ "$(cat "$root/etc/hostname")" == mon-pc ]]'
+check 'installer: warns when the keyboard changes' 'grep -q "mots de passe ont" "$work/questions"'
+new_target; configure lite us 1 1 "" "" "" ""
+check 'installer: refusing the change keeps the keyboard' 'grep -qx "KEYMAP=us" "$root/etc/vconsole.conf" && grep -qx "LANG=fr_FR.UTF-8" "$root/etc/locale.conf"'
+check 'installer: the time zone follows the language' 'grep -q "Europe/Paris | nexora" "$work/questions"'
+new_target; configure lite us 99 abc 8 5 'Pa;ris' Nowhere berlin 'bad name!' '-x' pc2
+check 'installer: wrong answers are asked again' 'grep -qx "LANG=de_DE.UTF-8" "$root/etc/locale.conf" && grep -q "Europe/Berlin | pc2" "$work/questions"'
+new_target; configure lite us
+check 'installer: Enter everywhere keeps the choices of archinstall' 'grep -qx "LANG=en_US.UTF-8" "$root/etc/locale.conf" && grep -qx "KEYMAP=us" "$root/etc/vconsole.conf" && [[ "$(cat "$root/etc/hostname")" == nexora ]]'
+new_target; echo 'root UUID=1 none' >"$root/etc/crypttab"; configure full us 1 1 o "" ""
+check 'installer: an encrypted disk keeps its boot keyboard' 'grep -qx "KEYMAP=us" "$root/etc/vconsole.conf" && grep -q "\"fr\"" "$root/etc/X11/xorg.conf.d/00-keyboard.conf"'
+check 'installer: Plasma gets the keyboard' 'grep -qx "LayoutList=fr" "$root/etc/xdg/kxkbrc"'
 
 # --- update
 : >"$LOG"; bash "$bin/nexora-update" >/dev/null

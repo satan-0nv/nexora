@@ -33,6 +33,7 @@ tool="$src/profile/airootfs/usr/local/bin/nexora-repo"
 check 'a wrong fingerprint is refused' '! bash "$tool" file:///srv/repo /srv/repo/nexora.asc 0000000000000000000000000000000000000000'
 check 'nothing was added to pacman' '! grep -q "^\[nexora\]" /etc/pacman.conf'
 bash "$tool" file:///srv/repo /srv/repo/nexora.asc "$key"
+pacman -Sy
 check 'the repository lists the 4 packages' '[[ "$(pacman -Sl nexora | wc -l)" == 4 ]]'
 check 'a signed package installs' 'pacman -S --noconfirm nexora && nexora version'
 pacman -R --noconfirm nexora
@@ -62,6 +63,9 @@ export NEXORA_DATA=/tmp/nexora-data
 mkdir -p "$NEXORA_DATA/lists" "$NEXORA_DATA/packages"
 nexora_edition_target_packages "$src" "$edition" >"$NEXORA_DATA/lists/$edition.list"
 cp /home/builder/src/out/packages/nexora-[0-9]*.pkg.tar.zst "/home/builder/src/out/packages/nexora-desktop-$edition"-*.pkg.tar.zst "$NEXORA_DATA/packages/"
+# French on a keyboard that differs from the one used so far, as a user would.
+printf '%s\n' 1 1 o Paris mon-pc | NEXORA_LANGUAGE_TOOL="$src/profile/airootfs/usr/local/bin/nexora-language" \
+    bash "$src/profile/airootfs/usr/local/lib/nexora/configure-target" /target "$edition" us
 bash "$src/profile/airootfs/usr/local/lib/nexora/apply-target" /target "$edition"
 echo "::endgroup::"
 
@@ -78,13 +82,17 @@ check 'the desktop session exists' '[[ -f "/target/usr/share/xsessions/$session.
 for service in NetworkManager bluetooth power-profiles-daemon nexora-firewall nexora-auto-performance; do
     check "$service is enabled" 'in_target systemctl is-enabled "$service.service" >/dev/null'
 done
+check 'the system speaks French' 'grep -qx "LANG=fr_FR.UTF-8" /target/etc/locale.conf && in_target locale -a | grep -i "^fr_FR.utf8" >/dev/null'
+check 'AZERTY on the console and the desktop' 'grep -qx "KEYMAP=fr-latin1" /target/etc/vconsole.conf && grep -q "\"fr\"" /target/etc/X11/xorg.conf.d/00-keyboard.conf'
+check 'time zone and computer name' '[[ "$(readlink /target/etc/localtime)" == */Europe/Paris && "$(cat /target/etc/hostname)" == mon-pc ]]'
+check 'Firefox is in French' 'in_target pacman -Q firefox-i18n-fr'
 check 'systemd accepts the NEXORA units' 'in_target systemd-analyze verify /etc/systemd/system/nexora-firewall.service /etc/systemd/system/nexora-auto-performance.service'
 check 'the user has the NEXORA settings' '[[ -f "$home/.config/autostart/nexora-welcome.desktop" ]]'
 check 'the user owns the files' '[[ -z "$(find "$home" ! -uid 1000)" ]]'
 check 'existing user files are kept' '[[ "$(cat "$home/.config/kwinrc")" == mine ]]'
 check 'zram settings from archinstall are kept' '[[ "$(cat /target/etc/systemd/zram-generator.conf)" == "[zram0]" ]]'
 check 'no live user, autologin or passwordless sudo' '! grep -q nexora-live /target/etc/passwd && ! grep -rqs "NOPASSWD\|autologin-user=\|^\[Autologin\]" /target/etc/sudoers.d /target/etc/lightdm/lightdm.conf.d /target/etc/sddm.conf.d'
-check 'no live-only file' '[[ ! -e /target/usr/local/bin/nexora-install && ! -e /target/usr/local/lib/nexora/create-live-user ]]'
+check 'no live-only file' '[[ ! -e /target/usr/local/bin/nexora-install && ! -e /target/usr/local/lib/nexora/create-live-user && ! -e /target/usr/local/lib/nexora/configure-target ]]'
 check 'no installer leftovers' '[[ -z "$(find /target/var/cache -maxdepth 1 -name "nexora.*")" ]]'
 if [[ "$session" == xfce ]]; then
     check 'every panel plugin exists' '
@@ -103,13 +111,24 @@ check 'every default application exists' '(( missing_apps == 0 ))'
 echo "--- firewall, drivers and gaming packages"
 check 'the kernel accepts the firewall rules' 'in_target /usr/local/bin/nexora-firewall apply && nft list table inet nexora | grep "policy drop" >/dev/null'
 check 'the rules can be applied twice' 'in_target /usr/local/bin/nexora-firewall apply'
-check 'the firewall can be removed' 'in_target /usr/local/bin/nexora-firewall clear && ! nft list table inet nexora 2>/dev/null'
+echo '99999/tcp' >/target/etc/nexora/firewall.ports
+check 'a bad port does not open the firewall' 'in_target /usr/local/bin/nexora-firewall apply && nft list table inet nexora | grep "policy drop" >/dev/null'
+printf '%s\n' 1714-1764/tcp 022/tcp >/target/etc/nexora/firewall.ports
+check 'opened ports are accepted by the kernel' 'in_target /usr/local/bin/nexora-firewall apply && nft list table inet nexora | grep "1714-1764" >/dev/null && nft list table inet nexora | grep "tcp dport 22" >/dev/null'
+rm -f /target/etc/nexora/firewall.ports
+check 'user settings survive package upgrades' 'in_target pacman -Qii "nexora-desktop-$edition" | grep "/etc/sysctl.d/90-nexora.conf" >/dev/null'
+check 'the firewall can be removed\' 'in_target /usr/local/bin/nexora-firewall clear && ! nft list table inet nexora 2>/dev/null'
 sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /target/etc/pacman.conf
 if ! grep -q '^\[multilib\]' /target/etc/pacman.conf; then printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >>/target/etc/pacman.conf; fi
 in_target pacman -Sy
 check 'NVIDIA packages resolve' 'in_target pacman -Sp nvidia-open nvidia-utils nvidia-settings nvidia-prime lib32-nvidia-utils >/dev/null && in_target pacman -Sp nvidia-open-dkms linux-headers >/dev/null'
 check 'gaming packages resolve' 'in_target pacman -Sp $(sed -n "/^packages=(/,/)/p" "$src/profile/airootfs/usr/local/bin/nexora-gaming" | tr -d "()" | sed "s/packages=//") >/dev/null'
-check 'French locale can be generated' 'echo "fr_FR.UTF-8 UTF-8" >>/target/etc/locale.gen && in_target locale-gen >/dev/null'
+check 'every translation resolves' 'in_target pacman -Sp firefox-i18n-{fr,en-gb,es-es,de,it,pt-pt,pt-br} libreoffice-fresh-{fr,en-gb,es,de,it,pt,pt-br} >/dev/null'
+check 'every console keyboard, time zone and locale exists' '
+    missing=0
+    while IFS="|" read -r _ locale _ _ keymap zone _; do
+        [[ -n "$(find /target/usr/share/kbd/keymaps -name "$keymap.map*")" && -s "/target/usr/share/zoneinfo/$zone" && -s "/target/usr/share/i18n/locales/$locale" ]] || { echo "missing: $locale $keymap $zone"; missing=1; }
+    done < <(bash "$src/profile/airootfs/usr/local/bin/nexora-language" --table); (( missing == 0 ))\'
 
 (( failed == 0 )) && echo "Installation test passed ($edition)."
 exit "$failed"

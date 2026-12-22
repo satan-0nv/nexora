@@ -8,10 +8,11 @@
    - vérifier deux fois le disque cible, son contenu peut être effacé ;
    - choisir le chargeur de démarrage et créer un utilisateur administrateur (sudo) ;
    - laisser **Profile** vide, NEXORA installe son propre bureau ensuite.
-4. À la fin d'`archinstall`, l'installateur ajoute automatiquement l'édition NEXORA : bureau, applications, thème, outils et services. Une carte NVIDIA récente est détectée et son pilote proposé.
-5. Redémarrer sans l'ISO.
+4. Juste après, NEXORA demande la langue, le clavier, le fuseau horaire et le nom de l'ordinateur. Si le clavier choisi n'est pas celui utilisé pour taper les mots de passe, il prévient ; sur un disque chiffré, le mot de passe du disque garde l'ancien clavier.
+5. L'installateur ajoute ensuite automatiquement l'édition NEXORA : bureau, applications, thème, outils et services. Une carte NVIDIA récente est détectée et son pilote proposé.
+6. Redémarrer sans l'ISO.
 
-Si la connexion coupe pendant l'étape 4, relancer depuis le live : `nexora-install --resume`.
+Si la connexion coupe pendant l'étape 5, relancer depuis le live : `nexora-install --resume`.
 
 ## Outils du système installé
 

@@ -17,7 +17,7 @@ found="$(gpg --batch --show-keys --with-colons "$key" | awk -F: '$1 == "pub" { w
 pacman-key --add "$key"
 pacman-key --lsign-key "$fingerprint"
 if ! grep -q '^\[nexora\]' /etc/pacman.conf; then
-    cp -p /etc/pacman.conf /etc/pacman.conf.nexora-backup
+    [[ -e /etc/pacman.conf.nexora-backup ]] || cp -p /etc/pacman.conf /etc/pacman.conf.nexora-backup
     printf '\n[nexora]\nSigLevel = Required\nServer = %s\n' "$url" >>/etc/pacman.conf
 fi
-pacman -Sy
+echo "Dépôt NEXORA ajouté. Il sera utilisé à la prochaine mise à jour : nexora-update"
