@@ -6,8 +6,6 @@
 # archinstall pulls Python in as an internal dependency; Python is not offered
 # to the user as an application.
 archinstall
-git
-base-devel
 
 # Web browser (every edition)
 firefox
@@ -57,6 +55,12 @@ pipewire-alsa
 pipewire-pulse
 wireplumber
 pipewire-jack
+
+# Printing: started on demand only. ipp-usb handles recent USB printers.
+# cups-browsed is left out on purpose: it listens on the network.
+cups
+cups-filters
+ipp-usb
 
 # Power management and diagnostics
 power-profiles-daemon

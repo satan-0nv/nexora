@@ -37,6 +37,9 @@ card new 0x10de 0x030200 0x2504
 check 'drivers: RTX 3060 is supported' '[[ "$(bash "$bin/nexora-drivers" --status)" == nvidia-supported ]]'
 : >"$LOG"; bash "$bin/nexora-drivers" --install --yes >/dev/null
 check 'drivers: standard kernel uses the prebuilt module' 'grep -q "nvidia-open$" "$LOG" && ! grep -q dkms "$LOG"'
+mkdir -p "$NEXORA_MODULES/6.1-lts"; echo linux-lts >"$NEXORA_MODULES/6.1-lts/pkgbase"
+: >"$LOG"; bash "$bin/nexora-drivers" --install --yes >/dev/null
+check 'drivers: the fallback kernel gets the driver too' 'grep -q "nvidia-open-dkms.* linux-headers.* linux-lts-headers\|nvidia-open-dkms.* linux-lts-headers.* linux-headers" "$LOG"'
 mkdir -p "$NEXORA_MODULES/6.2"; echo linux-zen >"$NEXORA_MODULES/6.2/pkgbase"
 : >"$LOG"; bash "$bin/nexora-drivers" --install --yes >/dev/null
 check 'drivers: other kernels use DKMS and headers' 'grep -q "nvidia-open-dkms.*linux-zen-headers" "$LOG"'

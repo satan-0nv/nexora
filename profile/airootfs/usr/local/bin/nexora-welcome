@@ -24,6 +24,10 @@ choose_language() {
 customize() {
     if command -v nexora-customize >/dev/null 2>&1; then nexora-customize; else systemsettings; fi
 }
+# Plasma has its own printer page; elsewhere CUPS shows one in the browser.
+printers() {
+    if command -v systemsettings >/dev/null 2>&1; then systemsettings kcm_printer_manager; else xdg-open http://localhost:631/admin; fi
+}
 
 rows=(language preferences-desktop-locale "Langue et clavier / Language")
 if (( live )); then
@@ -34,6 +38,7 @@ if (( ! live )); then
     rows+=(update system-software-update "Mettre à jour (avec sauvegarde)"
            rollback edit-undo "Revenir à une sauvegarde"
            drivers video-display "Pilote NVIDIA"
+           printers printer "Imprimantes"
            gaming applications-games "Mode jeu : Steam et Proton")
 fi
 if command -v bluetui >/dev/null 2>&1; then rows+=(bluetooth bluetooth "Bluetooth : souris, casque..."); fi
@@ -59,6 +64,7 @@ while true; do
         update) "$terminal" nexora-update ;;
         rollback) "$terminal" nexora-update --rollback ;;
         drivers) "$terminal" nexora-drivers ;;
+        printers) printers ;;
         gaming) "$terminal" nexora-gaming ;;
         bluetooth) "$terminal" bluetui ;;
         firewall) "$terminal" nexora-firewall status ;;

@@ -95,5 +95,9 @@ ffmpegthumbs
 kdegraphics-thumbnailers
 7zip
 
+# Development tools (this edition only)
+git
+base-devel
+
 # System
 pavucontrol

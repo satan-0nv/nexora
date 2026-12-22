@@ -30,6 +30,10 @@ Si la connexion coupe pendant l'étape 5, relancer depuis le live : `nexora-inst
 
 Le pare-feu bloque les connexions entrantes et laisse sortir tout le trafic. Pour KDE Connect : `nexora-firewall allow 1714-1764/tcp` et `nexora-firewall allow 1714-1764/udp`.
 
+Imprimantes : **Bienvenue dans NEXORA > Imprimantes**. Sur Lite et Standard, la page s'ouvre dans le navigateur ; se connecter avec son compte administrateur. Les modèles récents (AirPrint, IPP Everywhere) n'ont pas besoin de pilote. Certains anciens modèles, surtout HP, demandent un pilote du fabricant.
+
+L'édition Full installe aussi le noyau `linux-lts`. Si le PC ne démarre plus après une mise à jour, choisir cette entrée dans le menu de démarrage.
+
 Les sauvegardes prennent de la place : supprimer les anciennes dans Timeshift. Elles ne contiennent pas les fichiers personnels et ne remplacent pas une sauvegarde sur un autre disque.
 
 ## Dépôt de paquets NEXORA

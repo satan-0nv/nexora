@@ -88,6 +88,14 @@ check 'time zone and computer name' '[[ "$(readlink /target/etc/localtime)" == *
 check 'udev accepts the charger rule' 'in_target udevadm verify /etc/udev/rules.d/90-nexora-power.rules'
 check 'the screen lock of the live image is not installed' '! grep -rqs "Live ISO only" /target/etc/xdg'
 check 'Firefox telemetry is off' 'grep -q "\"DisableTelemetry\": true" /target/etc/firefox/policies/policies.json'
+check 'printing starts on demand' 'in_target systemctl is-enabled cups.socket >/dev/null && ! in_target systemctl is-enabled cups.service >/dev/null 2>&1 && [[ -e "/target$(readlink /target/etc/systemd/system/dbus-org.freedesktop.Avahi.service)" ]]'
+check 'the print server settings are valid' 'in_target cupsd -t'
+check 'no printer service listens on the network' '! in_target pacman -Q cups-browsed 2>/dev/null && ! grep -E "^(Listen|Port)" /target/etc/cups/cupsd.conf | grep -vE "localhost|/run/cups"'
+if [[ "$edition" == full ]]; then
+    check 'the fallback kernel exists' 'in_target pacman -Sp linux-lts linux-lts-headers >/dev/null'
+else
+    check 'no development tools' '! in_target pacman -Q git 2>/dev/null && ! in_target pacman -Q gcc 2>/dev/null'
+fi
 check 'no app store' '! in_target pacman -Q discover 2>/dev/null'
 check 'the disk is trimmed every week' 'in_target systemctl is-enabled fstrim.timer >/dev/null'
 check 'Firefox is in French' 'in_target pacman -Q firefox-i18n-fr'
