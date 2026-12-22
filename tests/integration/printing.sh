@@ -7,9 +7,8 @@ trap 'echo "printing.sh: line $LINENO failed" >&2' ERR
 
 [[ "$EUID" -eq 0 && -f /.dockerenv ]] || { echo "Only for disposable containers." >&2; exit 1; }
 failed=0
-printf 'FileDevice Yes\nSandboxing off\n' >>/etc/cups/cups-files.conf
+echo 'FileDevice Yes' >>/etc/cups/cups-files.conf
 sed -i 's/^LogLevel.*/LogLevel debug/' /etc/cups/cupsd.conf
-ls -la /etc/cups
 cupsd -t
 mkdir -p /run/cups /var/log/cups
 cupsd -f &
