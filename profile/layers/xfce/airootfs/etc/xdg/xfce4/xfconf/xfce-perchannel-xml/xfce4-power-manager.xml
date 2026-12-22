@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Defaults for laptops; each user can change them in the power settings.
+     XFCE only locks the screen when the lid is closed: 1 puts the computer to
+     sleep instead (ignored while an external screen is connected). It also goes
+     back to the balanced profile on battery unless told otherwise. -->
+<channel name="xfce4-power-manager" version="1.0">
+  <property name="xfce4-power-manager" type="empty">
+    <property name="lid-action-on-ac" type="uint" value="1"/>
+    <property name="lid-action-on-battery" type="uint" value="1"/>
+    <property name="lock-screen-suspend-hibernate" type="bool" value="true"/>
+    <property name="profile-on-battery" type="string" value="power-saver"/>
+  </property>
+</channel>

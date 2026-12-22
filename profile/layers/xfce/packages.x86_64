@@ -40,3 +40,6 @@ xorg-xrandr
 
 # Applies a keyboard layout to the running session
 xorg-setxkbmap
+
+# Closes the biggest program before a full memory freezes the computer
+earlyoom

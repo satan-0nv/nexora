@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Updates the firmware (BIOS, SSD, docks...) of hardware whose maker publishes
+# it on LVFS. Only runs when asked; fwupd checks the signatures.
+#   nexora-firmware [--check]
+set -euo pipefail
+
+live=/run/archiso
+[[ "${NEXORA_TEST:-0}" != 1 ]] || live="${NEXORA_LIVE_MARKER:-/nonexistent}"
+case "${1:-}" in ''|--check) ;; *) echo "Usage: nexora-firmware [--check]" >&2; exit 2 ;; esac
+[[ ! -d "$live" ]] || { echo "Installe d'abord NEXORA sur le disque." >&2; exit 1; }
+command -v fwupdmgr >/dev/null 2>&1 || { echo "fwupd n'est pas installé : sudo pacman -S fwupd" >&2; exit 1; }
+
+# fwupdmgr answers 2 when there is nothing to do.
+code=0; fwupdmgr refresh || code=$?
+(( code == 0 || code == 2 )) || { echo "La liste des mises à jour n'a pas pu être téléchargée." >&2; exit 1; }
+code=0; fwupdmgr get-updates || code=$?
+if (( code == 2 )); then echo "Aucune mise à jour du firmware pour ce PC."; exit 0; fi
+(( code == 0 )) || { echo "La recherche de mises à jour a échoué." >&2; exit 1; }
+[[ "${1:-}" != --check ]] || exit 0
+
+echo
+echo "Sauvegarde tes fichiers importants, branche le chargeur, et n'éteins pas le PC pendant la mise à jour."
+read -rp "Installer ces mises à jour ? [o/N] " answer
+[[ "$answer" == [oOyY]* ]] || exit 0
+sudo fwupdmgr update --no-reported-check

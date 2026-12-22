@@ -101,3 +101,8 @@ base-devel
 
 # System
 pavucontrol
+
+# Scanner, and firmware updates only on request (nexora-firmware)
+skanlite
+sane-airscan
+fwupd

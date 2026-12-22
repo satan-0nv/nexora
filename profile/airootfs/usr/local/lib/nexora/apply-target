@@ -79,6 +79,9 @@ echo "==> Services"
 in_target systemctl disable "$other_manager.service" >/dev/null 2>&1 || true
 in_target systemctl enable "$display_manager.service" bluetooth.service power-profiles-daemon.service \
     nexora-auto-performance.service nexora-firewall.service fstrim.timer cups.socket
+if in_target pacman -Q earlyoom >/dev/null 2>&1; then in_target systemctl enable earlyoom.service; fi
+# fwupd would share its downloads with the local network through passim.
+if in_target pacman -Q passim >/dev/null 2>&1; then in_target systemctl mask passim.service; fi
 # Printer discovery starts when a program asks for it, not at boot.
 ln -sfn /usr/lib/systemd/system/avahi-daemon.service "$target/etc/systemd/system/dbus-org.freedesktop.Avahi.service"
 # Respect another network setup if one was chosen in archinstall.

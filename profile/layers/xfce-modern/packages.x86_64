@@ -5,3 +5,12 @@ ffmpegthumbnailer
 xfce4-systemload-plugin
 xfce4-netload-plugin
 rofi
+
+# Printer settings (with the administrator prompt of the desktop), scanner
+system-config-printer
+cups-pk-helper
+simple-scan
+sane-airscan
+
+# Firmware updates, only on request (nexora-firmware)
+fwupd

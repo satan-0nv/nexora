@@ -1,3 +1,3 @@
 # Choose the power profile again when the charger is plugged in or removed,
 # unless the user disabled nexora-auto-performance.service.
-ACTION=="change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains", RUN+="/bin/sh -c '/usr/bin/systemctl --quiet is-enabled nexora-auto-performance.service && /usr/bin/systemctl --no-block restart nexora-auto-performance.service'"
+ACTION=="change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains|USB", RUN+="/bin/sh -c '/usr/bin/systemctl --quiet is-enabled nexora-auto-performance.service && /usr/bin/systemctl --no-block restart nexora-auto-performance.service'"

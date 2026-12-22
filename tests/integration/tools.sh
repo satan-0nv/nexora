@@ -65,6 +65,37 @@ check 'gaming: Steam is installed' 'grep -q "^pacman .* steam " "$LOG"'
 mkdir -p "$work/live"
 check 'gaming: refused on the live image' '! NEXORA_LIVE_MARKER="$work/live" bash "$bin/nexora-gaming" --yes 2>/dev/null'
 
+# --- firmware
+printf '#!/usr/bin/env bash\nprintf "fwupdmgr %%s\\n" "$*" >>"$LOG"\n[[ "$1" != get-updates ]] || exit "${STUB_UPDATES:-0}"\n[[ "$1" != refresh ]] || exit "${STUB_REFRESH:-0}"\n' >"$stubs/fwupdmgr"
+chmod +x "$stubs/fwupdmgr"
+: >"$LOG"; echo n | bash "$bin/nexora-firmware" >/dev/null
+check 'firmware: nothing is installed without a yes' '! grep -q "fwupdmgr update" "$LOG"'
+check 'firmware: --check installs nothing' 'echo o | bash "$bin/nexora-firmware" --check >/dev/null && ! grep -q "fwupdmgr update" "$LOG"'
+check 'firmware: up to date is not an error' 'echo o | STUB_REFRESH=2 STUB_UPDATES=2 bash "$bin/nexora-firmware" >/dev/null && ! grep -q "fwupdmgr update" "$LOG"'
+check 'firmware: a failed download is an error' '! echo o | STUB_REFRESH=1 bash "$bin/nexora-firmware" >/dev/null 2>&1 && ! grep -q "fwupdmgr update" "$LOG"'
+check 'firmware: installed after a yes' 'echo o | bash "$bin/nexora-firmware" >/dev/null && grep -q "^fwupdmgr update" "$LOG"'
+check 'firmware: refused on the live image' '! NEXORA_LIVE_MARKER="$work/live" bash "$bin/nexora-firmware" 2>/dev/null'
+
+# --- laptop
+export NEXORA_POWER_SUPPLY_ROOT="$work/power" NEXORA_CHASSIS="$work/chassis"
+supply() { mkdir -p "$NEXORA_POWER_SUPPLY_ROOT/$1"; local pair; for pair in "${@:2}"; do echo "${pair#*=}" >"$NEXORA_POWER_SUPPLY_ROOT/$1/${pair%%=*}"; done; }
+machine() { rm -rf "$NEXORA_POWER_SUPPLY_ROOT"; mkdir -p "$NEXORA_POWER_SUPPLY_ROOT"; echo "$1" >"$NEXORA_CHASSIS"; }
+kind() { [[ "$(bash "$bin/nexora-laptop" --status)" == "$1" ]]; }
+machine 3; check 'laptop: a tower is a desktop' 'kind desktop'
+supply mouse type=Battery scope=Device status=Discharging
+check 'laptop: a wireless mouse is not a laptop battery' 'kind desktop'
+rm -f "$NEXORA_CHASSIS"; check 'laptop: unknown case' 'kind desktop'
+machine 10; supply AC type=Mains online=1; supply BAT0 type=Battery status=Charging capacity=80 energy_full=40 energy_full_design=50
+check 'laptop: on the charger' 'kind laptop-ac'
+check 'laptop: battery wear' 'bash "$bin/nexora-laptop" | grep -q "neuf : 80 %"'
+supply AC online=0; supply BAT0 status=Discharging; check 'laptop: on battery' 'kind laptop-battery'
+machine 3; supply BAT1 type=Battery status=Discharging; check 'laptop: wrong case type, battery decides' 'kind laptop-battery'
+supply ucsi type=USB online=1; check 'laptop: charged over USB-C' 'kind laptop-ac'
+printf '#!/usr/bin/env bash\nprintf "nexora %%s\\n" "$*" >>"$LOG"\n' >"$stubs/nexora"; chmod +x "$stubs/nexora"
+: >"$LOG"; bash "$bin/nexora-performance" auto >/dev/null; check 'laptop: balanced on USB-C power' 'grep -q "performance balanced" "$LOG"'
+supply ucsi online=0; : >"$LOG"; bash "$bin/nexora-performance" auto >/dev/null; check 'laptop: power saver on battery without a mains entry' 'grep -q "performance power-saver" "$LOG"'
+rm -f "$stubs/nexora"; unset NEXORA_POWER_SUPPLY_ROOT NEXORA_CHASSIS
+
 # --- firewall
 export NEXORA_PORTS="$work/etc/firewall.ports"
 fw() { bash "$bin/nexora-firewall" "$@"; }

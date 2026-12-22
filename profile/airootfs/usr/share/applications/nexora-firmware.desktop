@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Firmware updates
+Name[fr]=Mises à jour du firmware
+Exec=/usr/local/lib/nexora/run-in-terminal nexora-firmware
+TryExec=fwupdmgr
+Icon=system-software-update
+Terminal=false
+Categories=System;

@@ -34,19 +34,9 @@ set_profile() {
 }
 
 auto_profile() {
-    local online=""
-    local supply
-    local supply_root="${NEXORA_POWER_SUPPLY_ROOT:-/sys/class/power_supply}"
     require_powerprofilesctl
-    for supply in "$supply_root"/*; do
-        [[ -r "$supply/type" ]] || continue
-        if [[ "$(<"$supply/type")" == "Mains" && -r "$supply/online" ]]; then
-            online="$(<"$supply/online")"
-            break
-        fi
-    done
     # Balanced on AC/desktops; power saver when running on battery.
-    if [[ "$online" == "0" ]]; then
+    if [[ "$(bash "${BASH_SOURCE[0]%/*}/nexora-laptop" --status)" == laptop-battery ]]; then
         # Not every machine offers power-saver: fall back instead of failing.
         set_profile power-saver || { echo "power-saver unavailable, using balanced." >&2; set_profile balanced; }
     else

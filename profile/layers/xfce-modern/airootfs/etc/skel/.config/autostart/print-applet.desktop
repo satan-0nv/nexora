@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Print Queue Applet
+# Would stay in memory all day. The printer window opens from the menu.
+Hidden=true

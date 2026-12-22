@@ -24,9 +24,11 @@ choose_language() {
 customize() {
     if command -v nexora-customize >/dev/null 2>&1; then nexora-customize; else systemsettings; fi
 }
-# Plasma has its own printer page; elsewhere CUPS shows one in the browser.
+# Lite has no printer window: CUPS shows its page in the browser.
 printers() {
-    if command -v systemsettings >/dev/null 2>&1; then systemsettings kcm_printer_manager; else xdg-open http://localhost:631/admin; fi
+    if command -v systemsettings >/dev/null 2>&1; then systemsettings kcm_printer_manager
+    elif command -v system-config-printer >/dev/null 2>&1; then system-config-printer
+    else xdg-open http://localhost:631/admin; fi
 }
 
 rows=(language preferences-desktop-locale "Langue et clavier / Language")
@@ -40,7 +42,10 @@ if (( ! live )); then
            drivers video-display "Pilote NVIDIA"
            printers printer "Imprimantes"
            gaming applications-games "Mode jeu : Steam et Proton")
+    if command -v fwupdmgr >/dev/null 2>&1; then rows+=(firmware computer "Firmware du PC : BIOS, SSD..."); fi
 fi
+if command -v simple-scan >/dev/null 2>&1 || command -v skanlite >/dev/null 2>&1; then rows+=(scanner scanner "Scanner un document"); fi
+if [[ "$(nexora-laptop --status 2>/dev/null)" == laptop-* ]]; then rows+=(laptop battery "Ce portable : batterie, veille, écran"); fi
 if command -v bluetui >/dev/null 2>&1; then rows+=(bluetooth bluetooth "Bluetooth : souris, casque..."); fi
 rows+=(firewall security-high "Pare-feu : voir l'état"
        power preferences-system-power "Performances et énergie")
@@ -65,6 +70,9 @@ while true; do
         rollback) "$terminal" nexora-update --rollback ;;
         drivers) "$terminal" nexora-drivers ;;
         printers) printers ;;
+        laptop) if command -v systemsettings >/dev/null 2>&1; then systemsettings kcm_powerdevilprofilesconfig; else xfce4-power-manager-settings; fi ;;
+        firmware) "$terminal" nexora-firmware ;;
+        scanner) if command -v skanlite >/dev/null 2>&1; then skanlite; else simple-scan; fi ;;
         gaming) "$terminal" nexora-gaming ;;
         bluetooth) "$terminal" bluetui ;;
         firewall) "$terminal" nexora-firewall status ;;

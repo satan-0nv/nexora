@@ -60,6 +60,8 @@ check 'the taskbar can recognize the welcome screen' 'as_user xdotool search --o
 check 'the logo starts with its svg tag' '[[ "$(head -c 4 /usr/share/icons/hicolor/scalable/apps/nexora-logo.svg)" == "<svg" ]]'
 # Drag the window to the left; the place it leaves must show the wallpaper again
 # at once, while the button is still held.
+check 'closing the lid puts the laptop to sleep' '[[ "$(as_user xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lid-action-on-battery)" == 1 ]]'
+check 'battery saver on battery' '[[ "$(as_user xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/profile-on-battery)" == power-saver ]]'
 check 'the compositor is on' '[[ "$(as_user xfconf-query -c xfwm4 -p /general/use_compositing)" == true ]]'
 X=0 Y=0 WIDTH=0 HEIGHT=0
 eval "$(as_user xdotool search --onlyvisible --class '^nexora-welcome$' getwindowgeometry --shell | grep -E '^(X|Y|WIDTH|HEIGHT)=[0-9]+$')"

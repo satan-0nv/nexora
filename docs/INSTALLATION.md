@@ -39,3 +39,13 @@ Les sauvegardes prennent de la place : supprimer les anciennes dans Timeshift. E
 ## Dépôt de paquets NEXORA
 
 `scripts/build-packages.sh` construit les paquets et `NEXORA_GPG_KEY=<empreinte> scripts/build-repo.sh` en fait un dépôt signé dans `out/repo`. Aucun dépôt n'est en ligne pour l'instant : il faut une clé de signature, à garder hors du dépôt git, et un hébergement public. Ensuite, sur un PC NEXORA : `nexora-repo https://adresse nexora.asc EMPREINTE`. Les signatures restent obligatoires.
+
+## Portables, mémoire et firmware
+
+- **Portable détecté** (`nexora-laptop`) : par la batterie d'abord, puis par le type de boîtier. L'installateur conseille alors de chiffrer le disque et de brancher le chargeur, et l'écran d'accueil ajoute une ligne « Ce portable ».
+- **Sur batterie** : profil économie d'énergie, y compris avec un chargeur USB-C. Sur Lite et Standard, fermer l'écran met en veille.
+- **Mémoire pleine** (Lite et Standard) : `earlyoom` ferme le plus gros programme avant que le PC se fige. Son travail non enregistré est perdu.
+- **Firmware** (Standard et Full) : `nexora-firmware` cherche les mises à jour LVFS, seulement à la demande, et demande une confirmation.
+- **Scanner** : Simple Scan sur Standard, Skanlite sur Full.
+
+Non testé sur du vrai matériel : veille à la fermeture, mise à jour d'un firmware, scanner.

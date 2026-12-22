@@ -51,6 +51,14 @@ S'il n'est pas le bon, annule et change-le d'abord dans « Langue et clavier » 
 tes mots de passe seront tapés avec lui.
 
 TEXT
+    computer="$(nexora-laptop --status || true)"
+    case "$computer" in
+        laptop-*)
+            echo "PC portable détecté. En cas de vol, seul un disque chiffré protège tes fichiers :"
+            echo "l'assistant le propose dans la partie disque (note bien le mot de passe)."
+            [[ "$computer" != laptop-battery ]] || echo "ATTENTION : branche le chargeur avant de continuer."
+            echo ;;
+    esac
     read -rp "Entrée pour continuer, Ctrl+C pour annuler. " _
 
     config="$(mktemp)"
