@@ -39,7 +39,8 @@ shot desktop
 for program in xfce4-session xfwm4 xfce4-panel xfdesktop xfsettingsd; do
     check "$program is running" 'running "$program"'
 done
-check 'the wallpaper is applied' 'as_user xfconf-query -c xfce4-desktop -lv | grep nexora-waves.jpg >/dev/null'
+check 'the wallpaper is applied' 'as_user xfconf-query -c xfce4-desktop -lv | grep nexora-green.jpg >/dev/null'
+check 'the folders are green' '[[ "$(as_user xfconf-query -c xsettings -p /Net/IconThemeName)" == NEXORA-Dark ]]'
 check 'the theme is applied' '[[ "$(as_user xfconf-query -c xsettings -p /Net/ThemeName)" == Orchis-Dark ]]'
 check 'the dock is running' 'pgrep -u tester -f docklike >/dev/null || grep -q docklike /proc/"$(pgrep -u tester -x xfce4-panel | head -n1)"/maps'
 used="$(memory)"
@@ -81,6 +82,11 @@ as_user nexora-customize >/dev/null 2>&1 &
 sleep 4; shot customize
 check 'the customization menu opens' 'running yad'
 pkill -u tester -x yad || true
+
+# Only a picture to look at: the login screen needs the display manager.
+pkill -u tester -x thunar || true; pkill -u tester -x xfce4-terminal || true
+(DISPLAY=:9 timeout 8 lightdm-gtk-greeter --test-mode >/tmp/greeter.log 2>&1 || true) &
+sleep 5; shot login; wait $! || true; head -c 400 /tmp/greeter.log
 
 panel="$(pgrep -u tester -x xfce4-panel | head -n1)"
 echo "--- session messages"; grep -iE 'critical|error|crash|segfault|restart' /tmp/session.log | sort | uniq -c | sort -rn | head -n 25 || true

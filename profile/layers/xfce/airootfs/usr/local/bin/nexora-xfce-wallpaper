@@ -4,7 +4,7 @@
 # ...), which is only known at login, so this runs from the session autostart.
 set -euo pipefail
 
-image=/usr/share/backgrounds/nexora/nexora-waves.jpg
+image=/usr/share/backgrounds/nexora/nexora-green.jpg
 marker="${XDG_CONFIG_HOME:-$HOME/.config}/nexora/wallpaper-applied"
 
 [[ -e "$marker" ]] && exit 0

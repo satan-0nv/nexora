@@ -2,7 +2,7 @@
 # NEXORA editions. Sourced by build-iso.sh and the checks; not executable.
 #
 #   lite      XFCE, one plain taskbar, no shadows or gauges: for old or small machines.
-#   standard  XFCE, modern centered taskbar with system monitor (default).
+#   standard  XFCE, modern taskbar with system monitor (default).
 #   full      KDE Plasma, floating dock, top bar and a large application set.
 #
 # Each edition is the common profile (profile/packages.x86_64, profile/airootfs)
@@ -90,4 +90,36 @@ nexora_edition_conf() {
 # Packages the installer puts on the target: everything but the installer.
 nexora_edition_target_packages() {
     nexora_edition_packages "$1" "$2" | grep -Fxv archinstall
+}
+
+# nexora_stage_icons ROOT: the Papirus icons with green folders. Only links:
+# the pictures stay in the papirus-icon-theme package.
+nexora_stage_icons() {
+    local icons="$1/usr/share/icons" shade size name sizes=(22x22 24x24 32x32 48x48 64x64)
+    local folders=(activities applications backup books cd code desktop development documents documents-open download download-open downloads
+        drag-accept favorites games git image-people important linux locked mail music music-open network notes open photo pictures
+        pictures-open print private projects public publicshare-open recent remote remote-open script sync tar templates templates-open
+        torrent unlocked video videos videos-open visiting)
+    for shade in Dark Light; do
+        for size in "${sizes[@]}"; do
+            mkdir -p "$icons/NEXORA-$shade/$size/places"
+            ln -sfn "../../../Papirus/$size/places/folder-green.svg" "$icons/NEXORA-$shade/$size/places/folder.svg"
+            ln -sfn "../../../Papirus/$size/places/folder-green.svg" "$icons/NEXORA-$shade/$size/places/inode-directory.svg"
+            ln -sfn "../../../Papirus/$size/places/folder-green-public.svg" "$icons/NEXORA-$shade/$size/places/folder-publicshare.svg"
+            for name in "${folders[@]}"; do
+                ln -sfn "../../../Papirus/$size/places/folder-green-$name.svg" "$icons/NEXORA-$shade/$size/places/folder-$name.svg"
+            done
+            for name in desktop home home-open; do
+                ln -sfn "../../../Papirus/$size/places/user-green-$name.svg" "$icons/NEXORA-$shade/$size/places/user-$name.svg"
+            done
+        done
+        {
+            printf '[Icon Theme]\nName=NEXORA %s\nComment=Papirus with green folders\nInherits=Papirus-%s,hicolor\nExample=folder\n' "$shade" "$shade"
+            printf 'Directories='; printf '%s/places,' "${sizes[@]}"; echo
+            for size in "${sizes[@]}"; do
+                printf '\n[%s/places]\nContext=Places\nSize=%s\n' "$size" "${size%x*}"
+                if [[ "$size" == 64x64 ]]; then printf 'Type=Scalable\nMinSize=64\nMaxSize=256\n'; else echo Type=Fixed; fi
+            done
+        } >"$icons/NEXORA-$shade/index.theme"
+    done
 }

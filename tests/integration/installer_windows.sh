@@ -37,7 +37,7 @@ D
 chmod +x "$NEXORA_LIB/install-disk"
 export PATH="$work/stubs:$PATH"
 
-Xvfb :7 -screen 0 1366x768x24 >/dev/null 2>&1 &
+Xvfb :7 -screen 0 1280x1024x24 >/dev/null 2>&1 &
 sleep 2; dbus-run-session xfwm4 --compositor=off >/dev/null 2>&1 &
 sleep 1
 bash "$src/profile/airootfs/usr/local/bin/nexora-install" </dev/null >"$work/out" 2>&1 &
@@ -65,7 +65,7 @@ next() {
     last="$seen" window="$id"; xdotool windowactivate --sync "$id"; sleep 0.7
     local X Y WIDTH HEIGHT
     geometry "$id"
-    check "windows: $1 fits on a small screen" "(( $Y >= 0 && $Y + $HEIGHT <= 768 ))"
+    check "windows: $1 fits on a small screen" "(( $Y >= 0 && $HEIGHT <= 660 && $WIDTH <= 1024 ))"
     import -window root "$shots/$(printf '%02d' "$number")-$1.png"
 }
 key() { xdotool key --clearmodifiers "$@"; sleep 0.3; }

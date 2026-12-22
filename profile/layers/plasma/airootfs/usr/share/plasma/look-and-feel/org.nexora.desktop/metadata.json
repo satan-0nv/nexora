@@ -7,8 +7,8 @@
             }
         ],
         "Category": "",
-        "Description": "NEXORA Full: dark theme, top bar and a floating centered dock",
-        "Description[fr]": "NEXORA Full : thème sombre, barre en haut et dock flottant centré",
+        "Description": "NEXORA Full: dark theme with green accents and one bottom taskbar",
+        "Description[fr]": "NEXORA Full : thème sombre, accents verts et une barre en bas",
         "Id": "org.nexora.desktop",
         "License": "MIT",
         "Name": "NEXORA",

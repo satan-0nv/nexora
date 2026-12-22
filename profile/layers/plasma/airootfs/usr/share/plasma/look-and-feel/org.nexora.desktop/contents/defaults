@@ -3,9 +3,10 @@ widgetStyle=Breeze
 
 [kdeglobals][General]
 ColorScheme=BreezeDark
+AccentColor=53,168,84
 
 [kdeglobals][Icons]
-Theme=Papirus-Dark
+Theme=NEXORA-Dark
 
 [plasmarc][Theme]
 name=breeze-dark

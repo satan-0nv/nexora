@@ -64,11 +64,12 @@ apply_layout() {
 }
 
 choose_layout() {
-    local rows=("$default_panel" "NEXORA (par défaut)") file choice
+    local rows=("$default_panel" "NEXORA (par défaut) : menu et icônes à gauche") file choice
     for file in "$layouts"/*.xml; do
         [[ -r "$file" ]] || continue
         case "${file##*/}" in
             classic.xml) rows+=("$file" "Classique : menu à gauche, fenêtres avec leur nom") ;;
+            centered.xml) rows+=("$file" "Centrée : menu et icônes au milieu de la barre") ;;
             dock.xml) rows+=("$file" "Dock : barre en haut et dock centré en bas") ;;
             *) rows+=("$file" "${file##*/}") ;;
         esac
@@ -117,8 +118,8 @@ while true; do
     case "$action" in
         layout) choose_layout ;;
         panel) xfce4-panel --preferences ;;
-        dark) apply_colors Orchis-Dark Papirus-Dark true ;;
-        light) apply_colors Orchis-Light Papirus-Light false ;;
+        dark) apply_colors Orchis-Dark NEXORA-Dark true ;;
+        light) apply_colors Orchis-Light NEXORA-Light false ;;
         wall) xfdesktop-settings ;;
         effects) toggle_effects ;;
         theme) xfce4-appearance-settings ;;

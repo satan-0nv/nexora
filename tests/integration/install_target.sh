@@ -134,7 +134,8 @@ if [[ "$session" == xfce ]]; then
         for plugin in $(sed -n "s/.*name=\"plugin-[0-9]*\" type=\"string\" value=\"\([a-z-]*\)\".*/\1/p" "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" /target/usr/share/nexora/layouts/*.xml 2>/dev/null | sort -u); do
             [[ -f "/target/usr/share/xfce4/panel/plugins/$plugin.desktop" ]] || { echo "missing plugin: $plugin"; missing=1; }
         done; (( missing == 0 ))'
-    check 'theme, icons and cursor exist' '[[ -d /target/usr/share/themes/Orchis-Dark/xfwm4 && -d /target/usr/share/themes/Orchis-Light/xfwm4 && -d /target/usr/share/icons/Papirus-Dark && -d /target/usr/share/icons/capitaine-cursors ]]'
+    check 'no broken folder icon' '[[ -z "$(find /target/usr/share/icons/NEXORA-* -xtype l)" ]]'
+    check 'theme, icons and cursor exist' '[[ -d /target/usr/share/themes/Orchis-Dark/xfwm4 && -d /target/usr/share/themes/Orchis-Light/xfwm4 && -e /target/usr/share/icons/NEXORA-Dark/48x48/places/folder.svg && -d /target/usr/share/icons/Papirus-Dark && -d /target/usr/share/icons/capitaine-cursors ]]'
 fi
 missing_apps=0
 while IFS='=' read -r _ app; do

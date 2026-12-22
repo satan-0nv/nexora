@@ -75,6 +75,8 @@ for layer in "${LAYERS[@]}"; do
     fi
 done
 
+nexora_stage_icons "$BUILD_PROFILE/airootfs"
+
 # Tells create-live-user which session to log into, and the user which edition
 # is running.
 mkdir -p "$BUILD_PROFILE/airootfs/etc/nexora"

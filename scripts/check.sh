@@ -59,7 +59,7 @@ fi
 "$ROOT/scripts/check-build-profile.sh"
 
 bash tests/integration/customize.sh profile/layers/xfce/airootfs/usr/local/bin/nexora-customize \
-    profile/layers/xfce-modern/airootfs/usr/share/nexora/layouts/dock.xml
+    profile/layers/xfce-modern/airootfs/usr/share/nexora/layouts/centered.xml
 
 bash tests/integration/tools.sh profile/airootfs/usr/local/bin
 bash tests/integration/installer.sh profile/airootfs/usr/local/bin

@@ -27,8 +27,8 @@ La première cible est **x86_64**. NEXORA inclut les firmwares Linux et plusieur
 | Édition | Bureau | Pour qui | RAM conseillée |
 |---|---|---|---|
 | `lite` | XFCE, une barre des tâches simple, sans effets | petits PC et anciens portables (ex. i7-5500U) | 2 à 4 Go |
-| `standard` | XFCE, barre centrée avec dock, moniteurs système et volume/média | la plupart des PC | 4 Go et plus |
-| `full` | KDE Plasma (Wayland), barre en haut, dock flottant, suite bureautique, graphisme et vidéo | PC récents (ex. i5-11400) | 8 Go et plus |
+| `standard` | XFCE, barre en bas façon Linux Mint, moniteurs système et volume/média | la plupart des PC | 4 Go et plus |
+| `full` | KDE Plasma (Wayland), barre en bas façon Linux Mint (disposition avec dock au choix), suite bureautique, graphisme et vidéo | PC récents (ex. i5-11400) | 8 Go et plus |
 
 Les quantités de RAM sont des estimations, pas des mesures. Chaque édition se construit avec `./scripts/build-iso.sh --edition lite|standard|full` ; l'ISO `standard` s'appelle `nexora-…iso`, les autres `nexora-lite-…iso` et `nexora-full-…iso`. Le workflow GitHub « Build ISO » construit les trois.
 

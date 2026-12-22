@@ -22,6 +22,8 @@ _install_edition() {
             || cp -r --no-preserve=ownership,mode "$root/profile/layers/$layer/airootfs/." "$pkgdir/"
     done < <(nexora_edition_layers "$edition")
 
+    nexora_stage_icons "$pkgdir"
+
     # Live-only files never reach an installed system.
     for path in "${NEXORA_LIVE_ONLY[@]}"; do rm -rf -- "${pkgdir:?}$path"; done
     # archinstall may already have written this one; the installer handles it.

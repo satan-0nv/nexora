@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "NEXORA Linux contributors"
+            }
+        ],
+        "Category": "",
+        "Description": "NEXORA Full: dark theme, top bar and a floating centered dock",
+        "Description[fr]": "NEXORA Full : thème sombre, barre en haut et dock flottant centré",
+        "Id": "org.nexora.dock",
+        "License": "MIT",
+        "Name": "NEXORA Dock",
+        "Version": "2.0.0"
+    }
+}

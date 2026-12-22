@@ -13,6 +13,7 @@ apply() {
 }
 
 apply plasma-apply-colorscheme BreezeDark
+apply plasma-apply-colorscheme --accent-color '#35a854'
 apply plasma-apply-desktoptheme breeze-dark
 apply plasma-apply-cursortheme capitaine-cursors
 
