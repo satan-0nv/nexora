@@ -105,13 +105,13 @@ case "$EDITION" in
         ! grep -Eq 'value="(systemload|netload)"' "$panel"
         [[ -f "$profile/airootfs/etc/firefox/policies/policies.json" ]]
         ! grep -Fxq xfce4-goodies "$profile/packages.x86_64"
-        ! grep -Fxq plasma-meta "$profile/packages.x86_64"
+        ! grep -Fxq plasma-desktop "$profile/packages.x86_64"
         ;;
     standard)
         [[ -L "$wants/lightdm.service" || -e "$wants/lightdm.service" ]]
         grep -q 'value="docklike"' "$panel"
         [[ -f "$profile/airootfs/etc/xdg/xfce4/panel/docklike.rc" ]]
-        ! grep -Fxq plasma-meta "$profile/packages.x86_64"
+        ! grep -Fxq plasma-desktop "$profile/packages.x86_64"
         ;;
     full)
         [[ -L "$wants/sddm.service" || -e "$wants/sddm.service" ]]

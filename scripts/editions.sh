@@ -58,7 +58,7 @@ nexora_edition_required_packages() {
                 lightdm xfce4-whiskermenu-plugin
             ;;
         full)
-            printf '%s\n' "${common[@]}" plasma-meta sddm dolphin konsole kate ark gwenview okular spectacle \
+            printf '%s\n' "${common[@]}" plasma-desktop plasma-workspace sddm dolphin konsole kate ark gwenview okular spectacle \
                 kcalc haruna plasma-systemmonitor libreoffice-fresh
             ;;
         *) return 1 ;;

@@ -87,6 +87,9 @@ check 'AZERTY on the console and the desktop' 'grep -qx "KEYMAP=fr-latin1" /targ
 check 'time zone and computer name' '[[ "$(readlink /target/etc/localtime)" == */Europe/Paris && "$(cat /target/etc/hostname)" == mon-pc ]]'
 check 'udev accepts the charger rule' 'in_target udevadm verify /etc/udev/rules.d/90-nexora-power.rules'
 check 'the screen lock of the live image is not installed' '! grep -rqs "Live ISO only" /target/etc/xdg'
+check 'Firefox telemetry is off' 'grep -q "\"DisableTelemetry\": true" /target/etc/firefox/policies/policies.json'
+check 'no app store' '! in_target pacman -Q discover 2>/dev/null'
+check 'the disk is trimmed every week' 'in_target systemctl is-enabled fstrim.timer >/dev/null'
 check 'Firefox is in French' 'in_target pacman -Q firefox-i18n-fr'
 check 'systemd accepts the NEXORA units' 'in_target systemd-analyze verify /etc/systemd/system/nexora-firewall.service /etc/systemd/system/nexora-auto-performance.service'
 check 'the user has the NEXORA settings' '[[ -f "$home/.config/autostart/nexora-welcome.desktop" ]]'
@@ -119,7 +122,7 @@ printf '%s\n' 1714-1764/tcp 022/tcp >/target/etc/nexora/firewall.ports
 check 'opened ports are accepted by the kernel' 'in_target /usr/local/bin/nexora-firewall apply && nft list table inet nexora | grep "1714-1764" >/dev/null && nft list table inet nexora | grep "tcp dport 22" >/dev/null'
 rm -f /target/etc/nexora/firewall.ports
 check 'user settings survive package upgrades' 'in_target pacman -Qii "nexora-desktop-$edition" | grep "/etc/sysctl.d/90-nexora.conf" >/dev/null'
-check 'the firewall can be removed\' 'in_target /usr/local/bin/nexora-firewall clear && ! nft list table inet nexora 2>/dev/null'
+check 'the firewall can be removed' 'in_target /usr/local/bin/nexora-firewall clear && ! nft list table inet nexora 2>/dev/null'
 sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /target/etc/pacman.conf
 if ! grep -q '^\[multilib\]' /target/etc/pacman.conf; then printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >>/target/etc/pacman.conf; fi
 in_target pacman -Sy
@@ -130,7 +133,7 @@ check 'every console keyboard, time zone and locale exists' '
     missing=0
     while IFS="|" read -r _ locale _ _ keymap zone _; do
         [[ -n "$(find /target/usr/share/kbd/keymaps -name "$keymap.map*")" && -s "/target/usr/share/zoneinfo/$zone" && -s "/target/usr/share/i18n/locales/$locale" ]] || { echo "missing: $locale $keymap $zone"; missing=1; }
-    done < <(bash "$src/profile/airootfs/usr/local/bin/nexora-language" --table); (( missing == 0 ))\'
+    done < <(bash "$src/profile/airootfs/usr/local/bin/nexora-language" --table); (( missing == 0 ))'
 
 (( failed == 0 )) && echo "Installation test passed ($edition)."
 exit "$failed"

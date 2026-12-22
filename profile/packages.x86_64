@@ -24,6 +24,11 @@ iwd
 bluez
 bluez-utils
 udisks2
+exfatprogs
+ntfs-3g
+unzip
+zip
+unrar
 gvfs
 gvfs-mtp
 gvfs-smb
