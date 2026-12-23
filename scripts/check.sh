@@ -33,13 +33,6 @@ check_package_lists() {
         while IFS= read -r entry; do
             grep -Fxq -- "$entry" <<<"$packages" || { echo "[$edition] required package missing: $entry" >&2; exit 1; }
         done < <(nexora_edition_required_packages "$edition")
-        # Python is an internal dependency only; it is not a user application.
-        for entry in python python-pip python-virtualenv python-pipx; do
-            if grep -Fxq -- "$entry" <<<"$packages"; then
-                echo "[$edition] Python must not be listed as a default application: $entry" >&2
-                exit 1
-            fi
-        done
         printf 'OK package list (%s): %s packages\n' "$edition" "$(wc -l <<<"$packages")"
     done
 }

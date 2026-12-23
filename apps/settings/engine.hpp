@@ -87,6 +87,9 @@ public:
     // Gives back what could not be applied.
     std::vector<std::string> load_profile(const std::string &text);
     void forget_cache();
+    void restart_panel();
+    // The whole login screen at once: one password instead of one per setting.
+    void reset_login();
 
 private:
     Desktop desktop_;

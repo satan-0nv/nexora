@@ -50,7 +50,15 @@ wait_gone() {
 apply_layout() {
     local source="$1" previous="$channels/xfce4-panel.xml"
     [[ -r "$source" ]] || { error "Disposition introuvable : $source"; return 0; }
-    xfce4-panel --quit >/dev/null 2>&1 || true
+    # Not "xfce4-panel --quit": when the panel is still starting, that command
+    # opens an error window and waits for somebody to close it.
+    local _
+    for _ in {1..25}; do
+        pgrep -u "$(id -u)" -x xfce4-panel >/dev/null 2>&1 || break
+        if gdbus call --session --timeout 3 --dest org.xfce.Panel --object-path /org/xfce/Panel \
+            --method org.xfce.Panel.Terminate false >/dev/null 2>&1; then break; fi
+        sleep 0.2
+    done
     if ! wait_gone xfce4-panel; then
         error "La barre des tâches ne s'est pas arrêtée. Rien n'a été modifié."
         return 0

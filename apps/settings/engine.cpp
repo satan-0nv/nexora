@@ -113,6 +113,15 @@ void must(const std::vector<std::string> &command)
     if (!result.ok()) throw Error(trim(result.err).empty() ? "La commande " + command[0] + " a échoué." : trim(result.err));
 }
 
+// Runs the part that changes the login screen, after the password.
+void administrator(std::vector<std::string> command, const std::string &input = "")
+{
+    command.insert(command.begin(), {"pkexec", "/usr/bin/nexora-login"});
+    const auto result = run(command, input);
+    if (result.code == 126) throw Error("Mot de passe non donné : rien n'a changé.");
+    if (!result.ok()) throw Error(trim(result.err).empty() ? "L'écran de connexion n'a pas pu être changé." : trim(result.err));
+}
+
 std::vector<fs::path> folders(const char *kind)
 {
     std::vector<fs::path> result = {fs::path(g_get_user_data_dir()) / kind, fs::path(g_get_home_dir()) / ("." + std::string(kind))};
@@ -460,6 +469,7 @@ bool Engine::ready(const Setting &setting)
     if (from.a == "bluetooth") return installed("bluetoothctl") && any_in("/sys/class/bluetooth");
     if (from.a == "layout") return installed("nexora-customize");
     if (from.a == "command") return installed(from.b);
+    if (from.a == "login") return installed("nexora-login") && installed("pkexec") && run({"nexora-login", "get", from.b}).ok();
     if (from.a == "program") return options(setting).size() > 1;
     return true;
 }
@@ -623,6 +633,7 @@ std::string Engine::special_get(const Setting &setting, const Source &from)
     if (what == "scheme") return kconf("kdeglobals", "General", "ColorScheme", found);
     if (what == "icons") return kconf("kdeglobals", "Icons", "Theme", found);
     if (what == "plasma-style") return kconf("plasmarc", "Theme", "name", found);
+    if (what == "login") return trim(run({"nexora-login", "get", from.b}).out);
     if (what == "power") return trim(run({"powerprofilesctl", "get"}).out);
     if (what == "volume" || what == "sound") {
         const auto answer = words(run({"wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"}).out);
@@ -732,13 +743,46 @@ void Engine::reset(const std::string &id)
     const auto known = changed();
     if (std::find(known.begin(), known.end(), id) == known.end()) return;
     const Setting setting = find(id);
+    const Source &from = source(setting);
+    // It knows by itself what NEXORA came with.
+    if (from.a == "login") return administrator({"reset", from.b});
     const std::string before = original(id);
     if (!before.empty()) return apply(setting, before);
-    const Source &from = source(setting);
     if (from.how != Source::How::xfconf || !bus_) return;
     if (GVariant *answer = g_dbus_connection_call_sync(bus_, "org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", "ResetProperty",
             g_variant_new("(ssb)", from.a.c_str(), path(from.a, from.b).c_str(), FALSE), nullptr, G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, nullptr)) g_variant_unref(answer);
     forget_cache();
+}
+
+void Engine::reset_login() { administrator({"reset", "all"}); }
+
+// Not with "xfce4-panel --restart": while the taskbar is itself starting, that
+// command opens a question on the screen and waits for an answer, and so did we.
+void Engine::restart_panel()
+{
+    const auto owner = [&]() -> std::string {
+        GVariant *answer = g_dbus_connection_call_sync(bus_, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner",
+            g_variant_new("(s)", "org.xfce.Panel"), G_VARIANT_TYPE("(s)"), G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, nullptr);
+        if (!answer) return "";
+        const char *name = nullptr;
+        g_variant_get(answer, "(&s)", &name);
+        const std::string copy = name;
+        g_variant_unref(answer);
+        return copy;
+    };
+    if (!bus_ || !run({"pgrep", "-u", std::to_string(getuid()), "-x", "xfce4-panel"}).ok()) return;
+    std::string old;
+    for (int tries = 0; tries < 50 && (old = owner()).empty(); tries++) g_usleep(100000);
+    if (old.empty()) return;
+    GVariant *answer = g_dbus_connection_call_sync(bus_, "org.xfce.Panel", "/org/xfce/Panel", "org.xfce.Panel", "Terminate",
+        g_variant_new("(b)", TRUE), nullptr, G_DBUS_CALL_FLAGS_NO_AUTO_START, 3000, nullptr, nullptr);
+    if (answer) g_variant_unref(answer);
+    // Come back only when the new one is there: the next change may need it.
+    for (int tries = 0; tries < 50; tries++) {
+        const std::string now = owner();
+        if (!now.empty() && now != old) break;
+        g_usleep(100000);
+    }
 }
 
 void Engine::apply(const Setting &setting, const std::string &value)
@@ -859,7 +903,7 @@ void Engine::special_set(const Setting &setting, const Source &to, const std::st
             const fs::path file = config() / "gtk-3.0" / "gtk.css";
             write(file, change_accent(read(file), lower(value)));
             // GTK reads this file when a program starts. The taskbar is always there.
-            if (run({"pgrep", "-u", std::to_string(getuid()), "-x", "xfce4-panel"}).ok()) run({"xfce4-panel", "--restart"});
+            restart_panel();
         }
         files_.clear();
     } else if (what == "wallpaper" || what == "wallpaper-style") {
@@ -901,6 +945,13 @@ void Engine::special_set(const Setting &setting, const Source &to, const std::st
     } else if (what == "scheme") must({"plasma-apply-colorscheme", value});
     else if (what == "icons") must({"/usr/lib/plasma-changeicons", value});
     else if (what == "plasma-style") must({"plasma-apply-desktoptheme", value});
+    else if (what == "login" && to.b == "wallpaper") {
+        // Read here, with the rights of the person: the other side only gets the
+        // picture itself, never a name to open.
+        std::error_code problem;
+        if (fs::file_size(value, problem) > 25 * 1024 * 1024 || problem) throw Error("Cette image est trop lourde : 25 Mo au maximum.", 2);
+        administrator({"picture"}, read(value));
+    } else if (what == "login") administrator({"set", to.b, value});
     else if (what == "power") must({"powerprofilesctl", "set", value});
     else if (what == "volume") must({"wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", value + "%"});
     else if (what == "sound") must({"wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", value == "true" ? "0" : "1"});

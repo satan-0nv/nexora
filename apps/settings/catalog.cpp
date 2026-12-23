@@ -277,6 +277,22 @@ std::vector<Setting> build()
     l.toggle("lock.on", "Demander le mot de passe au retour", "", "true", x("xfce4-screensaver", "/lock/enabled", "bool"), k("kscreenlockerrc", "Daemon", "Autolock"), "verrouiller écran");
     l.toggle("lock.sleep", "Verrouiller en sortant de veille", "", "true", x("xfce4-power-manager", "/xfce4-power-manager/lock-screen-suspend-hibernate", "bool"), k("kscreenlockerrc", "Daemon", "LockOnResume"), "mot de passe");
 
+    l.page = "login";
+    l.section = "Fond";
+    // For the whole PC: never part of somebody's saved profile.
+    const std::size_t first = l.all.size();
+    l.add("login.wallpaper", Kind::picture, "Image", "JPEG ou PNG, 25 Mo au maximum. Demande le mot de passe, comme toute cette page.", "", f("login", "wallpaper"), f("login", "wallpaper"), "fond écran connexion photo");
+    l.add("login.color", Kind::color, "Couleur unie", "À la place de l'image", "", f("login", "color"), f("login", "color"), "fond écran connexion");
+    l.section = "Présentation";
+    l.choice("login.theme", "Couleurs", "", "dark", f("login", "theme"), none, {{"dark", "Sombres"}, {"light", "Claires"}}, "connexion thème mode");
+    l.choice("login.place", "Place de la fenêtre", "", "center", f("login", "place"), none, {{"left", "À gauche"}, {"center", "Au milieu"}, {"right", "À droite"}}, "connexion position");
+    l.choice("login.bar", "Barre de l'écran de connexion", "Heure, arrêt et choix de la session", "top", f("login", "bar"), none, {{"top", "En haut"}, {"bottom", "En bas"}}, "position");
+    l.choice("login.format", "Horloge", "", "time", f("login", "format"), none, {{"time", "14:05"}, {"seconds", "14:05:30"}, {"date", "vendredi 25 décembre, 14:05"}}, "connexion heure date");
+    l.toggle("login.clock", "Montrer l'horloge", "", "true", none, f("login", "clock"), "connexion heure date");
+    l.toggle("login.photo", "Montrer la photo du compte", "", "true", f("login", "photo"), none, "connexion avatar image");
+    l.number("login.size", "Taille du texte", "", "11", f("login", "size"), f("login", "size"), 8, 20, "", "connexion police");
+    for (std::size_t i = first; i < l.all.size(); i++) l.all[i].personal = false;
+
     l.page = "access";
     l.section = "Clavier";
     l.toggle("access.sticky", "Touches rémanentes", "Maj, Ctrl et Alt restent enfoncées : une touche à la fois suffit", "false", x("accessibility", "/StickyKeys", "bool"), none, "handicap accessibilité");
@@ -295,7 +311,7 @@ const std::vector<Page> &pages()
         {"bar", "Barre et menu", "preferences-desktop"}, {"windows", "Fenêtres", "preferences-system-windows"}, {"effects", "Effets", "preferences-desktop-effects"},
         {"desktop", "Bureau et fichiers", "user-desktop"}, {"input", "Clavier et souris", "input-keyboard"}, {"network", "Réseau et Bluetooth", "network-wireless"},
         {"apps", "Applications", "applications-other"}, {"time", "Heure et langue", "preferences-system-time"}, {"security", "Sécurité", "security-high"},
-        {"access", "Accessibilité", "preferences-desktop-accessibility"}, {"update", "Mises à jour", "system-software-update"}, {"profile", "Sauvegarde des réglages", "document-save"},
+        {"login", "Écran de connexion", "system-users"}, {"access", "Accessibilité", "preferences-desktop-accessibility"}, {"update", "Mises à jour", "system-software-update"}, {"profile", "Sauvegarde des réglages", "document-save"},
         {"more", "Tous les détails", "preferences-system"}};
     return list;
 }

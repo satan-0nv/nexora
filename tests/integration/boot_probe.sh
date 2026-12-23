@@ -125,6 +125,27 @@ if id sam >/dev/null 2>&1; then
         say "settings-style $mac $code plasma=$(pgrep -u sam -xc plasmashell)"
         say settings-done
     fi
+
+    if id sam >/dev/null 2>&1; then
+        kind="$([[ "$(cat /etc/nexora/edition.conf)" == *full* ]] && echo KDE || echo XFCE)"
+        login_as_sam() { timeout 40 systemd-run --user -M sam@.host --quiet --pipe --wait --setenv=XDG_CURRENT_DESKTOP="$kind" nexora-settings "$@" 2>&1; }
+        before="$(nexora-login list | sha256sum)"
+        login_as_sam set login.color '#c03080' >/dev/null; code=$?
+        say "login-refused $code $([[ "$(nexora-login list | sha256sum)" == "$before" ]] && echo same)"
+        # Nobody can type the password in the window here: this says yes for sam.
+        printf 'polkit.addRule(function(a, s) { if (a.id == "org.nexora.login.manage" && s.user == "sam") return polkit.Result.YES; });\n' >/etc/polkit-1/rules.d/10-test.rules
+        sleep 3
+        login_as_sam set login.color '#c03080'; say "login-color $? $(login_as_sam get login.color)"
+        login_as_sam set login.size 14; say "login-size $? $(login_as_sam get login.size)"
+        systemctl restart display-manager.service; sleep 18; say login-look-color; sleep 5
+        # As root from here: the session of sam ended with its screen.
+        nexora-login picture </usr/share/backgrounds/nexora/nexora-ocean.jpg; say "login-picture $? $(stat -c '%a %U' "$(nexora-login get wallpaper)") $(cmp "$(nexora-login get wallpaper)" /usr/share/backgrounds/nexora/nexora-ocean.jpg && echo same)"
+        systemctl restart display-manager.service; sleep 18; say login-look-picture; sleep 5
+        nexora-login picture </etc/shadow; say "login-secret $?"
+        nexora-login set color '#12345'; say "login-bad $?"
+        nexora-login reset all; say "login-reset $? $([[ "$(nexora-login list | sha256sum)" == "$before" ]] && echo same) $(systemctl is-active display-manager.service)"
+        say login-done
+    fi
 fi
 
 # A program that uses more memory than it gets, in pages that compress like

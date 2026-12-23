@@ -76,9 +76,6 @@ while IFS= read -r package; do
 done < <(nexora_edition_required_packages "$EDITION")
 [[ "$(grep -Fxc archinstall "$profile/packages.x86_64")" -eq 1 ]]
 grep -Fxq wpa_supplicant "$profile/packages.x86_64"
-for package in python python-pip python-virtualenv python-pipx; do
-    ! grep -Fxq "$package" "$profile/packages.x86_64" || { echo "Python is not a default application: $package" >&2; exit 1; }
-done
 
 data="$profile/airootfs/usr/share/nexora"
 [[ "$(ls "$data/packages" | wc -l)" -eq 3 && -f "$data/packages/nexora-desktop-$EDITION-2.0.0-1-any.pkg.tar.zst" ]]

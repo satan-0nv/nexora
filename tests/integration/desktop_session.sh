@@ -106,11 +106,26 @@ as_user bash /src/tests/integration/settings.sh || failed=1
 place() { as_user nexora-settings set bar.place "$1"; sleep 2; as_user xdotool search --onlyvisible --class '^xfce4-panel$' getwindowgeometry --shell | grep -m1 '^Y='; }
 check 'the taskbar really moves to the top, and back' '[[ "$(place top)" == "Y=0" && "$(place bottom)" != "Y=0" ]]'
 for style in windows mac light nexora; do
-    check "style: $style" 'as_user nexora-settings set look.style "$style"'
+    check "style: $style" 'as_user timeout 60 nexora-settings set look.style "$style"'
     sleep 6; shot "style-$style"
     check "style: $style keeps the taskbar" 'running xfce4-panel'
 done
+# With no pause: the taskbar is still starting when the next style arrives.
+check 'styles one right after the other' 'for quick in mac windows light mac nexora; do as_user timeout 60 nexora-settings set look.style "$quick" || exit 1; done'
+sleep 5
+check 'the taskbar is there after that' 'running xfce4-panel'
 check 'back to the NEXORA look' '[[ "$(as_user nexora-settings get look.dark) $(as_user nexora-settings get look.accent)" == "true #35a854" ]]'
+
+# The login screen: root only, and every setting there reads back.
+before="$(nexora-login list)"
+for pair in color=#102030 theme=light place=left bar=bottom format=date photo=false size=15; do
+    check "login screen: $pair" 'nexora-login set "${pair%%=*}" "${pair#*=}" && [[ "$(as_user nexora-login get "${pair%%=*}")" == "${pair#*=}" ]]'
+done
+check 'login screen: not without an administrator' '! as_user nexora-login set place right'
+check 'login screen: bad values' '! nexora-login set place ../x && ! nexora-login set size 99 && ! nexora-login set nothing 1 && ! nexora-login picture </etc/passwd'
+check 'login screen: reset' 'nexora-login reset all && [[ "$(nexora-login list)" == "$before" ]]'
+as_user nexora-settings-center login >>/tmp/settings-gui.log 2>&1 &
+sleep 5; shot settings-login; pkill -u tester -f nexora-settings-center || true
 
 # Only a picture to look at: the login screen needs the display manager.
 pkill -u tester -x thunar || true; pkill -u tester -f nexora-terminal || true

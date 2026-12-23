@@ -27,6 +27,8 @@ checks = static_library('nexora-security-core', files('common/process.cpp', 'com
   include_directories: inc, dependencies: [gio, gio_unix])
 executable('nexora-security', files('security/main.cpp', 'security/watch.cpp'), include_directories: inc, link_with: checks, dependencies: [gio, gio_unix], install: true)
 
+executable('nexora-login', files('login/main.cpp', 'common/text.cpp'), include_directories: inc, dependencies: [gio, gio_unix], install: true)
+
 settings = static_library('nexora-settings-core', files('common/process.cpp', 'common/text.cpp', 'settings/engine.cpp', 'settings/catalog.cpp'),
   include_directories: inc, dependencies: [gio, gio_unix])
 executable('nexora-settings', files('settings/main.cpp'), include_directories: inc, link_with: settings, dependencies: [gio, gio_unix], install: true)
@@ -44,7 +46,7 @@ endif
 
 data = get_option('datadir')
 install_data('data/org.nexora.settings.desktop', 'data/org.nexora.security.desktop', 'data/org.nexora.vpn.desktop', 'data/org.nexora.terminal.desktop', install_dir: data / 'applications')
-install_data('data/org.nexora.security.policy', 'data/org.nexora.vpn.policy', install_dir: data / 'polkit-1' / 'actions')
+install_data('data/org.nexora.security.policy', 'data/org.nexora.vpn.policy', 'data/org.nexora.login.policy', install_dir: data / 'polkit-1' / 'actions')
 install_data('data/nexora-terminal-helper.desktop', install_dir: data / 'xfce4' / 'helpers', rename: 'nexora-terminal.desktop')
 install_data('data/org.nexora.settings.svg', 'data/org.nexora.security.svg', 'data/org.nexora.vpn.svg', 'data/org.nexora.terminal.svg', install_dir: data / 'icons' / 'hicolor' / 'scalable' / 'apps')
 install_data('data/nexora-vpn-lock.service', install_dir: 'lib' / 'systemd' / 'system')

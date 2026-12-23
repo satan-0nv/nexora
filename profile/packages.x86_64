@@ -3,9 +3,12 @@
 # scripts/editions.sh says which layers make up each edition.
 
 # Installer and base tooling
-# archinstall pulls Python in as an internal dependency; Python is not offered
-# to the user as an application.
 archinstall
+
+# Python for everybody, with pip. Arch ships 3.14 today. Its version is not
+# frozen: the system tools use the same one and must be updated together.
+python
+python-pip
 
 # Web browser (every edition)
 firefox

@@ -39,7 +39,7 @@ Choix de conception :
 
 Paquets vérifiés dans les dépôts Arch : `firefox`, `thunar`, `mousepad`, `xfce4-terminal`, `file-roller`, `ristretto`, `xfce4-screenshooter`, `evince`, `galculator`, `parole`, `pavucontrol`, `xfce4-taskmanager`, `xfce4-settings`. Evince est choisi plutôt que MuPDF pour son interface complète. Les associations de fichiers par défaut sont dans `profile/airootfs/etc/xdg/mimeapps.list`.
 
-Python reste une **dépendance interne** : `archinstall`, `firewalld` et `apparmor` en dépendent dans les dépôts Arch. Il n'est pas proposé comme application.
+Python 3.14 et `pip` sont préinstallés dans les 3 éditions. `archinstall`, `firewalld` et `apparmor` utilisent ce même Python : sa version suit donc celle d'Arch et n'est pas figée.
 
 ## Reporté volontairement
 

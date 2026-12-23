@@ -49,8 +49,12 @@ int reset(Engine &engine, const std::string &id)
         return 0;
     }
     int code = 0;
+    bool login = false;
     for (const auto &one : engine.changed()) {
-        try { engine.reset(one); } catch (const Error &error) {
+        const bool here = one.rfind("login.", 0) == 0;
+        if (here && login) continue;
+        login = login || here;
+        try { if (here) engine.reset_login(); else engine.reset(one); } catch (const Error &error) {
             std::cerr << error.what() << '\n';
             code = 1;
         }

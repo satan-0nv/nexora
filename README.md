@@ -51,7 +51,8 @@ La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 3
 - **Installateur guidé**, une question par écran : langue, clavier, compte, disque, résumé. Chiffrement complet du disque (LUKS 2) au choix.
 - **Bureau classique** : barre en bas, menu à gauche, thèmes clair et sombre, entièrement personnalisable.
 - **Mises à jour réversibles** : une sauvegarde Timeshift est faite avant chaque mise à jour.
-- **Paramètres** : une seule fenêtre pour tout régler, avec une recherche : styles complets, couleurs, barre, fenêtres, effets, polices, programmes au démarrage… Tu peux annuler, enregistrer tes réglages et les reprendre sur un autre PC : voir [docs/SETTINGS.md](docs/SETTINGS.md).
+- **Paramètres** : une seule fenêtre pour tout régler, avec une recherche : styles complets, écran de connexion, couleurs, barre, fenêtres, effets, polices, programmes au démarrage… Tu peux annuler, enregistrer tes réglages et les reprendre sur un autre PC : voir [docs/SETTINGS.md](docs/SETTINGS.md).
+- **Python 3.14** et `pip`, déjà installés.
 - **NEXORA Security** : vérifie le pare-feu, les mises à jour, les comptes, le chiffrement et les services, explique les problèmes et propose une correction. Alertes en direct sur le bureau, blocage des clés USB inconnues, antivirus à la demande et AppArmor en option : voir [docs/SECURITY.md](docs/SECURITY.md).
 - **NEXORA VPN** : importe un profil WireGuard ou OpenVPN, montre l'état réel, cherche les fuites, et peut bloquer Internet hors du VPN. Aucun serveur n'est fourni : voir [docs/VPN.md](docs/VPN.md).
 - **NEXORA Terminal** : onglets, écran partagé, recherche, cinq thèmes, avertissement avant de coller plusieurs lignes. Terminal par défaut des éditions Lite et Standard ; Konsole reste celui de Full.

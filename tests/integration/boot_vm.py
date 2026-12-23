@@ -131,6 +131,13 @@ class Machine:
         time.sleep(0.15)
 
 
+def share(picture, colour):
+    """How much of the screen has this colour, or almost."""
+    width, height, pixels = picture
+    points = range(0, width * height * 3, 3 * 37)
+    return sum(all(abs(pixels[at + c] - colour[c]) < 30 for c in range(3)) for at in points) / len(points)
+
+
 def longest_green_line(picture):
     """Width of the longest horizontal line in the green of the password box."""
     width, height, pixels = picture
@@ -354,6 +361,7 @@ if iso:
 else:
     session(machine)
     check("the AZERTY password opens the desktop", value(machine.log(), "desktop") not in ("", "0"), value(machine.log(), "desktop"))
+painted, photographed = 0, 1
 if not iso:
     usb_story(machine)
     if edition == "full":
@@ -361,6 +369,11 @@ if not iso:
             if machine.wait_for(f"PROBE {picture}", 400):
                 machine.picture(picture)
         machine.wait_for("PROBE settings-done", 120)
+    if machine.wait_for("PROBE login-look-color", 240):
+        painted = share(machine.picture("login-color"), (0xC0, 0x30, 0x80))
+    if machine.wait_for("PROBE login-look-picture", 90):
+        photographed = share(machine.picture("login-picture"), (0xC0, 0x30, 0x80))
+    machine.wait_for("PROBE login-done", 60)
 done = finish(machine, 900 if edition == "lite" else 240)
 check("the PC powers off", done)
 print(machine.log())
@@ -368,6 +381,15 @@ if not iso:
     check("security: read without a password", value(machine.log(), "security-read") == "10", value(machine.log(), "security-read"))
     check("security: no change without a password", value(machine.log(), "security-write") == "active", value(machine.log(), "security-write"))
     check_usb(machine.log())
+    log = machine.log()
+    check("login screen: no change without a password", value(log, "login-refused") == "1 same", value(log, "login-refused"))
+    check("login screen: colour from the settings", value(log, "login-color") == "0 #c03080", value(log, "login-color"))
+    check("login screen: text size", value(log, "login-size") == "0 14", value(log, "login-size"))
+    check("login screen: the colour is on the screen", painted > 0.4, f"{painted:.0%}")
+    check("login screen: a picture, readable by the login screen", value(log, "login-picture") == "0 644 root same", value(log, "login-picture"))
+    check("login screen: the colour is gone", photographed < 0.05, f"{photographed:.0%}")
+    check("login screen: a file that is not a picture is refused", value(log, "login-secret") == "2" and value(log, "login-bad") == "2")
+    check("login screen: back to the NEXORA one", value(log, "login-reset") == "0 same active", value(log, "login-reset"))
     if edition == "full":
         check("settings: every Plasma setting", value(machine.log(), "settings-code") == "0", value(machine.log(), "settings-code"))
         check("settings: the bar really moves", value(machine.log(), "settings-bar") == "top bottom", value(machine.log(), "settings-bar"))

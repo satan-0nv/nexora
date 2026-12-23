@@ -126,6 +126,8 @@ else
 fi
 check 'no app store' '! in_target pacman -Q discover 2>/dev/null'
 check 'the disk is trimmed every week' 'in_target systemctl is-enabled fstrim.timer >/dev/null'
+check 'Python and pip work' 'in_target python -c "import sys, ssl, sqlite3, venv; assert sys.version_info >= (3, 14)" && in_target pip --version'
+in_target python --version
 check 'Firefox is in French' 'in_target pacman -Q firefox-i18n-fr'
 check 'systemd accepts the NEXORA units' 'in_target systemd-analyze verify /etc/systemd/system/nexora-firewall.service /etc/systemd/system/nexora-auto-performance.service'
 check 'the user has the NEXORA settings' '[[ -f "$home/.config/autostart/nexora-welcome.desktop" ]]'

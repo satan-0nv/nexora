@@ -81,7 +81,7 @@ void reload()
 // Some changes move others: the page is only drawn again for these.
 bool wide(const std::string &id)
 {
-    return id == "look.style" || id == "look.dark" || id == "bar.layout" || id == "look.scheme" || nexora::split(id, '.').back() == "place";
+    return id == "login.wallpaper" || id == "login.color" || id == "look.style" || id == "look.dark" || id == "bar.layout" || id == "look.scheme" || nexora::split(id, '.').back() == "place";
 }
 
 void work()
@@ -241,7 +241,7 @@ GtkWidget *number_control(const Setting &setting, const std::string &value)
     return box;
 }
 
-void choose_picture(GtkButton *, gpointer)
+void choose_picture(GtkButton *button, gpointer)
 {
     GtkWidget *dialog = gtk_file_chooser_dialog_new("Choisir une image", GTK_WINDOW(app.window), GTK_FILE_CHOOSER_ACTION_OPEN, "Annuler", GTK_RESPONSE_CANCEL, "Choisir", GTK_RESPONSE_ACCEPT, nullptr);
     GtkFileFilter *filter = gtk_file_filter_new();
@@ -251,7 +251,7 @@ void choose_picture(GtkButton *, gpointer)
     if (const char *pictures = g_get_user_special_dir(G_USER_DIRECTORY_PICTURES)) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), pictures);
     if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
         char *name = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
-        if (name) change("look.wallpaper", name);
+        if (name) change(id_of(button), name);
         g_free(name);
     }
     gtk_widget_destroy(dialog);
@@ -277,8 +277,9 @@ GtkWidget *picture_control(const Setting &setting, const std::string &)
         gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
         gtk_style_context_add_class(gtk_widget_get_style_context(button), "ns-wall");
         gtk_widget_set_tooltip_text(button, fs::path(file).stem().c_str());
-        set_id(button, file);
-        g_signal_connect(button, "clicked", G_CALLBACK(+[](GtkButton *pressed, gpointer) { change("look.wallpaper", id_of(pressed)); }), nullptr);
+        set_id(button, setting.id);
+        g_object_set_data_full(G_OBJECT(button), "file", g_strdup(file.c_str()), g_free);
+        g_signal_connect(button, "clicked", G_CALLBACK(+[](GtkButton *pressed, gpointer) { change(id_of(pressed), static_cast<const char *>(g_object_get_data(G_OBJECT(pressed), "file"))); }), nullptr);
         gtk_container_add(GTK_CONTAINER(flow), button);
     }
     GtkWidget *other = gtk_button_new_with_label("Parcourir…");

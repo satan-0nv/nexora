@@ -52,7 +52,7 @@ nexora_edition_session() {
 
 # Applications every build of that edition must ship (checked before building).
 nexora_edition_required_packages() {
-    local common=(firefox archinstall)
+    local common=(firefox archinstall python python-pip)
     case "$1" in
         lite|standard)
             printf '%s\n' "${common[@]}" xfce4 thunar mousepad xfce4-terminal file-roller ristretto \
