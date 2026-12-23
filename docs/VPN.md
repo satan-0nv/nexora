@@ -4,6 +4,8 @@ NEXORA VPN connecte le PC à un serveur **que tu as déjà** : celui d'un fourni
 
 Il s'appuie sur NetworkManager, WireGuard et OpenVPN. Il n'invente aucun chiffrement.
 
+![Fenêtre NEXORA VPN : connecté, puis Internet bloqué](images/vpn.png)
+
 ## Utilisation
 
 Dans le menu, ouvre **NEXORA VPN**, puis importe le fichier donné par ton fournisseur (`.conf` pour WireGuard, `.ovpn` pour OpenVPN).

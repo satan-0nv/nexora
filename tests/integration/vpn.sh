@@ -221,6 +221,9 @@ kill $gui; head -n 5 gui.log
 
 nexora-vpn protect off >/dev/null
 for name in maison "Tout protégé" bureau; do nexora-vpn remove "$name" >/dev/null; done
-check 'removed: no key is left' '[[ -z "$(nexora-vpn list --machine)$(ls /etc/NetworkManager/system-connections | grep nexora)$(find /etc/NetworkManager/nexora-vpn -type f)" ]] && site $four && site "$six"'
+check 'removed: the list is empty' 'nexora-vpn list --machine; [[ -z "$(nexora-vpn list --machine)" ]]'
+check 'removed: no key is left' '! { ls /etc/NetworkManager/system-connections | grep nexora; find /etc/NetworkManager/nexora-vpn -type f 2>/dev/null; } | grep .'
+check 'removed: no tunnel is left' '! ip -o link | grep nxv'
+check 'removed: the network works as before' 'until_true 5 normal || { ip -4 route; ip -6 route; cat /etc/resolv.conf; false; }'
 if (( failed )); then echo "--- NetworkManager"; grep -iE "warn|error|vpn|nxv" nm.log | tail -n 40; tail -n 15 ovpn.log; fi
 exit $failed

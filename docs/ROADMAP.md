@@ -43,6 +43,13 @@
 - [x] Paquet `nexora` livré dans l'ISO et sur le système installé.
 - [ ] Vérification du système installé (pas seulement le live).
 
-## Sécurité et VPN (conception, rien d'implémenté)
+## NEXORA VPN et NEXORA Terminal
 
-Ordre prévu : durcissement de l'installation, pare-feu (firewalld/nftables), vérification AppArmor, mises à jour et signatures, services systemd minimaux, journalisation, puis Security Center, ClamAV à la demande, intégrité, USBGuard, Secure Boot/LUKS2 et Security Monitor. NEXORA VPN : NetworkManager d'abord, WireGuard, OpenVPN, puis interface, DNS et Kill Switch, avec tests de fuite réels avant toute annonce de fonctionnalité. Voir [docs/NATIVE.md](NATIVE.md).
+- [x] VPN WireGuard et OpenVPN, fenêtre, recherche de fuites, blocage hors VPN : voir [docs/VPN.md](VPN.md).
+- [x] Terminal en C++ : onglets, écran partagé, recherche, thèmes.
+- [ ] Essai du VPN sur un vrai portable : veille, changement de Wi-Fi, fournisseurs du commerce.
+- [ ] IKEv2.
+
+## Sécurité (conception, rien d'implémenté)
+
+Ordre prévu : vérification AppArmor, services systemd minimaux, journalisation, puis Security Center, ClamAV à la demande, intégrité, USBGuard, Secure Boot et Security Monitor.

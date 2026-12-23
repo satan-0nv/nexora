@@ -51,6 +51,9 @@ La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 3
 - **Installateur guidé**, une question par écran : langue, clavier, compte, disque, résumé. Chiffrement complet du disque (LUKS 2) au choix.
 - **Bureau classique** : barre en bas, menu à gauche, thèmes clair et sombre, entièrement personnalisable.
 - **Mises à jour réversibles** : une sauvegarde Timeshift est faite avant chaque mise à jour.
+- **NEXORA VPN** : importe un profil WireGuard ou OpenVPN, montre l'état réel, cherche les fuites, et peut bloquer Internet hors du VPN. Aucun serveur n'est fourni : voir [docs/VPN.md](docs/VPN.md).
+- **NEXORA Terminal** : onglets, écran partagé, recherche, cinq thèmes, avertissement avant de coller plusieurs lignes. Terminal par défaut des éditions Lite et Standard ; Konsole reste celui de Full.
+- **Dix fonds d'écran** inclus.
 - **Écran de démarrage** avec saisie du mot de passe du disque.
 - **Portables** : batterie, profils d'énergie, pavé tactile, mises à jour du firmware sur demande.
 - **Mémoire** : swap compressé, et protection contre les blocages quand la mémoire est pleine (éditions XFCE).
@@ -58,6 +61,8 @@ La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 3
 - **Pare-feu** activé par défaut, administrateur par `sudo`, compte `root` verrouillé.
 - **Aucune télémétrie** ajoutée par NEXORA, et celle de Firefox est désactivée.
 - **Outils natifs en C** (`nexora`) pour la détection du matériel et les performances : voir [docs/NATIVE.md](docs/NATIVE.md).
+
+![Huit des fonds d'écran de NEXORA](docs/images/fonds.jpg)
 
 ## Configuration requise
 
@@ -166,6 +171,7 @@ meson test -C build --print-errorlogs
 |---|---|
 | `profile/` | Fichiers et listes de paquets du système, par édition |
 | `src/`, `include/` | Outils natifs en C |
+| `apps/` | NEXORA VPN et NEXORA Terminal, en C++ |
 | `packaging/` | Recettes des paquets Arch |
 | `scripts/` | Construction des ISO, des paquets et du dépôt signé |
 | `tests/` | Tests unitaires, d'intégration et de démarrage |

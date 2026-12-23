@@ -34,7 +34,7 @@ check 'a wrong fingerprint is refused' '! bash "$tool" file:///srv/repo /srv/rep
 check 'nothing was added to pacman' '! grep -q "^\[nexora\]" /etc/pacman.conf'
 bash "$tool" file:///srv/repo /srv/repo/nexora.asc "$key"
 pacman -Sy
-check 'the repository lists the 4 packages' '[[ "$(pacman -Sl nexora | wc -l)" == 4 ]]'
+check 'the repository lists the 5 packages' '[[ "$(pacman -Sl nexora | wc -l)" == 5 ]]'
 check 'a signed package installs' 'pacman -S --noconfirm nexora && nexora version'
 pacman -R --noconfirm nexora
 rm -f /var/cache/pacman/pkg/nexora-*
