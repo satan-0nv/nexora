@@ -1,0 +1,34 @@
+name: Compare kernels
+
+# Only when the test itself changes: the result does not depend on NEXORA.
+on:
+  push:
+    paths:
+      - tests/bench/**
+      - .github/workflows/kernel-compare.yml
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: linux and linux-zen (machine ${{ matrix.machine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Measure
+        run: |
+          mkdir -p bench
+          docker run --rm --privileged -v /dev:/dev -v "$PWD:/src:ro" -v "$PWD/bench:/bench" \
+            archlinux:latest bash /src/tests/bench/kernel_vm.sh 6 /bench
+      - name: Results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kernels-${{ matrix.machine }}
+          path: bench/
