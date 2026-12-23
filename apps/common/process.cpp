@@ -4,6 +4,21 @@
 
 namespace nexora {
 
+namespace {
+
+std::string text(GBytes *bytes)
+{
+    gsize size = 0;
+    const void *data = bytes ? g_bytes_get_data(bytes, &size) : nullptr;
+    if (!data || !size) return {};
+    char *valid = g_utf8_make_valid(static_cast<const char *>(data), static_cast<gssize>(size));
+    const std::string result = valid;
+    g_free(valid);
+    return result;
+}
+
+}
+
 // Runs a program directly, without a shell in between: a file name or a VPN name
 // with quotes or ";" in it stays plain text and never becomes a command.
 Result run(const std::vector<std::string> &command, const std::string &input, const std::map<std::string, std::string> &environment)
@@ -28,17 +43,20 @@ Result run(const std::vector<std::string> &command, const std::string &input, co
         g_error_free(error);
         return result;
     }
-    char *out = nullptr, *err = nullptr;
-    if (g_subprocess_communicate_utf8(process, input.c_str(), nullptr, &out, &err, &error)) {
+    // Bytes, not text: a file name can be in any old encoding, and that must not
+    // make us lose the whole answer.
+    GBytes *given = g_bytes_new(input.data(), input.size()), *out = nullptr, *err = nullptr;
+    if (g_subprocess_communicate(process, given, nullptr, &out, &err, &error)) {
         result.code = g_subprocess_get_if_exited(process) ? g_subprocess_get_exit_status(process) : 128;
-        result.out = out ? out : "";
-        result.err = err ? err : "";
+        result.out = text(out);
+        result.err = text(err);
     } else {
         result.err = error->message;
         g_error_free(error);
     }
-    g_free(out);
-    g_free(err);
+    g_bytes_unref(given);
+    if (out) g_bytes_unref(out);
+    if (err) g_bytes_unref(err);
     g_object_unref(process);
     return result;
 }

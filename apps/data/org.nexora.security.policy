@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>NEXORA Linux</vendor>
+  <!-- "status" only reads, and takes no file name: the person in front of the PC
+       may run it without a password. Every other command asks for one. -->
+  <action id="org.nexora.security.status">
+    <description>Read the state of the protections</description>
+    <description xml:lang="fr">Lire l'état des protections</description>
+    <message>Authentication is required: read the state of the protections</message>
+    <message xml:lang="fr">Il faut s'identifier pour lire l'état des protections</message>
+    <icon_name>org.nexora.security</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-security</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">status</annotate>
+  </action>
+  <action id="org.nexora.security.firewall">
+    <description>Change the firewall</description>
+    <description xml:lang="fr">Changer le pare-feu</description>
+    <message>Authentication is required: change the firewall</message>
+    <message xml:lang="fr">Il faut s'identifier pour changer le pare-feu</message>
+    <icon_name>org.nexora.security</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-security</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">firewall</annotate>
+  </action>
+  <action id="org.nexora.security.apparmor">
+    <description>Change AppArmor</description>
+    <description xml:lang="fr">Changer AppArmor</description>
+    <message>Authentication is required: change apparmor</message>
+    <message xml:lang="fr">Il faut s'identifier pour changer AppArmor</message>
+    <icon_name>org.nexora.security</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-security</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">apparmor</annotate>
+  </action>
+  <action id="org.nexora.security.antivirus">
+    <description>Install or update the antivirus</description>
+    <description xml:lang="fr">Installer ou mettre à jour l'antivirus</description>
+    <message>Authentication is required: install or update the antivirus</message>
+    <message xml:lang="fr">Il faut s'identifier pour installer ou mettre à jour l'antivirus</message>
+    <icon_name>org.nexora.security</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-security</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">antivirus</annotate>
+  </action>
+  <action id="org.nexora.security.integrity">
+    <description>Check the system files</description>
+    <description xml:lang="fr">Vérifier les fichiers du système</description>
+    <message>Authentication is required: check the system files</message>
+    <message xml:lang="fr">Il faut s'identifier pour vérifier les fichiers du système</message>
+    <icon_name>org.nexora.security</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-security</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">integrity</annotate>
+  </action>
+</policyconfig>

@@ -2,7 +2,7 @@ name: Applications
 
 on:
   push:
-    paths: [apps/**, packaging/apps/**, tests/integration/vpn.sh, tests/integration/terminal.sh, .github/workflows/apps.yml]
+    paths: [apps/**, packaging/apps/**, tests/integration/vpn.sh, tests/integration/terminal.sh, tests/integration/security.sh, .github/workflows/apps.yml]
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [vpn-wireguard, vpn-openvpn, terminal]
+        app: [security, vpn-wireguard, vpn-openvpn, terminal]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Test in an isolated network

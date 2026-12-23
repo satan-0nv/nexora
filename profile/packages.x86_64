@@ -80,6 +80,8 @@ btop
 # NEXORA tools: dialogs, firewall, snapshots before updates
 yad
 nftables
+apparmor
+arch-audit
 timeshift
 
 # NEXORA look: fonts, icons and cursor shared by every edition

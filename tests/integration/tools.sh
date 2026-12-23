@@ -210,4 +210,18 @@ cp "$work/before/etc/mkinitcpio.conf" "$root/etc/mkinitcpio.conf"
 splash off >/dev/null
 check 'splash: off puts everything back' 'diff -r -x plymouthd.conf -x plymouth -x mkinitcpio.conf.d "$work/before" "$root" && [[ ! -e "$root/etc/mkinitcpio.conf.d/zz-nexora-splash.conf" ]]'
 
+# --- AppArmor
+armor() { NEXORA_ROOT="$root" bash "$bin/nexora-apparmor" "$@"; }
+root="$work/before"; cp -r "$root" "$work/untouched"; mkdir -p "$root/etc/apparmor.d"; touch "$root/etc/apparmor.d/openvpn"
+list=lsm=landlock,lockdown,yama,integrity,apparmor,bpf
+armor on >/dev/null; armor on >/dev/null
+check 'apparmor: GRUB, added once' 'grep -qx "GRUB_CMDLINE_LINUX_DEFAULT=\"loglevel=3 quiet $list\"" "$root/etc/default/grub" && grep -qx "GRUB_CMDLINE_LINUX=\"rd.luks.name=1=root\"" "$root/etc/default/grub"'
+check 'apparmor: the other boot loaders' 'grep -qx "options root=UUID=1 rw $list" "$root/boot/loader/entries/a.conf" && grep -qx "root=UUID=1 rw $list" "$root/etc/kernel/cmdline" && grep -qx "    cmdline: root=UUID=1 rw $list" "$root/boot/limine/limine.conf"'
+check 'apparmor: OpenVPN is only watched' '[[ -e "$root/etc/apparmor.d/force-complain/openvpn" ]]'
+armor off >/dev/null; rm -r "$root/etc/apparmor.d"
+check 'apparmor: off puts everything back' 'diff -r "$work/untouched" "$root"'
+sed -i 's/quiet/quiet lsm=yama,bpf/' "$root/etc/default/grub"; cp "$root/etc/default/grub" "$work/own"
+check 'apparmor: a list chosen by hand is kept' '! armor on 2>/dev/null && cmp "$work/own" "$root/etc/default/grub"'
+check 'apparmor: no boot menu found, nothing is claimed' '! NEXORA_ROOT="$work/none" bash "$bin/nexora-apparmor" on 2>/dev/null'
+
 exit "$failed"

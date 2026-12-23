@@ -82,6 +82,10 @@ as_user nexora-vpn-center >/dev/null 2>&1 &
 sleep 4; shot vpn
 check 'the VPN window opens' 'as_user xdotool search --onlyvisible --class "nexora-vpn-center" >/dev/null'
 pkill -u tester -f nexora-vpn-center || true
+as_user nexora-security-center >/dev/null 2>&1 &
+sleep 7; shot security
+check 'the security window opens' 'as_user xdotool search --onlyvisible --class "nexora-security-center" >/dev/null'
+pkill -u tester -f nexora-security-center || true
 as_user nexora-customize >/dev/null 2>&1 &
 sleep 4; shot customize
 check 'the customization menu opens' 'running yad'

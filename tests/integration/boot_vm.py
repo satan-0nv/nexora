@@ -270,7 +270,7 @@ def test_lock():
 
 def check_lock():
     log = lock.get("log", "")
-    print("\n".join(line for line in log.splitlines() if line.startswith("PROBE lock")))
+    print("\n".join(line for line in log.splitlines() if line.startswith(("PROBE lock", "PROBE armor", "PROBE security"))))
     closed = "page=0 name=0 ping=0"
     check("VPN lock: Internet works before", "page=1 name=1" in value(log, "lock-before"), value(log, "lock-before"))
     check("VPN lock: turned on", value(log, "lock-on") == "0", value(log, "lock-on"))
@@ -286,6 +286,14 @@ def check_lock():
         check("VPN lock: the capture sees ordinary traffic", len(before) > len(leaks), str(len(before)))
         check("VPN lock: nothing left the PC during the restart", total > 0 and not leaks, f"{total} packets, " + ", ".join(sorted(set(leaks))[:8]))
         check("VPN lock: the automatic VPN calls its server", vpn > 0, str(vpn))
+    states = {parts[0]: parts[1:] for parts in (line.split("\t") for line in lines(log, "security")) if len(parts) > 3}
+    for name in ("firewall", "updates", "packages", "accounts", "services", "logins"):
+        check(f"security on a new system: {name}", states.get(name, [""])[0] == "good", " ".join(states.get(name, ["no answer"])))
+    check("AppArmor: turned on", value(log, "armor-on") == "0", value(log, "armor-on"))
+    check("AppArmor: active after a restart", value(log, "armor ").startswith("Y"), value(log, "armor "))
+    check("AppArmor: seen by the security tool", value(log, "armor-status") == "good", value(log, "armor-status"))
+    check("AppArmor: no service fails", "PROBE armor-failed" in log and not value(log, "armor-failed"), value(log, "armor-failed"))
+    check("AppArmor: the login screen starts", value(log, "armor-screen") == "active", value(log, "armor-screen"))
     check("VPN lock: turned off", value(log, "lock-off") == "0" and lock.get("off"), value(log, "lock-off"))
 
 
@@ -303,8 +311,12 @@ if iso:
 else:
     session(machine)
     check("the AZERTY password opens the desktop", value(machine.log(), "desktop") not in ("", "0"), value(machine.log(), "desktop"))
-check("the PC powers off", finish(machine, 900 if edition == "lite" else 240))
+done = finish(machine, 900 if edition == "lite" else 240)
+check("the PC powers off", done)
 print(machine.log())
+if not iso:
+    check("security: read without a password", value(machine.log(), "security-read") == "10", value(machine.log(), "security-read"))
+    check("security: no change without a password", value(machine.log(), "security-write") == "active", value(machine.log(), "security-write"))
 
 if not iso and not encrypt:
     # Same system, with huge pages only for the programs that ask for them.

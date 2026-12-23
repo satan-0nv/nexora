@@ -44,6 +44,15 @@ fi
 say look-now
 sleep 8
 
+# The security window reads everything without a password, and changes nothing
+# without one. The question stays open on the screen: nobody answers it.
+if id sam >/dev/null 2>&1; then
+    in_session() { timeout 12 systemd-run --user -M sam@.host --quiet --pipe --wait "$@" 2>&1; }
+    say "security-read $(in_session pkexec /usr/bin/nexora-security status --machine | grep -c $'^[a-z]*\t')"
+    in_session pkexec /usr/bin/nexora-security firewall off | head -n 3
+    say "security-write $(systemctl is-active nexora-firewall.service)"
+fi
+
 # A program that uses more memory than it gets, in pages that compress like
 # ordinary data: 500 MB of real memory for 1200 MB, the rest goes to the swap.
 measure="@MEASURE@"

@@ -1,0 +1,65 @@
+# AppArmor limits what some programs can touch. The change needs a restart.
+#   nexora-apparmor on|off|status
+set -euo pipefail
+
+root=''
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then root="${NEXORA_ROOT:-}"; fi
+grub="$root/etc/default/grub"
+# The protections Arch starts anyway, plus AppArmor. A shorter list would turn
+# the others off.
+modules=lsm=landlock,lockdown,yama,integrity,apparmor,bpf
+
+case "${1:-}" in
+    status)
+        if [[ "$(cat "$root/sys/module/apparmor/parameters/enabled" 2>/dev/null)" == Y ]]; then echo "AppArmor : activé"; else echo "AppArmor : désactivé"; fi
+        exit 0 ;;
+    on|off) action="$1" ;;
+    *) echo "Usage: nexora-apparmor on|off|status" >&2; exit 2 ;;
+esac
+[[ -n "$root" ]] || (( EUID == 0 )) || exec sudo -- "$0" "$@"
+[[ ! -d /run/archiso || -n "$root" ]] || { echo "Pas depuis la clé d'essai. Installe d'abord NEXORA." >&2; exit 1; }
+
+# Every file that holds the options given to the kernel, with what comes before.
+option_files() {
+    local file
+    [[ ! -f "$grub" ]] || printf '%s\t%s\n' "$grub" '^GRUB_CMDLINE_LINUX_DEFAULT='
+    [[ ! -f "$root/etc/kernel/cmdline" ]] || printf '%s\t%s\n' "$root/etc/kernel/cmdline" '^'
+    for file in "$root"/{boot,efi,boot/efi}/loader/entries/*.conf; do
+        [[ ! -f "$file" ]] || printf '%s\t%s\n' "$file" '^options[[:space:]]'
+    done
+    find "$root/boot" -maxdepth 4 -name limine.conf -printf '%p\t^[[:space:]]*[kernel_]*cmdline:[[:space:]]\n' 2>/dev/null || true
+}
+
+mapfile -t files < <(option_files)
+(( ${#files[@]} )) || { echo "Le menu de démarrage n'est pas reconnu : rien n'a été changé." >&2; exit 1; }
+for entry in "${files[@]}"; do
+    # Somebody chose another list by hand: not ours to replace.
+    if grep -E "${entry#*$'\t'}" "${entry%%$'\t'*}" | grep -E "[\"'[:space:]]lsm=" | grep -qvF "$modules"; then
+        echo "Une autre liste « lsm= » existe déjà dans ${entry%%$'\t'*} : rien n'a été changé." >&2
+        exit 1
+    fi
+done
+
+if [[ "$action" == on && -z "$root" && ! -e /usr/lib/systemd/system/apparmor.service ]]; then
+    pacman -S --needed --noconfirm apparmor || { echo "AppArmor n'a pas pu être installé. Mets d'abord le système à jour." >&2; exit 1; }
+fi
+
+for entry in "${files[@]}"; do
+    file="${entry%%$'\t'*}" prefix="${entry#*$'\t'}"
+    sed -i -E "/$prefix/ { s/(^|[[:space:]\"'])$modules([[:space:]\"']|\$)/\1\2/g; s/[[:space:]]+([\"']?)\$/\1/ }" "$file"
+    [[ "$action" == off ]] || sed -i -E "s/($prefix.*[^\"'[:space:]])([\"']?)[[:space:]]*\$/\1 $modules\2/" "$file"
+done
+
+# The profile of OpenVPN is made for its usual folders, not for the ones where
+# NetworkManager and NEXORA keep the certificates. It only watches, for now.
+watch="$root/etc/apparmor.d/force-complain"
+if [[ "$action" == on ]]; then
+    if [[ -e "$root/etc/apparmor.d/openvpn" ]]; then mkdir -p "$watch"; ln -sfn ../openvpn "$watch/openvpn"; fi
+elif [[ -L "$watch/openvpn" ]]; then rm -- "$watch/openvpn"; fi
+
+if [[ -z "$root" ]]; then
+    if [[ "$action" == on ]]; then systemctl enable apparmor.service; else systemctl disable apparmor.service 2>/dev/null || true; fi
+    [[ ! -f /boot/grub/grub.cfg ]] || grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 \
+        || { echo "Le menu de démarrage n'a pas pu être écrit." >&2; exit 1; }
+fi
+if [[ "$action" == on ]]; then echo "AppArmor sera actif au prochain démarrage."; else echo "AppArmor sera éteint au prochain démarrage."; fi

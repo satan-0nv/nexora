@@ -27,6 +27,8 @@ if [[ ! -e "$mark" ]]; then
     nexora-vpn auto essai on
     nexora-vpn protect on; say "lock-on $?"
     touch "$mark"; sync
+    nexora-security status --machine | sed 's/^/PROBE security /'
+    nexora-security apparmor on; say "armor-on $?"
     say locked
     sleep 5
     say "lock-same-boot $(attempts)"
@@ -37,6 +39,11 @@ else
     say "lock-after-reboot $(attempts)"
     sleep 20
     nexora-vpn protect off; say "lock-off $?"
+    say "armor $(cat /sys/module/apparmor/parameters/enabled) $(grep -c '(enforce)' /sys/kernel/security/apparmor/profiles) enforced"
+    say "armor-status $(nexora-security status --machine | awk -F'\t' '$1 == "apparmor" { print $2 }')"
+    say "armor-failed $(systemctl --failed --plain --no-legend | awk '{ print $1 }' | tr '\n' ' ')"
+    say "armor-screen $(systemctl is-active display-manager.service)"
+    journalctl -b -o cat -g 'apparmor="DENIED"' | cut -c1-240 | sort | uniq -c | head -n 20 | sed 's/^/PROBE armor-denied /'
     say lock-finished
     systemctl poweroff
 fi

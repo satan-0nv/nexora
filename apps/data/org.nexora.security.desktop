@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Security
+Comment=Check the protections of this PC
+Comment[fr]=Vérifier les protections de ce PC
+Exec=nexora-security-center
+Icon=org.nexora.security
+Terminal=false
+StartupWMClass=nexora-security-center
+Categories=System;Settings;Security;
+Keywords=security;firewall;antivirus;pare-feu;sécurité;

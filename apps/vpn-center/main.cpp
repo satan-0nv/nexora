@@ -1,12 +1,14 @@
+#include "common/async.hpp"
 #include "common/text.hpp"
 
 #include <functional>
 #include <gtk/gtk.h>
-#include <memory>
 #include <string>
 #include <vector>
 
 namespace {
+
+using nexora::start;
 
 const char *const style =
     ".nx-card { border-radius: 14px; padding: 22px; background: linear-gradient(135deg, #26343a, #172126); color: #f2f7f4; }"
@@ -18,13 +20,6 @@ const char *const style =
     ".nx-list { border-radius: 10px; }"
     ".nx-list row { padding: 8px 10px; }"
     ".nx-connect { padding: 8px 26px; font-weight: 700; border-radius: 20px; }";
-
-using Done = std::function<void(int, std::string, std::string)>;
-
-struct Call {
-    GSubprocess *process;
-    Done done;
-};
 
 // What the window currently shows. "updating" is on while we move the switches
 // ourselves, so that we do not take it for a click.
@@ -38,38 +33,6 @@ struct App {
 };
 
 App app;
-
-void finished(GObject *source, GAsyncResult *result, gpointer data)
-{
-    const std::unique_ptr<Call> call(static_cast<Call *>(data));
-    char *out = nullptr, *err = nullptr;
-    GError *error = nullptr;
-    const bool good = g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), result, &out, &err, &error);
-    const int code = good && g_subprocess_get_if_exited(call->process) ? g_subprocess_get_exit_status(call->process) : 128;
-    call->done(code, out ? out : "", good ? (err ? err : "") : error->message);
-    g_clear_error(&error);
-    g_free(out);
-    g_free(err);
-    g_object_unref(call->process);
-}
-
-// The window has no rights and no VPN logic: everything goes through nexora-vpn,
-// in the background, so that it never freezes.
-void start(const std::vector<std::string> &command, const std::string &input, Done done)
-{
-    std::vector<const char *> arguments;
-    for (const auto &word : command) arguments.push_back(word.c_str());
-    arguments.push_back(nullptr);
-    GError *error = nullptr;
-    GSubprocess *process = g_subprocess_newv(arguments.data(), static_cast<GSubprocessFlags>(
-        G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE), &error);
-    if (!process) {
-        done(127, "", error->message);
-        g_error_free(error);
-        return;
-    }
-    g_subprocess_communicate_utf8_async(process, input.c_str(), nullptr, finished, new Call {process, std::move(done)});
-}
 
 std::string bytes(unsigned long long value)
 {
@@ -97,6 +60,8 @@ void set_busy(bool busy)
 
 void refresh();
 
+// The window has no rights and no VPN logic: everything goes through nexora-vpn,
+// in the background, so that it never freezes.
 void act(std::vector<std::string> command, bool administrator, const std::string &input, const std::function<bool(int, const std::string &, const std::string &)> &then = {})
 {
     if (app.busy) return;

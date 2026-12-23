@@ -1,0 +1,129 @@
+#include "security/checks.hpp"
+
+#include <iostream>
+
+using namespace nexora::security;
+
+namespace {
+
+int failed = 0;
+
+void check(const char *name, bool good)
+{
+    std::cout << (good ? "ok   " : "FAIL ") << name << '\n';
+    failed += !good;
+}
+
+bool has(const std::string &text, const char *part) { return text.find(part) != std::string::npos; }
+
+const char *const closed =
+    "table inet nexora {\n\tchain input {\n\t\ttype filter hook input priority filter; policy drop;\n"
+    "\t\tct state established,related accept\n\t\tudp sport 67 udp dport 68 accept\n\t\tip daddr 224.0.0.251 udp dport 5353 accept\n";
+
+const char *const listening =
+    "tcp   LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:((\"sshd\",pid=1,fd=3))\n"
+    "tcp   LISTEN 0      128        127.0.0.1:631       0.0.0.0:*    users:((\"cupsd\",pid=2,fd=3))\n"
+    "tcp   LISTEN 0      128            [::1]:631          [::]:*    users:((\"cupsd\",pid=2,fd=4))\n"
+    "udp   UNCONN 0      0      127.0.0.53%lo:53        0.0.0.0:*    users:((\"systemd-resolve\",pid=3,fd=4))\n"
+    "udp   UNCONN 0      0                  *:1716            *:*    users:((\"kdeconnectd\",pid=4,fd=4))\n";
+
+void firewall()
+{
+    const auto sockets = parse_sockets(listening);
+    check("sockets: all lines are read", sockets.size() == 5);
+    check("sockets: only two can be reached", sockets.size() == 5 && sockets[0].exposed && !sockets[1].exposed && !sockets[2].exposed && !sockets[3].exposed && sockets[4].exposed);
+    check("firewall: closed", check_firewall(std::string(closed) + "\t}\n}\n", sockets).level == Level::good);
+    const auto open = check_firewall(std::string(closed) + "\t\ttcp dport 22 accept\n\t\tudp dport 1714-1764 accept\n\t}\n}\n", sockets);
+    check("firewall: open ports are shown with their program", open.level == Level::info && has(open.text, "22/tcp (sshd)") && has(open.text, "1714-1764/udp (kdeconnectd)"));
+    const auto off = check_firewall("\n", sockets);
+    check("firewall: off with a reachable program is critical", off.level == Level::critical && has(off.text, "sshd (port 22)") && !has(off.text, "cupsd") && off.action == "firewall-on");
+    check("firewall: off with nothing listening", check_firewall("\n", {}).level == Level::attention);
+    check("firewall: the lock of the VPN is not a firewall", check_firewall("table inet nexora_vpn {\n chain output {\n type filter hook output priority filter; policy drop;\n", {}).level == Level::attention);
+    check("firewall: rules that accept everything do not count", check_firewall("table inet nexora {\n chain input {\n type filter hook input priority filter; policy accept;\n", {}).level == Level::attention);
+    check("firewall: unreadable is not fine", check_firewall("", {}).level == Level::unknown);
+}
+
+void updates()
+{
+    // 2026-12-23 10:54 in Paris.
+    const long long day = 86400, then = 1798019640;
+    const std::string log = "[2026-01-01T10:00:00+0100] [PACMAN] Running 'pacman -Syu'\n[2026-12-23T10:54:00+0100] [PACMAN] starting full system upgrade\n";
+    check("updates: today", check_updates(log, then + 60, true).level == Level::good && has(check_updates(log, then + 60, true).text, "aujourd'hui"));
+    check("updates: 40 days", check_updates(log, then + 40 * day, true).level == Level::attention);
+    check("updates: 100 days", check_updates(log, then + 100 * day, true).level == Level::critical);
+    check("updates: restart needed", check_updates(log, then, false).level == Level::attention);
+    check("updates: new system", has(check_updates("[2026-12-23T10:54:00+0100] [ALPM] installed\n", then + 2 * day, true).text, "installé il y a 2 jours"));
+    check("updates: no log", check_updates("", then, true).level == Level::unknown);
+    check("updates: broken log", check_updates("[garbage] starting full system upgrade\n", then, true).level == Level::unknown);
+}
+
+void packages()
+{
+    const std::string safe = "PackageRequired\nPackageTrustedOnly\nDatabaseOptional\nDatabaseTrustedOnly\n";
+    check("packages: signed", check_packages(safe, {{"core", ""}, {"extra", ""}, {"nexora", ""}}, 0).level == Level::good);
+    check("packages: no signature asked", check_packages("PackageNever\n", {{"core", ""}}, 0).level == Level::critical);
+    check("packages: one weak repository", check_packages(safe, {{"core", ""}, {"mine", "PackageOptional\n"}}, 0).level == Level::critical);
+    check("packages: other sources are named", has(check_packages(safe, {{"core", ""}, {"mine", ""}}, 2).text, "mine") && check_packages(safe, {{"core", ""}}, 2).level == Level::info);
+    check("packages: unreadable", check_packages("", {}, 0).level == Level::unknown);
+}
+
+void accounts()
+{
+    const std::string passwd = "root:x:0:0::/root:/bin/bash\nsam:x:1000:1000::/home/sam:/bin/bash\n", shadow = "root:!:1::::::\nsam:$y$abc:1::::::\nbin:!*:1::::::\n";
+    check("accounts: fine", check_accounts(passwd, shadow, "# %wheel ALL=(ALL) NOPASSWD: ALL\n%wheel ALL=(ALL) ALL\n").level == Level::good);
+    const auto empty = check_accounts(passwd, "root:!:1::::::\nsam::1::::::\n", "");
+    check("accounts: no password, and no name shown", empty.level == Level::critical && !has(empty.text, "sam"));
+    check("accounts: second root", check_accounts(passwd + "evil:x:0:0::/:/bin/sh\n", shadow, "").level == Level::critical);
+    check("accounts: sudo without password", check_accounts(passwd, shadow, "sam ALL=(ALL) NOPASSWD: ALL\n").level == Level::attention);
+    check("accounts: unreadable", check_accounts(passwd, "", "").level == Level::unknown);
+}
+
+void others()
+{
+    check("disk: encrypted", check_disk({{"/", "crypt\npart\ndisk\n"}}, true).level == Level::good);
+    check("disk: clear on a laptop", check_disk({{"/", "part\ndisk\n"}}, true).level == Level::attention);
+    check("disk: clear on a desktop", check_disk({{"/", "part\ndisk\n"}}, false).level == Level::info);
+    check("disk: clear home beside an encrypted system", has(check_disk({{"/", "crypt\npart\n"}, {"/home", "part\n"}}, true).text, "/home"));
+    check("disk: not found", check_disk({{"/", ""}}, true).level == Level::unknown && check_disk({}, true).level == Level::unknown);
+    check("apparmor: off", check_apparmor("N\n", "", 0).action == "apparmor-on" && check_apparmor("", "", 0).level == Level::info);
+    check("apparmor: on", check_apparmor("Y\n", "a (enforce)\nb (complain)\nc (unconfined)\n", 3).level == Level::good && has(check_apparmor("Y\n", "a (enforce)\n", 3).text, ": 3."));
+    check("apparmor: on but useless", check_apparmor("Y\n", "b (complain)\n", 0).level == Level::attention);
+    check("apparmor: unreadable profiles", check_apparmor("Y\n", "", 0).level == Level::unknown);
+    check("services", check_services("").level == Level::good && has(check_services("cups.service loaded failed failed CUPS\n").text, "status cups.service"));
+    std::string journal;
+    for (int i = 0; i < 12; i++) journal += "1000000.5 sudo[1]: pam_unix(sudo:auth): authentication failure; logname= uid=1000 user=motdepasse\n";
+    check("logins: many since yesterday", check_logins(journal, 1000100).level == Level::attention && has(check_logins(journal, 1000100).text, "sudo : 12"));
+    check("logins: many, but old", check_logins(journal, 1000000 + 3 * 86400).level == Level::info);
+    check("logins: names are never shown", !has(check_logins(journal, 1000100).text, "motdepasse"));
+    check("logins: none", check_logins("", 1).level == Level::good);
+    check("secure boot", check_boot(true, std::string("\6\0\0\0\1", 5)).level == Level::good && check_boot(true, std::string("\6\0\0\0\0", 5)).level == Level::info
+        && check_boot(true, "").level == Level::unknown && check_boot(false, "").level == Level::info);
+    const auto files = parse_integrity(
+        "warning: bash: /usr/bin/bash (SHA256 checksum mismatch)\nwarning: bash: /usr/bin/bash (Modification time mismatch)\nwarning: less: /usr/bin/a (b) c (Size mismatch)\n"
+        "warning: sudo: /usr/bin/sudo (Permissions mismatch)\nwarning: x: /usr/lib/x (No such file or directory)\nbackup file: pacman: /etc/pacman.conf (Size mismatch)\nwarning: y: /usr/lib/y (Modification time mismatch)\n");
+    check("integrity", files.changed == std::vector<std::string> {"/usr/bin/a (b) c", "/usr/bin/bash"} && files.rights == std::vector<std::string> {"/usr/bin/sudo"} && files.missing == std::vector<std::string> {"/usr/lib/x"});
+}
+
+void summary()
+{
+    const Check good {"a", "A", Level::good, "x", ""}, info {"b", "B", Level::info, "y\tz\nw", "go"}, unknown {"c", "C", Level::unknown, "", ""}, bad {"d", "D", Level::critical, "", ""};
+    check("summary: the worst one wins", worst({good, info}) == Level::good && worst({good, unknown}) == Level::unknown && worst({bad, unknown}) == Level::critical);
+    check("summary: nothing checked is not fine", worst({}) == Level::unknown);
+    check("summary: never promises safety", !has(headline(Level::good), "sécuri") && !has(headline(Level::good), "sûr"));
+    const auto back = from_machine(to_machine({good, info, bad}));
+    check("summary: the window reads what the tool writes", back.size() == 3 && back[1].text == "y z w" && back[1].action == "go" && back[1].level == Level::info && back[2].level == Level::critical);
+    check("summary: broken lines are left out", from_machine("a\tb\nx\tstrange\tT\tt\t\n").size() == 1 && from_machine("x\tstrange\tT\tt\t\n")[0].level == Level::unknown);
+}
+
+}
+
+int main()
+{
+    firewall();
+    updates();
+    packages();
+    accounts();
+    others();
+    summary();
+    return failed ? 1 : 0;
+}
