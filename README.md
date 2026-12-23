@@ -51,6 +51,7 @@ La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 3
 - **Installateur guidé**, une question par écran : langue, clavier, compte, disque, résumé. Chiffrement complet du disque (LUKS 2) au choix.
 - **Bureau classique** : barre en bas, menu à gauche, thèmes clair et sombre, entièrement personnalisable.
 - **Mises à jour réversibles** : une sauvegarde Timeshift est faite avant chaque mise à jour.
+- **NEXORA Security** : vérifie le pare-feu, les mises à jour, les comptes, le chiffrement et les services, explique les problèmes et propose une correction. Antivirus à la demande et AppArmor en option : voir [docs/SECURITY.md](docs/SECURITY.md).
 - **NEXORA VPN** : importe un profil WireGuard ou OpenVPN, montre l'état réel, cherche les fuites, et peut bloquer Internet hors du VPN. Aucun serveur n'est fourni : voir [docs/VPN.md](docs/VPN.md).
 - **NEXORA Terminal** : onglets, écran partagé, recherche, cinq thèmes, avertissement avant de coller plusieurs lignes. Terminal par défaut des éditions Lite et Standard ; Konsole reste celui de Full.
 - **Dix fonds d'écran** inclus.
@@ -171,7 +172,7 @@ meson test -C build --print-errorlogs
 |---|---|
 | `profile/` | Fichiers et listes de paquets du système, par édition |
 | `src/`, `include/` | Outils natifs en C |
-| `apps/` | NEXORA VPN et NEXORA Terminal, en C++ |
+| `apps/` | NEXORA Security, NEXORA VPN et NEXORA Terminal, en C++ |
 | `packaging/` | Recettes des paquets Arch |
 | `scripts/` | Construction des ISO, des paquets et du dépôt signé |
 | `tests/` | Tests unitaires, d'intégration et de démarrage |

@@ -4,3 +4,7 @@
 # These scripts have no extension: tell GitHub that they are shell.
 profile/**/usr/local/bin/* linguist-language=Shell
 profile/**/usr/local/lib/nexora/** linguist-language=Shell
+
+# The language bar of GitHub shows what gets installed, not the tests.
+tests/** linguist-vendored
+apps/tests/** linguist-vendored

@@ -50,6 +50,11 @@
 - [ ] Essai du VPN sur un vrai portable : veille, changement de Wi-Fi, fournisseurs du commerce.
 - [ ] IKEv2.
 
-## Sécurité (conception, rien d'implémenté)
+## Sécurité
 
-Ordre prévu : vérification AppArmor, services systemd minimaux, journalisation, puis Security Center, ClamAV à la demande, intégrité, USBGuard, Secure Boot et Security Monitor.
+- [x] Centre de sécurité : vérifications réelles, fenêtre, rapport : voir [docs/SECURITY.md](SECURITY.md).
+- [x] Antivirus à la demande, intégrité des fichiers du système, failles connues.
+- [x] AppArmor en option, avec retour en arrière.
+- [ ] Alertes et historique (Security Monitor).
+- [ ] USBGuard, sans risque de bloquer le clavier.
+- [ ] Secure Boot.
