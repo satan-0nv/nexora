@@ -106,9 +106,9 @@ void others()
 
 void expected_changes()
 {
-    const auto files = parse_integrity("warning: libutempter: /usr/lib/utempter/utempter (GID mismatch)\nwarning: systemd: /var/log/journal (Permissions mismatch)\n");
-    check("integrity: what every system changes is left out", files.rights.empty());
-    check("integrity: but not another change of the same file", parse_integrity("warning: libutempter: /usr/lib/utempter/utempter (SHA256 checksum mismatch)\n").changed.size() == 1);
+    const auto files = parse_integrity("warning: libvlc: /usr/lib/vlc/plugins/plugins.dat (Size mismatch)\nwarning: systemd: /var/log/journal (Permissions mismatch)\n");
+    check("integrity: what every system changes is left out", files.rights.empty() && files.changed.empty());
+    check("integrity: but not another change of the same file", parse_integrity("warning: systemd: /var/log/journal (UID mismatch)\n").rights.size() == 1);
 }
 
 void summary()

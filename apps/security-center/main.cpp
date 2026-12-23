@@ -254,13 +254,20 @@ void save_report(GtkButton *, gpointer)
     gtk_widget_destroy(dialog);
 }
 
-void tool(int column, int line, const char *text, const char *tip, GCallback action)
+void open_vpn(GtkButton *, gpointer)
+{
+    char program[] = "nexora-vpn-center";
+    char *command[] = {program, nullptr};
+    if (!g_spawn_async(nullptr, command, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, nullptr)) say("La fenêtre du VPN n'a pas pu s'ouvrir.", GTK_MESSAGE_ERROR);
+}
+
+void tool(int column, int line, const char *text, const char *tip, GCallback action, int width = 1)
 {
     GtkWidget *button = gtk_button_new_with_label(text);
     gtk_widget_set_tooltip_text(button, tip);
     gtk_widget_set_hexpand(button, TRUE);
     g_signal_connect(button, "clicked", action, nullptr);
-    gtk_grid_attach(GTK_GRID(app.tools), button, column, line, 1, 1);
+    gtk_grid_attach(GTK_GRID(app.tools), button, column, line, width, 1);
 }
 
 void activate(GtkApplication *application, gpointer)
@@ -321,6 +328,7 @@ void activate(GtkApplication *application, gpointer)
     tool(1, 1, "Vérifier les fichiers du système", "Cherche les fichiers modifiés depuis l'installation. Peut prendre quelques minutes.", G_CALLBACK(+[](GtkButton *, gpointer) { act({"integrity"}, true, "Fichiers du système"); }));
     tool(0, 2, "Ports du pare-feu", "Ouvrir ou fermer un port", G_CALLBACK(open_ports));
     tool(1, 2, "Mettre à jour l'antivirus", "Télécharge les dernières signatures", G_CALLBACK(+[](GtkButton *, gpointer) { act({"antivirus", "update"}, true, nullptr, install_antivirus); }));
+    tool(0, 3, "Ouvrir le VPN", "Importer, connecter et protéger une connexion VPN", G_CALLBACK(open_vpn), 2);
 
     GtkWidget *scroll = gtk_scrolled_window_new(nullptr, nullptr), *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);

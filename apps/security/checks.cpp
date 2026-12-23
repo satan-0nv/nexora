@@ -293,13 +293,12 @@ Check check_usb(int devices)
     return {"usb", "Appareils USB", Level::info, std::to_string(devices) + (devices > 1 ? " appareils branchés." : " appareil branché.") + " NEXORA n'en bloque aucun : ne branche pas une clé trouvée.", ""};
 }
 
-// These three change by themselves on every healthy system. Only the change that
-// we expect is left out: anything else on them is still reported.
+// These change by themselves on every healthy system. Only the change that we
+// expect is left out: anything else on them is still reported.
 static bool expected(const std::string &file, const std::string &why)
 {
     if (file == "/usr/lib/vlc/plugins/plugins.dat") return true;
-    if (file == "/var/log/journal") return starts(why, "GID") || starts(why, "Permissions");
-    return file == "/usr/lib/utempter/utempter" && starts(why, "GID");
+    return file == "/var/log/journal" && (starts(why, "GID") || starts(why, "Permissions"));
 }
 
 Integrity parse_integrity(const std::string &text)

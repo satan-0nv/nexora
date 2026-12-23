@@ -64,6 +64,13 @@ check 'integrity: one changed byte, same size and date' 'nexora-security integri
 cp -p less.copy /usr/bin/less; chmod 4755 /usr/bin/less
 check 'integrity: more rights than before' 'nexora-security integrity >rights.txt; sed -n "/droits/,/^\$/p" rights.txt | tee /dev/stderr | grep -F /usr/bin/less'
 chmod 755 /usr/bin/less
+# This one is allowed a single change of rights. More than that must be seen.
+helper=/usr/lib/utempter/utempter
+chown root:utmp $helper; chmod 2755 $helper
+check 'integrity: the usual rights of utempter' '! nexora-security integrity | grep -F $helper'
+chmod 6755 $helper
+check 'integrity: too many rights on utempter' 'nexora-security integrity >helper.txt; grep -F $helper helper.txt'
+chmod 2755 $helper
 
 mkdir -p files/sub; echo bonjour >files/fine.txt
 # Not a real virus: a sentence, and a signature that looks for it.
@@ -96,6 +103,12 @@ window="$(xdotool search --onlyvisible --class nexora-security-center | tail -n1
 eval "$(xdotool getwindowgeometry --shell "$window" | grep -E '^(X|Y)=')"
 xdotool mousemove "$((X + 26))" "$((Y + 24))" click 1
 sleep 7; import -window root "$shots/security-on.png"
+eval "$(xdotool getwindowgeometry --shell "$window" | grep -E '^(WIDTH|HEIGHT)=')"
+xdotool mousemove "$((X + WIDTH / 2))" "$((Y + HEIGHT / 2))" click --repeat 25 --delay 40 5
+sleep 1; import -window root "$shots/security-tools.png"
+xdotool mousemove "$((X + WIDTH / 2))" "$((Y + HEIGHT - 38))" click 1; sleep 4
+check 'window: the last button opens the VPN' 'xdotool search --onlyvisible --class nexora-vpn-center'
+pkill -f nexora-vpn-center
 check 'window: no error message' 'kill -0 $gui && ! grep -iE "critical|assert|segfault" gui.log'
 kill $gui; head -n 5 gui.log
 nexora-security status

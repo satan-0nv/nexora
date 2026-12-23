@@ -10,6 +10,8 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <grp.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 
@@ -196,11 +198,23 @@ void show(const char *title, const std::vector<std::string> &files)
     std::cout << '\n';
 }
 
+// Arch gives this program the group "utmp" at every start, after its package is
+// installed. Exactly these rights are normal. With any others it could give
+// away all rights, so it stays in the list.
+bool normal_utempter()
+{
+    struct stat file {};
+    const group *const utmp = getgrnam("utmp");
+    return utmp && lstat("/usr/lib/utempter/utempter", &file) == 0 && S_ISREG(file.st_mode)
+        && (file.st_mode & 07777) == 02755 && file.st_uid == 0 && file.st_gid == utmp->gr_gid;
+}
+
 int show_integrity()
 {
     const auto found = run({"pacman", "-Qkk"});
     if (found.out.empty()) throw Error("pacman n'a pas pu vérifier les fichiers.");
-    const Integrity result = parse_integrity(found.out + "\n" + found.err);
+    Integrity result = parse_integrity(found.out + "\n" + found.err);
+    if (normal_utempter()) std::erase(result.rights, "/usr/lib/utempter/utempter");
     show("Fichiers dont le contenu a changé", result.changed);
     show("Fichiers dont les droits ont changé", result.rights);
     show("Fichiers manquants", result.missing);
