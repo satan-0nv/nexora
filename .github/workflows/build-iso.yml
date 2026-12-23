@@ -39,7 +39,12 @@ jobs:
           docker run --rm --privileged -e EDITION -e NEXORA_PKGREL -v "$PWD:/src" -w /src archlinux:latest bash -euxc '
             pacman-key --init
             pacman-key --populate archlinux
-            pacman -Syu --noconfirm --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3
+            # A mirror can stall for a moment: that says nothing about the ISO.
+            for try in 1 2 3; do
+              pacman -Syu --noconfirm --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 && break
+              [ "$try" != 3 ] || exit 1
+              sleep 20
+            done
             useradd -m builder
             cp -r /src /home/builder/src
             chown -R builder: /home/builder/src
@@ -56,7 +61,12 @@ jobs:
         run: |
           mkdir -p shots
           docker run --rm --privileged -e EDITION -v "$PWD:/src:ro" -v "$PWD/shots:/shots" archlinux:latest bash -euc '
-            pacman -Syu --noconfirm --needed python qemu-system-x86 qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu edk2-ovmf >/dev/null
+            # A mirror can stall for a moment: that says nothing about the ISO.
+            for try in 1 2 3; do
+              pacman -Syu --noconfirm --needed python qemu-system-x86 qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu edk2-ovmf >/dev/null && break
+              [ "$try" != 3 ] || exit 1
+              sleep 20
+            done
             failed=0
             for firmware in bios uefi; do
               echo "== $firmware"
