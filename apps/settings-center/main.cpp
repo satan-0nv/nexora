@@ -608,7 +608,8 @@ void activate(GtkApplication *application, gpointer)
     g_signal_connect(app.bar, "response", G_CALLBACK(+[](GtkInfoBar *bar, int answer, gpointer) {
         gtk_widget_hide(GTK_WIDGET(bar));
         if (answer != 1 || app.undo_id.empty()) return;
-        const std::string id = app.undo_id, value = app.undo_value;
+        const std::string id = app.undo_id;
+        const std::string value = app.undo_value;
         change(id, value);
         // The control on the page still shows the value that was just undone.
         g_timeout_add(700, +[](gpointer) -> gboolean {

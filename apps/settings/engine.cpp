@@ -366,7 +366,7 @@ void Engine::xfconf_write(const std::string &name, const std::string &property, 
     }
     GError *error = nullptr;
     GVariant *answer = g_dbus_connection_call_sync(bus_, "org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", "SetProperty",
-        g_variant_new("(ssv)", name.c_str(), key.c_str(), value), nullptr, G_DBUS_CALL_FLAGS_NONE, 5000, &error);
+        g_variant_new("(ssv)", name.c_str(), key.c_str(), value), nullptr, G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, &error);
     if (!answer) {
         const std::string why = error->message;
         g_error_free(error);
@@ -401,7 +401,7 @@ void Engine::xfconf_set(const std::string &name, const std::string &property, co
 
 std::string Engine::kconf(const std::string &file, const std::string &group, const std::string &key, bool &found)
 {
-    for (const fs::path folder : {config(), fs::path("/etc/xdg")}) {
+    for (const fs::path &folder : {config(), fs::path("/etc/xdg")}) {
         const std::string place = (folder / file).string();
         if (!files_.count(place)) files_[place] = read(place);
         const std::string value = ini_value(files_[place], group, key, found);
@@ -425,7 +425,7 @@ std::string Engine::plasma_script(const std::string &script)
 {
     GError *error = nullptr;
     GVariant *answer = bus_ ? g_dbus_connection_call_sync(bus_, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript",
-        g_variant_new("(s)", script.c_str()), G_VARIANT_TYPE("(s)"), G_DBUS_CALL_FLAGS_NO_AUTO_START, 8000, &error) : nullptr;
+        g_variant_new("(s)", script.c_str()), G_VARIANT_TYPE("(s)"), G_DBUS_CALL_FLAGS_NO_AUTO_START, 8000, nullptr, &error) : nullptr;
     if (!answer) {
         const std::string why = error ? error->message : "pas de session";
         if (error) g_error_free(error);
