@@ -54,6 +54,7 @@ cp -- "${packages[@]}" "$staging/"
 inner=()
 for package in "${packages[@]}"; do inner+=("${staging#"$target"}/${package##*/}"); done
 in_target pacman -U --needed --noconfirm "${inner[@]}"
+in_target gtk-update-icon-cache --quiet --force --ignore-theme-index /usr/share/icons/hicolor || echo "The icon index was not refreshed." >&2
 
 # archinstall writes its own zram settings when swap is enabled there.
 if [[ ! -e "$target/etc/systemd/zram-generator.conf" ]]; then
