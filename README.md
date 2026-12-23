@@ -51,7 +51,7 @@ La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 3
 - **Installateur guidé**, une question par écran : langue, clavier, compte, disque, résumé. Chiffrement complet du disque (LUKS 2) au choix.
 - **Bureau classique** : barre en bas, menu à gauche, thèmes clair et sombre, entièrement personnalisable.
 - **Mises à jour réversibles** : une sauvegarde Timeshift est faite avant chaque mise à jour.
-- **NEXORA Security** : vérifie le pare-feu, les mises à jour, les comptes, le chiffrement et les services, explique les problèmes et propose une correction. Antivirus à la demande et AppArmor en option : voir [docs/SECURITY.md](docs/SECURITY.md).
+- **NEXORA Security** : vérifie le pare-feu, les mises à jour, les comptes, le chiffrement et les services, explique les problèmes et propose une correction. Alertes en direct sur le bureau, blocage des clés USB inconnues, antivirus à la demande et AppArmor en option : voir [docs/SECURITY.md](docs/SECURITY.md).
 - **NEXORA VPN** : importe un profil WireGuard ou OpenVPN, montre l'état réel, cherche les fuites, et peut bloquer Internet hors du VPN. Aucun serveur n'est fourni : voir [docs/VPN.md](docs/VPN.md).
 - **NEXORA Terminal** : onglets, écran partagé, recherche, cinq thèmes, avertissement avant de coller plusieurs lignes. Terminal par défaut des éditions Lite et Standard ; Konsole reste celui de Full.
 - **Dix fonds d'écran** inclus.
@@ -85,9 +85,9 @@ Version 2.0.0, images construites le 23 décembre 2026.
 
 | Édition | Fichier | Taille | SHA-256 |
 |---|---|---|---|
-| **Lite** | `nexora-lite-2.0.0-x86_64.iso` | 2.01 Go | `b7b88be23006c29089a2786b14dd597eca007ee4b4c5135b6264e55aeae40c94` |
-| **Standard** | `nexora-2.0.0-x86_64.iso` | 2.05 Go | `82881ffcd01b3d7d0566c101aed65f9b5ed435087bc772d7366f54dbcbfadb06` |
-| **Full** | `nexora-full-2.0.0-x86_64.iso` | 3.47 Go | `3ea74804e6f0ebc22bfb1e7fba9cec2dfac983f58bb2c23b7c4d207c595b28a4` |
+| **Lite** | `nexora-lite-2.0.0-x86_64.iso` | 2.01 Go | `f9a60ebf0218a420e5de5f574e49937b8bb4a27ab01cda08c36b4c99fe49e224` |
+| **Standard** | `nexora-2.0.0-x86_64.iso` | 2.05 Go | `0fc581135bf416565ed97a8222d83f440f56ac46c1232b13a6ea2ee7db8c275e` |
+| **Full** | `nexora-full-2.0.0-x86_64.iso` | 3.47 Go | `c7d14d98ad45b2fea9dc52268af206fbcbef7af4d5aee891400b9575f3abefa8` |
 <!-- iso:end -->
 
 Les ISO ne sont pas encore proposées en téléchargement public. Avant d'utiliser une image, compare sa somme avec le tableau. Si elle est différente, **n'utilise pas le fichier** : il est incomplet ou modifié.
