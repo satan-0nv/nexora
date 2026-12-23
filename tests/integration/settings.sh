@@ -41,9 +41,9 @@ nexora-settings export /tmp/mine.nexora >/dev/null
 nexora-settings import /tmp/before.nexora | head -n 12
 check 'a saved profile brings everything back' '[[ "$(now look.dark)" == true && "$(now windows.snap-width)" != 33 ]]'
 printf '# NEXORA settings 1\nlook.wallpaper\t/etc/passwd%s\nfont.main\tInter\nwindows.snap-width\t99999\nwindows.buttons\t$(reboot)\nnothing\tx\nsystem.name\tstolen\n' "'); x('" >/tmp/bad.nexora
-check 'a bad profile changes nothing' '[[ "$(nexora-settings import /tmp/bad.nexora | grep -c "^  ")" == 6 ]] && nexora-settings export /tmp/after.nexora && cmp /tmp/before.nexora /tmp/after.nexora'
-nexora-settings import /tmp/bad.nexora
-diff /tmp/before.nexora /tmp/after.nexora && echo "SETTINGS same as before"
+check 'a bad profile changes nothing' '[[ "$(nexora-settings import /tmp/bad.nexora | grep -c "^  ")" == 6 ]] && nexora-settings export /tmp/after.nexora && [[ -s /tmp/after.nexora && "$(</tmp/before.nexora)" == "$(</tmp/after.nexora)" ]]'
+# What is different, if anything: comm is always there, diff is not.
+comm -3 <(sort /tmp/before.nexora) <(sort /tmp/after.nexora)
 check 'unknown settings are refused' '! nexora-settings set nothing 1 && ! nexora-settings set look.dark maybe'
 if command -v plasma-apply-cursortheme >/dev/null; then plasma-apply-cursortheme --list-themes 2>&1 | head -n 8; grep -h -A9 "^.General" ~/.config/kdeglobals ~/.config/kdedefaults/kdeglobals | grep -E "Accent|Scheme"; fi
 exit "$failed"
