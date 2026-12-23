@@ -18,6 +18,9 @@ polkit
 
 # Network, Bluetooth and storage
 networkmanager
+networkmanager-openvpn
+openvpn
+wireguard-tools
 iwd
 bluez
 bluez-utils

@@ -169,7 +169,7 @@ std::string clean_name(const std::string &text)
         result.pop_back();
         while (!result.empty() && !g_utf8_validate(result.c_str(), -1, nullptr)) result.pop_back();
     }
-    while (!result.empty() && (result.front() == '-' || result.front() == '.')) result.erase(0, 1);
+    while (!result.empty() && (result.front() == '-' || result.front() == '.' || result.front() == ' ')) result.erase(0, 1);
     return result.empty() ? "VPN" : result;
 }
 

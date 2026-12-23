@@ -83,4 +83,17 @@ NEXORA garde le noyau d'Arch, sans version modifiée : elle reçoit ainsi les co
 
 Un seul frein a été trouvé : `zswap`, actif par défaut, compresse la mémoire avant un swap qui l'est déjà (zram). NEXORA le coupe (`/usr/lib/tmpfiles.d/nexora-memory.conf`). Mesure en machine virtuelle, un programme de 1200 Mo limité à 500 Mo de mémoire : il termine en 6 à 7 s sans `zswap` (2 essais), et il est arrêté avant la fin avec `zswap` (2 essais). La limite par programme rend ce cas plus sévère qu'un usage normal.
 
+Zen, la variante réputée « plus rapide », a été comparée au noyau d'Arch (7.3.9, même version) sur GitHub : 4 machines, 24 séries, 72 démarrages (`tests/bench/kernel_vm.sh`, `.github/workflows/kernel-compare.yml`). Arch est mesuré deux fois par série pour connaître le bruit.
+
+| Mesure | Arch | Zen |
+| --- | --- | --- |
+| Délai de réveil (p99), processeur surchargé par un autre programme | 1,42 ms | 0,82 ms |
+| Délai de réveil (p99), pendant une compilation | 1,55 ms | 0,85 ms |
+| Images en retard à 60 images/s, au pire | 0,02 % | 0 % |
+| Compilation | 2,98 s | 2,97 s |
+| Mémoire pleine | 15,17 s | 14,51 s |
+| Démarrage du noyau | 0,36 s | 0,36 s |
+
+Zen réagit plus vite quand le processeur est surchargé, mais aucune différence visible à 60 images/s n'est apparue. NEXORA garde donc le noyau d'Arch : correctifs plus rapides et modules NVIDIA déjà compilés, alors que Zen demande `dkms`. Zen reste un choix possible pour le jeu. Les vrais jeux et l'autonomie n'ont pas été mesurés.
+
 Les grandes pages (`always` ou `madvise`) ne changent pas la mémoire utilisée par le bureau Lite : 591 et 595 Mo. Le réglage d'Arch est conservé.

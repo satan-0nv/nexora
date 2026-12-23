@@ -38,7 +38,7 @@ jobs:
           docker run --rm --privileged -e EDITION -e NEXORA_PKGREL -v "$PWD:/src" -w /src archlinux:latest bash -euxc '
             pacman-key --init
             pacman-key --populate archlinux
-            pacman -Syu --noconfirm --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs
+            pacman -Syu --noconfirm --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3
             useradd -m builder
             cp -r /src /home/builder/src
             chown -R builder: /home/builder/src

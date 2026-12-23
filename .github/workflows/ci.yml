@@ -102,7 +102,7 @@ jobs:
     steps:
       - name: Install tools
         run: |
-          pacman -Syu --noconfirm --needed base-devel git meson hwdata power-profiles-daemon systemd-libs
+          pacman -Syu --noconfirm --needed base-devel git meson hwdata power-profiles-daemon systemd-libs gtk3 vte3
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build the package as an unprivileged user
         run: |

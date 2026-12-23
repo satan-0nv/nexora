@@ -221,7 +221,11 @@ std::string Pane::folder() const
 
 std::string Pane::title() const
 {
+#if VTE_CHECK_VERSION(0, 78, 0)
+    const char *text = vte_terminal_get_termprop_string(terminal_, VTE_TERMPROP_XTERM_TITLE, nullptr);
+#else
     const char *text = vte_terminal_get_window_title(terminal_);
+#endif
     return text && *text ? text : "Terminal";
 }
 

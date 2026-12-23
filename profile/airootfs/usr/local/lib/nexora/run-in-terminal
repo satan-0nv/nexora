@@ -7,4 +7,7 @@ runner='"$@"; code=$?; echo; (( code == 0 )) || echo "La commande a échoué (co
 if command -v konsole >/dev/null 2>&1; then
     exec konsole -e bash -c "$runner" nexora "$@"
 fi
+if command -v nexora-terminal >/dev/null 2>&1; then
+    exec nexora-terminal -x bash -c "$runner" nexora "$@"
+fi
 exec xfce4-terminal --disable-server -x bash -c "$runner" nexora "$@"

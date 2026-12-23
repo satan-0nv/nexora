@@ -19,8 +19,8 @@ target="$(realpath -e -- "$target")"
 list="$data/lists/$edition.list"
 [[ -s "$list" ]] || { echo "Missing package list: $list" >&2; exit 1; }
 shopt -s nullglob
-packages=("$data/packages"/nexora-[0-9]*.pkg.tar.zst "$data/packages/nexora-desktop-$edition"-[0-9]*.pkg.tar.zst)
-(( ${#packages[@]} == 2 )) || { echo "Expected 2 NEXORA packages in $data/packages, found ${#packages[@]}" >&2; exit 1; }
+packages=("$data/packages"/nexora-[0-9]*.pkg.tar.zst "$data/packages"/nexora-apps-[0-9]*.pkg.tar.zst "$data/packages/nexora-desktop-$edition"-[0-9]*.pkg.tar.zst)
+(( ${#packages[@]} == 3 )) || { echo "Expected 3 NEXORA packages in $data/packages, found ${#packages[@]}" >&2; exit 1; }
 
 in_target() { arch-chroot "$target" "$@"; }
 

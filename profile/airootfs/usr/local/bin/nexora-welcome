@@ -47,6 +47,7 @@ fi
 if command -v simple-scan >/dev/null 2>&1 || command -v skanlite >/dev/null 2>&1; then rows+=(scanner scanner "Scanner un document"); fi
 if [[ "$(nexora-laptop --status 2>/dev/null)" == laptop-* ]]; then rows+=(laptop battery "Ce portable : batterie, veille, écran"); fi
 if command -v bluetui >/dev/null 2>&1; then rows+=(bluetooth bluetooth "Bluetooth : souris, casque..."); fi
+if command -v nexora-vpn-center >/dev/null 2>&1; then rows+=(vpn org.nexora.vpn "VPN : importer, connecter, protéger"); fi
 rows+=(firewall security-high "Pare-feu : voir l'état"
        power preferences-system-power "Performances et énergie")
 
@@ -73,6 +74,7 @@ while true; do
         laptop) if command -v systemsettings >/dev/null 2>&1; then systemsettings kcm_powerdevilprofilesconfig; else xfce4-power-manager-settings; fi ;;
         firmware) "$terminal" nexora-firmware ;;
         scanner) if command -v skanlite >/dev/null 2>&1; then skanlite; else simple-scan; fi ;;
+        vpn) nexora-vpn-center ;;
         gaming) "$terminal" nexora-gaming ;;
         bluetooth) "$terminal" bluetui ;;
         firewall) "$terminal" nexora-firewall status ;;

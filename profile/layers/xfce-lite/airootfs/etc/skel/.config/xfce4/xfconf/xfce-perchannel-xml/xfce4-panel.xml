@@ -51,7 +51,7 @@
       <property name="favorites" type="array">
         <value type="string" value="firefox.desktop"/>
         <value type="string" value="thunar.desktop"/>
-        <value type="string" value="xfce4-terminal.desktop"/>
+        <value type="string" value="org.nexora.terminal.desktop"/>
         <value type="string" value="org.xfce.mousepad.desktop"/>
         <value type="string" value="nexora-performance.desktop"/>
         <value type="string" value="nexora-customize.desktop"/>

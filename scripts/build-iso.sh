@@ -76,6 +76,7 @@ for layer in "${LAYERS[@]}"; do
 done
 
 nexora_stage_icons "$BUILD_PROFILE/airootfs"
+[[ "$EDITION" != full ]] || nexora_stage_plasma_wallpapers "$BUILD_PROFILE/airootfs"
 
 # Tells create-live-user which session to log into, and the user which edition
 # is running.
@@ -86,15 +87,15 @@ nexora_edition_conf "$EDITION" > "$BUILD_PROFILE/airootfs/etc/nexora/edition.con
 PACKAGES_DIR="${NEXORA_PACKAGES_DIR:-$ROOT/out/packages}"
 shopt -s nullglob
 find_packages() {
-    nexora_packages=("$PACKAGES_DIR"/nexora-[0-9]*.pkg.tar.zst "$PACKAGES_DIR/nexora-desktop-$EDITION"-[0-9]*.pkg.tar.zst)
+    nexora_packages=("$PACKAGES_DIR"/nexora-[0-9]*.pkg.tar.zst "$PACKAGES_DIR"/nexora-apps-[0-9]*.pkg.tar.zst "$PACKAGES_DIR/nexora-desktop-$EDITION"-[0-9]*.pkg.tar.zst)
 }
 find_packages
 if (( ${#nexora_packages[@]} == 0 && ! as_root )); then
     "$ROOT/scripts/build-packages.sh"
     find_packages
 fi
-(( ${#nexora_packages[@]} == 2 )) || {
-    echo "Expected the nexora and nexora-desktop-$EDITION packages in $PACKAGES_DIR. Run scripts/build-packages.sh first." >&2
+(( ${#nexora_packages[@]} == 3 )) || {
+    echo "Expected the nexora, nexora-apps and nexora-desktop-$EDITION packages in $PACKAGES_DIR. Run scripts/build-packages.sh first." >&2
     exit 1
 }
 DATA="$BUILD_PROFILE/airootfs/usr/share/nexora"
@@ -102,7 +103,7 @@ mkdir -p "$DATA/lists" "$DATA/packages"
 nexora_edition_target_packages "$ROOT" "$EDITION" > "$DATA/lists/$EDITION.list"
 cp -- "${nexora_packages[@]}" "$DATA/packages/"
 # The native `nexora` tool also runs in the live session.
-tar -xf "${nexora_packages[0]}" -C "$BUILD_PROFILE/airootfs" usr
+for package in "${nexora_packages[@]:0:2}"; do tar -xf "$package" -C "$BUILD_PROFILE/airootfs" usr; done
 
 # Preserve current upstream releng permissions and extend them for NEXORA files.
 profiledef="$BUILD_PROFILE/profiledef.sh"
@@ -125,7 +126,7 @@ set_profile_value install_dir nexora
 grep -q '^airootfs_image_tool_options=' "$profiledef" || { echo "Could not set the image compression in $profiledef" >&2; exit 1; }
 printf "\nairootfs_image_type=squashfs\nairootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '512K')\n" >> "$profiledef"
 
-executables=(/usr/bin/nexora)
+executables=(/usr/bin/nexora /usr/bin/nexora-{vpn,vpn-center,terminal} /usr/lib/NetworkManager/dispatcher.d/90-nexora-vpn)
 while IFS= read -r path; do
     executables+=("${path#"$BUILD_PROFILE/airootfs"}")
 done < <(find "$BUILD_PROFILE/airootfs/usr/local/bin" "$BUILD_PROFILE/airootfs/usr/local/lib/nexora" -type f -name '[a-z]*' \

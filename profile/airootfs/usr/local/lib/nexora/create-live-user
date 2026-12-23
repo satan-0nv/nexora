@@ -91,6 +91,13 @@ install_checked 0440 "$etc/sudoers.d/10-nexora-live" sudoers <<RULE
 $username ALL=(ALL:ALL) NOPASSWD: ALL
 RULE
 
+mkdir -p "$etc/polkit-1/rules.d"
+install_checked 0644 "$etc/polkit-1/rules.d/10-nexora-live.rules" none <<RULE
+polkit.addRule(function(action, subject) {
+    if (subject.user == "$username" && subject.local && subject.active) return polkit.Result.YES;
+});
+RULE
+
 if [[ "$display_manager" == sddm ]]; then
     mkdir -p "$etc/sddm.conf.d"
     install_checked 0644 "$etc/sddm.conf.d/60-nexora-live-autologin.conf" none <<CONF

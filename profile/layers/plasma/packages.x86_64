@@ -64,6 +64,8 @@ flatpak
 # KDE applications
 dolphin
 konsole
+vte3
+gtk3
 kate
 ark
 gwenview

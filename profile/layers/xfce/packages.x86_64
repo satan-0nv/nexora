@@ -13,6 +13,8 @@ thunar
 thunar-archive-plugin
 mousepad
 xfce4-terminal
+vte3
+gtk3
 file-roller
 ristretto
 xfce4-screenshooter

@@ -92,6 +92,17 @@ nexora_edition_target_packages() {
     nexora_edition_packages "$1" "$2" | grep -Fxv archinstall
 }
 
+nexora_stage_plasma_wallpapers() {
+    local picture name folder
+    for picture in "$1"/usr/share/backgrounds/nexora/*.jpg; do
+        name="${picture##*/nexora-}"; name="${name%.jpg}"
+        folder="$1/usr/share/wallpapers/NEXORA-$name"
+        mkdir -p "$folder/contents/images"
+        cp -- "$picture" "$folder/contents/images/2560x1440.jpg"
+        printf '{"KPlugin":{"Id":"NEXORA-%s","Name":"NEXORA %s","License":"MIT"}}\n' "$name" "${name^}" >"$folder/metadata.json"
+    done
+}
+
 # nexora_stage_icons ROOT: the Papirus icons with green folders. Only links:
 # the pictures stay in the papirus-icon-theme package.
 nexora_stage_icons() {

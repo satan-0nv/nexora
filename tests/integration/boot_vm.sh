@@ -14,7 +14,7 @@ mkdir -p "$work" /mnt
 
 echo "::group::Packages"
 sed -i '/^NoExtract/d' /etc/pacman.conf
-pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs arch-install-scripts \
+pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 arch-install-scripts \
     cryptsetup dosfstools e2fsprogs gptfdisk perl python qemu-system-x86 qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu edk2-ovmf >/dev/null
 useradd -m builder
 cp -r "$src" /home/builder/src
@@ -24,7 +24,7 @@ source "$src/scripts/editions.sh"
 export NEXORA_DATA=/tmp/nexora-data
 mkdir -p "$NEXORA_DATA/lists" "$NEXORA_DATA/packages"
 nexora_edition_target_packages "$src" "$edition" >"$NEXORA_DATA/lists/$edition.list"
-cp /home/builder/src/out/packages/nexora-[0-9]*.pkg.tar.zst "/home/builder/src/out/packages/nexora-desktop-$edition"-*.pkg.tar.zst "$NEXORA_DATA/packages/"
+cp /home/builder/src/out/packages/nexora-{,apps-}[0-9]*.pkg.tar.zst "/home/builder/src/out/packages/nexora-desktop-$edition"-*.pkg.tar.zst "$NEXORA_DATA/packages/"
 echo "::endgroup::"
 
 echo "::group::Installation"

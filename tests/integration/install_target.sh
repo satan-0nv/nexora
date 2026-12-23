@@ -13,7 +13,7 @@ check() { if eval "$2"; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$
 failed=0
 
 echo "::group::Build the packages"
-pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs arch-install-scripts nftables gnupg
+pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 arch-install-scripts nftables gnupg
 useradd -m builder
 cp -r "$src" /home/builder/src
 chown -R builder: /home/builder/src
@@ -62,7 +62,7 @@ source "$src/scripts/editions.sh"
 export NEXORA_DATA=/tmp/nexora-data
 mkdir -p "$NEXORA_DATA/lists" "$NEXORA_DATA/packages"
 nexora_edition_target_packages "$src" "$edition" >"$NEXORA_DATA/lists/$edition.list"
-cp /home/builder/src/out/packages/nexora-[0-9]*.pkg.tar.zst "/home/builder/src/out/packages/nexora-desktop-$edition"-*.pkg.tar.zst "$NEXORA_DATA/packages/"
+cp /home/builder/src/out/packages/nexora-{,apps-}[0-9]*.pkg.tar.zst "/home/builder/src/out/packages/nexora-desktop-$edition"-*.pkg.tar.zst "$NEXORA_DATA/packages/"
 # French on a keyboard that differs from the one used so far, as a user would.
 printf '%s\n' 1 1 o Paris mon-pc | NEXORA_LANGUAGE_TOOL="$src/profile/airootfs/usr/local/bin/nexora-language" \
     bash "$src/profile/airootfs/usr/local/lib/nexora/configure-target" /target "$edition" us
@@ -73,7 +73,7 @@ in_target() { arch-chroot /target "$@"; }
 manager="$(nexora_edition_display_manager "$edition")"
 session="$(nexora_edition_session "$edition")"
 home=/target/home/tester
-check 'both NEXORA packages are installed' 'in_target pacman -Q nexora "nexora-desktop-$edition"'
+check 'the NEXORA packages are installed' 'in_target pacman -Q nexora nexora-apps "nexora-desktop-$edition"'
 check 'no dependency is missing' 'in_target pacman -Dk'
 check 'the native tool runs' 'in_target nexora version'
 check "the $manager login screen starts at boot" '[[ "$(readlink /target/etc/systemd/system/display-manager.service)" == *"/$manager.service" ]]'

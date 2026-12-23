@@ -4,7 +4,7 @@ pkgrel="${NEXORA_PKGREL:-1}"
 pkgdesc='NEXORA Linux applications: VPN manager and terminal'
 arch=('x86_64')
 url='https://github.com/satanbruleur2juif/nexora'
-license=('GPL-3.0-or-later')
+license=('MIT')
 options=('!debug')
 depends=('gtk3' 'vte3' 'pcre2' 'glib2' 'networkmanager' 'networkmanager-openvpn' 'nftables' 'iproute2' 'polkit' 'curl' 'systemd' 'sudo')
 makedepends=('meson' 'gcc' 'pkgconf')
@@ -20,4 +20,5 @@ check() {
 
 package() {
     meson install -C build --destdir "$pkgdir"
+    install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -38,7 +38,7 @@ touch "$units"/multi-user.target.wants/{sshd,iwd,systemd-networkd,ModemManager,s
 # Stand-ins for the NEXORA packages the ISO carries for the installer.
 mkdir -p "$PROJECT/out/packages" "$TEMP_ROOT/pkg/usr/bin"
 echo native > "$TEMP_ROOT/pkg/usr/bin/nexora"
-for name in nexora-2.0.0-1-x86_64 nexora-desktop-{lite,standard,full}-2.0.0-1-any; do
+for name in nexora-2.0.0-1-x86_64 nexora-apps-2.0.0-1-x86_64 nexora-desktop-{lite,standard,full}-2.0.0-1-any; do
     tar -cf "$PROJECT/out/packages/$name.pkg.tar.zst" -C "$TEMP_ROOT/pkg" usr
 done
 
@@ -82,7 +82,7 @@ for package in python python-pip python-virtualenv python-pipx; do
 done
 
 data="$profile/airootfs/usr/share/nexora"
-[[ "$(ls "$data/packages" | wc -l)" -eq 2 && -f "$data/packages/nexora-desktop-$EDITION-2.0.0-1-any.pkg.tar.zst" ]]
+[[ "$(ls "$data/packages" | wc -l)" -eq 3 && -f "$data/packages/nexora-desktop-$EDITION-2.0.0-1-any.pkg.tar.zst" ]]
 grep -Fxq firefox "$data/lists/$EDITION.list"
 ! grep -Fxq archinstall "$data/lists/$EDITION.list"
 [[ -f "$profile/airootfs/usr/bin/nexora" ]]
