@@ -288,9 +288,11 @@ Check check_boot(bool uefi, const std::string &variable)
     return check;
 }
 
-Check check_usb(int devices)
+Check check_usb(int devices, bool blocking, int refused)
 {
-    return {"usb", "Appareils USB", Level::info, std::to_string(devices) + (devices > 1 ? " appareils branchés." : " appareil branché.") + " NEXORA n'en bloque aucun : ne branche pas une clé trouvée.", ""};
+    const std::string count = std::to_string(devices) + (devices > 1 ? " appareils branchés." : " appareil branché.");
+    if (!blocking) return {"usb", "Appareils USB", Level::info, count + " Les clés inconnues ne sont pas bloquées : ne branche pas une clé trouvée.", "usb"};
+    return {"usb", "Appareils USB", Level::good, count + " Les clés inconnues sont bloquées" + (refused ? ", dont " + std::to_string(refused) + " en ce moment." : "."), "usb"};
 }
 
 // These change by themselves on every healthy system. Only the change that we

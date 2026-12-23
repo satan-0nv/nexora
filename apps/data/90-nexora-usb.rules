@@ -1,0 +1,10 @@
+# Hands new USB storage to NEXORA Security, only once somebody turned the blocking
+# on. Keyboards, mice and the rest are never sent there. "bind" is for the sticks
+# that do not say what they are: they are known by the driver they get.
+ACTION!="add|bind", GOTO="nexora_usb_end"
+SUBSYSTEM!="usb", GOTO="nexora_usb_end"
+ENV{DEVTYPE}!="usb_interface", GOTO="nexora_usb_end"
+TEST!="/etc/nexora/usb-block", GOTO="nexora_usb_end"
+ATTR{bInterfaceClass}=="08", RUN+="/usr/bin/nexora-security usb plugged %k"
+ATTR{bInterfaceClass}!="08", DRIVER=="usb-storage|uas|ums-*", RUN+="/usr/bin/nexora-security usb plugged %k"
+LABEL="nexora_usb_end"

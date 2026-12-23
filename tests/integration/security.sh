@@ -25,6 +25,15 @@ text() { nexora-security status --machine | awk -F'\t' -v id="$1" '$1 == id { pr
 check 'every point answers' '(( $(nexora-security status --machine | awk -F"\t" "NF == 5 && length(\$4)" | wc -l) == 10 ))'
 check 'the policy and the menu entry are valid' 'desktop-file-validate /usr/share/applications/org.nexora.security.desktop && python -c "import xml.dom.minidom as x; x.parse(\"/usr/share/polkit-1/actions/org.nexora.security.policy\")"'
 
+check 'the USB rule and the start of the alerts are valid' 'desktop-file-validate /etc/xdg/autostart/org.nexora.security.alerts.desktop && udevadm verify --resolve-names=never /usr/lib/udev/rules.d/90-nexora-usb.rules'
+nexora-security usb on
+check 'usb: blocking is turned on, and shown' '[[ -e /etc/nexora/usb-block && "$(level usb)" == good && "$(nexora-security usb --machine | head -n1)" == on ]]'
+check 'usb: the list is readable without root, the change is not' 'runuser -u builder -- nexora-security usb | grep "inconnues sont bloquées" && ! runuser -u builder -- nexora-security usb off </dev/null && [[ -e /etc/nexora/usb-block ]]'
+nexora-security usb off
+check 'usb: turned off' '[[ ! -e /etc/nexora/usb-block && "$(level usb)" == info ]]'
+check 'alerts: without a journal, says so' '! nexora-security alerts >none.txt 2>&1; cat none.txt; grep "Non vérifié" none.txt'
+check 'alerts: each person decides' 'runuser -u builder -- env HOME=/home/builder nexora-security alerts off && [[ -e /home/builder/.config/nexora/security-alerts-off ]] && runuser -u builder -- env HOME=/home/builder nexora-security alerts on && [[ ! -e /home/builder/.config/nexora/security-alerts-off ]]'
+
 python -m http.server 8080 --bind 0.0.0.0 >/dev/null 2>&1 & sleep 1
 nft flush ruleset
 check 'firewall off, a program can be reached: critical' '[[ "$(level firewall)" == critical && "$(text firewall)" == *"(port 8080)"* ]]'
@@ -110,6 +119,8 @@ xdotool mousemove "$((X + WIDTH / 2))" "$((Y + HEIGHT - 38))" click 1; sleep 4
 check 'window: the last button opens the VPN' 'xdotool search --onlyvisible --class nexora-vpn-center'
 pkill -f nexora-vpn-center
 check 'window: no error message' 'kill -0 $gui && ! grep -iE "critical|assert|segfault" gui.log'
+nexora-security-center --usb >>gui.log 2>&1 & sleep 9; import -window root "$shots/security-usb.png"
+check 'window: an alert opens the list of sticks' 'xdotool search --onlyvisible --name "Clés USB"'
 kill $gui; head -n 5 gui.log
 nexora-security status
 exit $failed

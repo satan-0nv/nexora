@@ -31,11 +31,40 @@ nexora-security scan ~/Téléchargements   # antivirus, ne supprime rien
 nexora-security antivirus install        # ClamAV et ses signatures, environ 400 Mo
 nexora-security firewall allow 22/tcp    # ouvre un port
 nexora-security apparmor on              # au prochain démarrage
+nexora-security usb on                   # bloque les clés USB inconnues
+nexora-security usb                      # clés branchées et autorisées
+nexora-security usb allow CLE            # autorise une clé branchée
+nexora-security alerts                   # alertes des 7 derniers jours
+nexora-security alerts off               # plus d'alertes sur le bureau
 ```
 
 - **Antivirus** : ClamAV n'est pas dans les ISO. Il s'installe sur demande, n'analyse que ce que tu choisis et ne supprime jamais rien. L'analyse demande environ 1,3 Go de mémoire libre : elle est refusée en dessous. Un virus récent peut lui échapper.
 - **Fichiers du système** : compare chaque fichier avec ce que son paquet a installé. Ces informations sont sur le PC : un pirate qui a tous les droits pourrait les changer aussi.
 - **AppArmor** : éteint par défaut. Une fois activé, il applique les profils fournis par Arch ; celui d'OpenVPN reste en observation, car il ne connaît pas les dossiers du VPN. Le menu de démarrage garde une entrée de secours sans AppArmor. Retour en arrière : `nexora-security apparmor off`.
+
+## Clés USB
+
+Éteint par défaut. Une fois allumé, NEXORA coupe la partie « stockage » de tout appareil USB inconnu dès qu'il est branché. Une règle udev appelle l'outil à ce moment-là : aucun programme ne tourne en permanence.
+
+- **Le clavier ne peut pas être bloqué** : seul le stockage est coupé. Si une clé se cache dans un clavier, les touches marchent et la clé non.
+- **Ce qui est branché au moment d'allumer le blocage reste autorisé**, et un disque en cours d'utilisation n'est jamais coupé.
+- Une clé est reconnue par son modèle et son numéro de série. Sans numéro de série, toutes les clés du même modèle passent.
+
+Limites : une clé fabriquée exprès peut copier l'identité d'une clé autorisée, ou se faire passer pour un clavier et taper des commandes ; ce blocage ne l'arrête pas. Le noyau voit la clé un court instant avant la coupure. Les téléphones et les appareils photo ne sont pas concernés.
+
+## Alertes en direct
+
+Un petit programme, sans droit particulier, attend dans la session et affiche une notification quand :
+
+- une clé USB est bloquée ;
+- 5 mots de passe sont refusés en 10 minutes, ou un compte est bloqué quelques minutes ;
+- le pare-feu s'éteint ;
+- AppArmor refuse une action (une fois par heure et par programme) ;
+- un compte ou un administrateur est ajouté.
+
+Il lit le journal du système : rien n'est envoyé, rien n'est enregistré en plus. Les noms tapés avec un mauvais mot de passe ne sont jamais affichés. Seul un administrateur (groupe `wheel`) peut lire ce journal ; pour les autres comptes, l'outil le dit.
+
+Limites : des règles de pare-feu effacées à la main ne déclenchent pas d'alerte, mais la vérification les voit. Un pirate qui a tous les droits peut couper les alertes.
 
 ## Tests
 
@@ -43,7 +72,5 @@ nexora-security apparmor on              # au prochain démarrage
 
 ## Pas encore fait
 
-- Alertes pendant l'utilisation et historique (Security Monitor).
-- Contrôle des appareils USB (USBGuard) : un mauvais réglage bloquerait le clavier.
 - Secure Boot : NEXORA ne démarre pas encore quand il est activé.
 - Essais sur de vrais PC.

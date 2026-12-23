@@ -1,8 +1,16 @@
+#include "common/text.hpp"
+#include "security/alerts.hpp"
 #include "security/checks.hpp"
+#include "security/usb.hpp"
 
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <unistd.h>
 
 using namespace nexora::security;
+namespace fs = std::filesystem;
 
 namespace {
 
@@ -122,10 +130,99 @@ void summary()
     check("summary: broken lines are left out", from_machine("a\tb\nx\tstrange\tT\tt\t\n").size() == 1 && from_machine("x\tstrange\tT\tt\t\n")[0].level == Level::unknown);
 }
 
+// A folder that looks like the kernel's list of USB devices.
+struct FakeUsb {
+    fs::path root = fs::temp_directory_path() / ("nexora-usb-" + std::to_string(getpid()));
+    UsbGuard guard {{root / "devices", root / "probe", root / "etc"}};
+
+    FakeUsb() { fs::remove_all(root); fs::create_directories(root / "devices"); }
+    ~FakeUsb() { fs::remove_all(root); }
+    void put(const std::string &name, const std::vector<std::pair<const char *, std::string>> &files)
+    {
+        fs::create_directories(root / "devices" / name);
+        for (const auto &[file, text] : files) std::ofstream(root / "devices" / name / file) << text << "\n";
+    }
+    void stick(const std::string &port, const std::string &serial, const std::string &product = "Ultra")
+    {
+        put(port, {{"idVendor", "0781"}, {"idProduct", "5581"}, {"serial", serial}, {"product", product}});
+        put(port + ":1.0", {{"bInterfaceClass", "08"}, {"authorized", "1"}});
+    }
+    std::string state(const std::string &interface)
+    {
+        std::string text;
+        std::ifstream(root / "devices" / interface / "authorized") >> text;
+        return text;
+    }
+};
+
+void usb()
+{
+    FakeUsb pc;
+    pc.put("usb1", {{"idVendor", "1d6b"}});
+    pc.stick("1-1", "OLD");
+    pc.stick("1-2", "NEW");
+    check("usb: nothing is blocked while it is off", pc.guard.plugged("1-2:1.0").empty() && pc.state("1-2:1.0") == "1");
+    fs::remove_all(pc.root / "devices" / "1-2"), fs::remove_all(pc.root / "devices" / "1-2:1.0");
+    const auto added = pc.guard.turn_on();
+    check("usb: what is plugged in stays allowed", added.size() == 1 && added[0].key == "0781:5581:OLD" && pc.guard.plugged("1-1:1.0").empty() && pc.state("1-1:1.0") == "1");
+
+    pc.stick("1-2", "NEW", "Ultra <b>\n\tusb-failed: \"x");
+    check("usb: an unknown stick is blocked", pc.guard.plugged("1-2:1.0") == "Ultra b usb-failed x" && pc.state("1-2:1.0") == "0");
+    check("usb: blocked only once", pc.guard.plugged("1-2:1.0").empty());
+    // A keyboard with a hidden stick: the keys work, the stick does not.
+    pc.put("1-3", {{"idVendor", "1234"}, {"idProduct", "0001"}});
+    pc.put("1-3:1.0", {{"bInterfaceClass", "03"}, {"authorized", "1"}});
+    pc.put("1-3:1.1", {{"bInterfaceClass", "08"}, {"authorized", "1"}});
+    check("usb: a keyboard is never blocked", pc.guard.plugged("1-3:1.0").empty() && pc.state("1-3:1.0") == "1");
+    check("usb: but the stick hidden in it is", !pc.guard.plugged("1-3:1.1").empty() && pc.state("1-3:1.1") == "0" && pc.state("1-3:1.0") == "1");
+    check("usb: strange names are refused", pc.guard.plugged("../1-1:1.0").empty() && pc.guard.plugged("1-2").empty());
+
+    pc.guard.allow("0781:5581:NEW");
+    check("usb: allowed", pc.state("1-2:1.0") == "1" && pc.guard.plugged("1-2:1.0").empty());
+    bool refused = false;
+    try { pc.guard.allow("0781:5581:NOBODY"); } catch (const nexora::Error &) { refused = true; }
+    check("usb: only a stick that is there can be allowed", refused);
+    pc.guard.forget("0781:5581:NEW");
+    check("usb: forgotten, so blocked again", pc.state("1-2:1.0") == "0");
+
+    bool on = false;
+    const auto sticks = sticks_from_machine(sticks_to_machine(pc.guard.enabled(), pc.guard.sticks()), on);
+    check("usb: the window reads what the tool writes", on && sticks.size() == 3 && std::count_if(sticks.begin(), sticks.end(), [](const Stick &stick) { return stick.blocked; }) == 2);
+    pc.guard.turn_off();
+    check("usb: off gives everything back", pc.state("1-2:1.0") == "1" && pc.state("1-3:1.1") == "1" && !pc.guard.enabled());
+}
+
+void live()
+{
+    Watcher watcher;
+    const auto see = [&](const std::string &line) { const auto alert = watcher.see(line); return alert ? alert->title + "|" + alert->text : std::string(); };
+    check("alerts: a blocked stick", has(see("1000.5 pc nexora-usb[9]: usb-blocked: SanDisk Ultra"), "SanDisk Ultra"));
+    check("alerts: the firewall", has(see("1000.5 pc nexora-firewall[9]: firewall-off"), "Pare-feu éteint"));
+    const std::string wrong = " pc sudo[9]: pam_unix(sudo:auth): authentication failure; logname= uid=1000 user=motdepasse";
+    check("alerts: one mistake is not an alert", see("1000.0" + wrong).empty() && see("1001.0" + wrong).empty());
+    const auto many = see("1002.0 pc sudo[9]: pam_unix(sudo:auth): 3 more authentication failures; user=motdepasse");
+    check("alerts: five refusals are one", has(many, "5 essais") && see("1003.0" + wrong).empty());
+    check("alerts: names are never shown", !has(many, "motdepasse"));
+    Watcher slow;
+    bool quiet = true;
+    for (int i = 0; i < 9; i++) quiet = quiet && !slow.see(std::to_string(1000 + i * 400) + ".0" + wrong);
+    check("alerts: mistakes spread over an hour stay quiet", quiet);
+    check("alerts: locked account", has(see("1010.0 pc sudo[9]: pam_faillock(sudo:auth): Consecutive login failures for user motdepasse account temporarily locked"), "Compte bloqué"));
+    const std::string denied = " pc kernel: audit: type=1400 audit(1.2:3): apparmor=\"DENIED\" operation=\"open\" class=\"file\" profile=\"ping\" name=\"/etc/shadow\" pid=1 comm=\"ping\"";
+    check("alerts: AppArmor, once per program", has(see("2000.0" + denied), "ping") && see("2001.0" + denied).empty() && !see("9000.0" + denied).empty());
+    check("alerts: a new account", has(see("3000.0 pc useradd[9]: new user: name=intrus, UID=1001, GID=1001, home=/home/intrus"), "intrus"));
+    check("alerts: a new administrator", has(see("3000.0 pc usermod[9]: add 'intrus' to group 'wheel'"), "intrus") && see("3000.0 pc usermod[9]: add 'intrus' to shadow group 'wheel'").empty()
+        && has(see("3000.0 pc gpasswd[9]: user intrus added by root to group wheel"), "intrus"));
+    check("alerts: the rest is ignored", see("").empty() && see("x").empty() && see("1 pc").empty() && see("1000.0 pc sudo[9]: session opened").empty());
+    check("alerts: the history", has(alerts_to_text({}), "Aucune alerte") && has(alerts_to_text({{"usb", Level::critical, "A", "B", 1000}}), "[Critique] A : B"));
+}
+
 }
 
 int main()
 {
+    usb();
+    live();
     firewall();
     updates();
     packages();

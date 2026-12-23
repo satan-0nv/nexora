@@ -23,9 +23,9 @@ core = static_library('nexora-vpn-core',
 
 executable('nexora-vpn', files('vpn/main.cpp'), include_directories: inc, link_with: core, dependencies: [gio, gio_unix], install: true)
 
-checks = static_library('nexora-security-core', files('common/process.cpp', 'common/text.cpp', 'security/checks.cpp'),
+checks = static_library('nexora-security-core', files('common/process.cpp', 'common/text.cpp', 'security/checks.cpp', 'security/usb.cpp', 'security/alerts.cpp'),
   include_directories: inc, dependencies: [gio, gio_unix])
-executable('nexora-security', files('security/main.cpp'), include_directories: inc, link_with: checks, dependencies: [gio, gio_unix], install: true)
+executable('nexora-security', files('security/main.cpp', 'security/watch.cpp'), include_directories: inc, link_with: checks, dependencies: [gio, gio_unix], install: true)
 
 if gtk.found() and vte.found()
   executable('nexora-security-center', files('security-center/main.cpp', 'common/async.cpp'),
@@ -42,6 +42,8 @@ install_data('data/org.nexora.security.policy', 'data/org.nexora.vpn.policy', in
 install_data('data/nexora-terminal-helper.desktop', install_dir: data / 'xfce4' / 'helpers', rename: 'nexora-terminal.desktop')
 install_data('data/org.nexora.security.svg', 'data/org.nexora.vpn.svg', 'data/org.nexora.terminal.svg', install_dir: data / 'icons' / 'hicolor' / 'scalable' / 'apps')
 install_data('data/nexora-vpn-lock.service', install_dir: 'lib' / 'systemd' / 'system')
+install_data('data/90-nexora-usb.rules', install_dir: 'lib' / 'udev' / 'rules.d')
+install_data('data/org.nexora.security.alerts.desktop', install_dir: '/etc/xdg/autostart')
 install_data('data/90-nexora-vpn', install_dir: 'lib' / 'NetworkManager' / 'dispatcher.d', install_mode: 'rwxr-xr-x')
 
 test('vpn', executable('test-vpn', files('tests/test_vpn.cpp'), include_directories: inc, link_with: core, dependencies: [gio, gio_unix]))

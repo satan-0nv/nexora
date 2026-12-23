@@ -44,6 +44,11 @@ else
     say "armor-failed $(systemctl --failed --plain --no-legend | awk '{ print $1 }' | tr '\n' ' ')"
     say "armor-screen $(systemctl is-active display-manager.service)"
     journalctl -b -o cat -g 'apparmor="DENIED"' | cut -c1-240 | sort | uniq -c | head -n 20 | sed 's/^/PROBE armor-denied /'
+    # A program that is only allowed to start: the refusal is a real one.
+    cp /usr/bin/cat /usr/local/bin/nx-cat
+    printf 'profile nx-cat /usr/local/bin/nx-cat {\n  /usr/local/bin/nx-cat mr,\n  /usr/lib/** mr,\n  /etc/ld.so.cache r,\n}\n' | apparmor_parser -r
+    nx-cat /etc/hostname; nx-cat /etc/hostname; sleep 2
+    say "armor-alert $(nexora-security alerts | grep -c 'nx-cat')"
     say lock-finished
     systemctl poweroff
 fi

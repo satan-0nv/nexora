@@ -38,7 +38,7 @@ Check check_apparmor(const std::string &enabled, const std::string &profiles, in
 Check check_services(const std::string &failed);
 Check check_logins(const std::string &journal, long long now);
 Check check_boot(bool uefi, const std::string &variable);
-Check check_usb(int devices);
+Check check_usb(int devices, bool blocking, int refused);
 
 Integrity parse_integrity(const std::string &text);
 

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA security alerts
+Name[fr]=Alertes de sécurité NEXORA
+Comment=Tells you when something touches the security of this PC
+Comment[fr]=Prévient quand quelque chose touche à la sécurité de ce PC
+Exec=/usr/bin/nexora-security alerts watch
+Icon=org.nexora.security
+NoDisplay=true

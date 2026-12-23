@@ -52,6 +52,61 @@ if id sam >/dev/null 2>&1; then
     in_session pkexec /usr/bin/nexora-security firewall off >/run/write.txt
     head -n 3 /run/write.txt; pkill -x pkexec
     say "security-write $(systemctl is-active nexora-firewall.service)"
+
+    # Listens to what is shown on the desktop of sam, as the desktop itself does.
+    systemd-run --user -M sam@.host --quiet --unit=seen dbus-monitor "interface='org.freedesktop.Notifications',member='Notify'"
+    seen() { journalctl -b -o cat _SYSTEMD_USER_UNIT=seen.service | grep -c "string \"$1\""; }
+    shown() { [[ "$(seen "$1")" != 0 ]]; }
+    disks() { ls /sys/block | grep -c '^sd'; }
+    one() { [[ "$(disks)" == 1 ]]; }
+    none() { [[ "$(disks)" == 0 ]]; }
+    stick() { nexora-security usb --machine | awk -F'\t' '/NX-0001/ { print $'"$1"' }'; }
+    refused() { [[ "$(stick 3)" == 1 ]]; }
+    as_sam() { runuser -u sam -- env HOME=/home/sam XDG_CONFIG_HOME=/home/sam/.config "$@"; }
+    say "alerts-running $(pgrep -u sam -fxc '/usr/bin/nexora-security alerts watch')"
+    say "alerts-memory $(for p in $(pgrep -u sam -f 'nexora-security alerts watch|^journalctl'); do awk '/^Pss:/ { print $2 }' "/proc/$p/smaps_rollup"; done | paste -sd+) kB"
+
+    nexora-security usb on
+    say usb-plug
+    wait_for 25 refused; wait_for 10 shown 'Clé USB bloquée'; sleep 3
+    say "usb-blocked stick=$(stick 3) disks=$(disks)"
+    say "usb-keyboard $(grep -c 'QEMU USB Keyboard' /proc/bus/input/devices)"
+    say "alerts-usb $(seen 'Clé USB bloquée')"
+    key="$(stick 1)"
+    nexora-security usb allow "$key"; wait_for 20 one; sleep 1
+    say "usb-allowed disks=$(disks) read=$(head -c 6 /dev/sd?)"
+    sleep 4; say usb-unplug; wait_for 25 none
+    say usb-again; wait_for 25 one; sleep 3
+    say "usb-back disks=$(disks)"
+    # Same event as at start-up, for a disk that the system is using.
+    mkfs.ext4 -q -F /dev/sd?; mkdir -p /run/stick; mount /dev/sd? /run/stick; touch /run/stick/file
+    nexora-security usb forget "$key"
+    udevadm trigger --action=add --settle --subsystem-match=usb; sleep 2
+    say "usb-in-use disks=$(disks) files=$(ls /run/stick | grep -c '^file$')"
+    umount /run/stick; udevadm trigger --action=add --settle --subsystem-match=usb; wait_for 10 none
+    say "usb-forgotten disks=$(disks)"
+    nexora-security usb off; wait_for 20 one
+    say "usb-off disks=$(disks)"
+
+    for _ in 1 2 3; do echo wrong | as_sam sudo -k -S true; done 2>/dev/null
+    wait_for 10 shown 'Compte bloqué quelques minutes'
+    say "alerts-locked $(seen 'Compte bloqué quelques minutes')"
+    faillock --user sam --reset
+    systemctl stop nexora-firewall.service; wait_for 10 shown 'Pare-feu éteint'
+    say "alerts-firewall $(seen 'Pare-feu éteint')"
+    systemctl start nexora-firewall.service
+    useradd invite; wait_for 10 shown 'Nouveau compte créé'
+    say "alerts-account $(seen 'Nouveau compte créé')"
+    say "alerts-history $(as_sam nexora-security alerts >/run/history; for word in 'Compte bloqué' 'Pare-feu' 'invite' 'Clé USB'; do grep -c "$word" /run/history; done | paste -sd' ')"
+    sed 's/^/HISTORY /' /run/history
+    systemctl restart nexora-firewall.service; sleep 6
+    say "alerts-restart $(seen 'Pare-feu éteint')"
+    runuser -u invite -- nexora-security alerts; say "alerts-other $?"
+    as_sam nexora-security alerts off
+    useradd second; sleep 4
+    say "alerts-silent $(( $(seen 'Nouveau compte créé') - 1 ))"
+    as_sam nexora-security alerts on
+    say alerts-done; sleep 4
 fi
 
 # A program that uses more memory than it gets, in pages that compress like

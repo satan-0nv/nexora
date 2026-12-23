@@ -1,6 +1,8 @@
 #include "common/async.hpp"
+#include "common/process.hpp"
 #include "common/text.hpp"
 #include "security/checks.hpp"
+#include "security/usb.hpp"
 
 #include <gtk/gtk.h>
 
@@ -114,11 +116,92 @@ void update_system()
     });
 }
 
+GtkWidget *plain_dialog(const char *title, const std::string &text, GtkWidget **box)
+{
+    GtkWidget *dialog = gtk_dialog_new_with_buttons(title, GTK_WINDOW(app.window), GTK_DIALOG_MODAL, "Fermer", GTK_RESPONSE_CLOSE, nullptr);
+    *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_container_set_border_width(GTK_CONTAINER(*box), 16);
+    GtkWidget *words = label(text, nullptr);
+    gtk_label_set_max_width_chars(GTK_LABEL(words), 60);
+    gtk_box_pack_start(GTK_BOX(*box), words, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), *box, TRUE, TRUE, 0);
+    return dialog;
+}
+
+void show_usb(GtkButton *, gpointer)
+{
+    if (app.busy) return;
+    bool on = false;
+    // Only reads a few small files: quick enough to wait for.
+    const auto sticks = nexora::security::sticks_from_machine(nexora::run({"/usr/bin/nexora-security", "usb", "--machine"}).out, on);
+    GtkWidget *box = nullptr;
+    GtkWidget *dialog = plain_dialog("Clés USB", on
+        ? "Les clés et les disques USB inconnus sont bloqués dès qu'on les branche. Claviers, souris et téléphones ne sont pas concernés."
+        : "Tu peux bloquer les clés et les disques USB que tu n'as pas autorisés. Ceux qui sont branchés maintenant resteront autorisés. Claviers, souris et téléphones ne sont pas concernés.", &box);
+    gtk_dialog_add_button(GTK_DIALOG(dialog), on ? "Ne plus bloquer" : "Bloquer les clés inconnues", 1);
+
+    GtkWidget *list = gtk_list_box_new();
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
+    gtk_style_context_add_class(gtk_widget_get_style_context(list), "nx-list");
+    gtk_style_context_add_class(gtk_widget_get_style_context(list), "frame");
+    for (std::size_t i = 0; i < sticks.size(); i++) {
+        const auto &stick = sticks[i];
+        GtkWidget *line = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *names = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+        gtk_box_pack_start(GTK_BOX(names), label(stick.name, "nx-name"), FALSE, FALSE, 0);
+        const std::string about = stick.blocked ? "Bloquée" : stick.allowed ? "Autorisée" : "Branchée, pas dans la liste";
+        gtk_box_pack_start(GTK_BOX(names), label(about + (stick.plugged ? "" : ", pas branchée") + "\n" + stick.key, "dim-label"), FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(line), names, TRUE, TRUE, 0);
+        // Even numbers allow a stick, odd numbers forget it.
+        GtkWidget *button = gtk_button_new_with_label(stick.allowed ? "Oublier" : "Autoriser");
+        gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
+        g_object_set_data(G_OBJECT(button), "answer", GINT_TO_POINTER(static_cast<int>(10 + i * 2 + stick.allowed)));
+        g_signal_connect(button, "clicked", G_CALLBACK(+[](GtkButton *pressed, gpointer owner) {
+            gtk_dialog_response(GTK_DIALOG(owner), GPOINTER_TO_INT(g_object_get_data(G_OBJECT(pressed), "answer")));
+        }), dialog);
+        gtk_box_pack_end(GTK_BOX(line), button, FALSE, FALSE, 0);
+        gtk_container_add(GTK_CONTAINER(list), line);
+    }
+    if (sticks.empty()) gtk_box_pack_start(GTK_BOX(box), label("Aucune clé branchée ni autorisée.", "dim-label"), FALSE, FALSE, 0);
+    GtkWidget *scroll = gtk_scrolled_window_new(nullptr, nullptr);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll), TRUE);
+    gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(scroll), 320);
+    gtk_container_add(GTK_CONTAINER(scroll), list);
+    if (!sticks.empty()) gtk_box_pack_start(GTK_BOX(box), scroll, TRUE, TRUE, 0);
+    gtk_widget_show_all(dialog);
+    const int answer = gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+
+    if (answer == 1) act({"usb", on ? "off" : "on"}, true);
+    if (answer >= 10) act({"usb", answer % 2 ? "forget" : "allow", sticks[static_cast<std::size_t>(answer - 10) / 2].key}, true);
+}
+
+void show_alerts(GtkButton *, gpointer)
+{
+    if (app.busy) return;
+    const std::string now = nexora::trim(nexora::run({"/usr/bin/nexora-security", "alerts", "state"}).out);
+    GtkWidget *box = nullptr;
+    GtkWidget *dialog = plain_dialog("Alertes", now == "unreadable"
+        ? "Ce compte n'a pas le droit de lire le journal du système : les alertes en direct ne marchent que pour un administrateur."
+        : "NEXORA prévient sur le bureau quand une clé USB est bloquée, quand des mots de passe sont refusés plusieurs fois, quand le pare-feu s'éteint, quand AppArmor refuse une action, ou quand un compte ou un administrateur est ajouté. Rien ne quitte ce PC.", &box);
+    if (now != "unreadable") {
+        gtk_box_pack_start(GTK_BOX(box), label(now == "on" ? "Alertes en direct : allumées" : "Alertes en direct : éteintes", "nx-name"), FALSE, FALSE, 0);
+        gtk_dialog_add_button(GTK_DIALOG(dialog), now == "on" ? "Éteindre" : "Allumer", 1);
+        gtk_dialog_add_button(GTK_DIALOG(dialog), "Voir les 7 derniers jours", 2);
+    }
+    gtk_widget_show_all(dialog);
+    const int answer = gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+    if (answer == 1) act({"alerts", now == "on" ? "off" : "on"}, false);
+    if (answer == 2) act({"alerts"}, false, "Alertes des 7 derniers jours");
+}
+
 void press_action(GtkButton *, gpointer data)
 {
     const std::string action = static_cast<const char *>(data);
     if (action == "firewall-on") act({"firewall", "on"}, true);
     if (action == "update") update_system();
+    if (action == "usb") show_usb(nullptr, nullptr);
     if (action == "apparmor-on" && confirm("Activer AppArmor ?", "La protection commence au prochain démarrage. Si un programme ne marche plus ensuite, « nexora-security apparmor off » revient en arrière, et le menu de démarrage garde une entrée de secours sans AppArmor.", "Activer"))
         act({"apparmor", "on"}, true);
 }
@@ -141,7 +224,7 @@ GtkWidget *row(const Check &check)
     gtk_box_pack_start(GTK_BOX(names), label(check.title + (check.level >= Level::unknown ? std::string(" : ") + meaning : ""), "nx-name"), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(names), label(check.text, "dim-label"), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), names, TRUE, TRUE, 0);
-    const char *text = check.action == "firewall-on" ? "Allumer" : check.action == "apparmor-on" ? "Activer" : check.action == "update" ? "Mettre à jour" : nullptr;
+    const char *text = check.action == "firewall-on" ? "Allumer" : check.action == "apparmor-on" ? "Activer" : check.action == "update" ? "Mettre à jour" : check.action == "usb" ? "Régler" : nullptr;
     if (text) {
         GtkWidget *button = gtk_button_new_with_label(text);
         gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
@@ -328,7 +411,9 @@ void activate(GtkApplication *application, gpointer)
     tool(1, 1, "Vérifier les fichiers du système", "Cherche les fichiers modifiés depuis l'installation. Peut prendre quelques minutes.", G_CALLBACK(+[](GtkButton *, gpointer) { act({"integrity"}, true, "Fichiers du système"); }));
     tool(0, 2, "Ports du pare-feu", "Ouvrir ou fermer un port", G_CALLBACK(open_ports));
     tool(1, 2, "Mettre à jour l'antivirus", "Télécharge les dernières signatures", G_CALLBACK(+[](GtkButton *, gpointer) { act({"antivirus", "update"}, true, nullptr, install_antivirus); }));
-    tool(0, 3, "Ouvrir le VPN", "Importer, connecter et protéger une connexion VPN", G_CALLBACK(open_vpn), 2);
+    tool(0, 3, "Clés USB", "Bloquer les clés inconnues, choisir celles qui passent", G_CALLBACK(show_usb));
+    tool(1, 3, "Alertes", "Alertes en direct et historique", G_CALLBACK(show_alerts));
+    tool(0, 4, "Ouvrir le VPN", "Importer, connecter et protéger une connexion VPN", G_CALLBACK(open_vpn), 2);
 
     GtkWidget *scroll = gtk_scrolled_window_new(nullptr, nullptr), *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
@@ -348,6 +433,23 @@ int main(int argc, char **argv)
     g_set_prgname("nexora-security-center");
     GtkApplication *application = gtk_application_new("org.nexora.security", G_APPLICATION_DEFAULT_FLAGS);
     g_signal_connect(application, "activate", G_CALLBACK(activate), nullptr);
+    // The alert about a blocked stick opens the list of sticks directly, also when
+    // the window is already there.
+    GSimpleAction *usb = g_simple_action_new("usb", nullptr);
+    g_signal_connect(usb, "activate", G_CALLBACK(+[](GSimpleAction *, GVariant *, gpointer) {
+        // The window first has to finish its checks.
+        g_timeout_add(300, +[](gpointer) -> gboolean {
+            if (!app.window || app.busy) return G_SOURCE_CONTINUE;
+            show_usb(nullptr, nullptr);
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+    }), nullptr);
+    g_action_map_add_action(G_ACTION_MAP(application), G_ACTION(usb));
+    g_object_unref(usb);
+    if (argc == 2 && std::string(argv[1]) == "--usb") {
+        if (g_application_register(G_APPLICATION(application), nullptr, nullptr)) g_action_group_activate_action(G_ACTION_GROUP(application), "usb", nullptr);
+        argc = 1;
+    }
     const int status = g_application_run(G_APPLICATION(application), argc, argv);
     g_object_unref(application);
     return status;

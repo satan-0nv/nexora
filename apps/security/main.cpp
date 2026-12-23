@@ -1,6 +1,8 @@
 #include "common/process.hpp"
 #include "common/text.hpp"
+#include "security/alerts.hpp"
 #include "security/checks.hpp"
+#include "security/usb.hpp"
 
 #include <chrono>
 #include <csignal>
@@ -13,6 +15,7 @@
 #include <grp.h>
 #include <sys/stat.h>
 #include <sys/utsname.h>
+#include <syslog.h>
 #include <unistd.h>
 
 using namespace nexora;
@@ -32,7 +35,12 @@ const char *const help =
     "  nexora-security antivirus update       met à jour les signatures\n"
     "  nexora-security firewall on|off        allume ou éteint le pare-feu\n"
     "  nexora-security firewall allow|deny PORT/PROTOCOLE\n"
-    "  nexora-security apparmor on|off        au prochain démarrage\n";
+    "  nexora-security apparmor on|off        au prochain démarrage\n"
+    "  nexora-security usb                    clés USB branchées et autorisées\n"
+    "  nexora-security usb on|off             bloque les clés USB inconnues\n"
+    "  nexora-security usb allow|forget CLE   autorise une clé, ou l'oublie\n"
+    "  nexora-security alerts                 alertes des 7 derniers jours\n"
+    "  nexora-security alerts on|off          alertes en direct sur le bureau\n";
 
 const fs::path signatures = "/var/lib/clamav";
 
@@ -149,7 +157,10 @@ Check usb()
         const std::string kind = trim(read(item.path() / "bDeviceClass"));
         count += !kind.empty() && kind != "09";
     }
-    return check_usb(count);
+    const UsbGuard guard;
+    int refused = 0;
+    for (const auto &stick : guard.sticks()) refused += stick.blocked;
+    return check_usb(count, guard.enabled(), refused);
 }
 
 int show_status(bool machine)
@@ -299,6 +310,79 @@ int delegate(const std::string &tool, const std::vector<std::string> &arguments)
     return result.code;
 }
 
+std::string key_advice(const Stick &stick)
+{
+    if (!stick.key.empty() && stick.key.back() != ':') return "";
+    return "Elle n'a pas de numéro de série : toutes les clés du même modèle passeront aussi.\n";
+}
+
+int show_usb(bool machine)
+{
+    const UsbGuard guard;
+    const auto sticks = guard.sticks();
+    if (machine) {
+        std::cout << sticks_to_machine(guard.enabled(), sticks);
+        return 0;
+    }
+    std::cout << (guard.enabled() ? "Les clés USB inconnues sont bloquées.\n" : "Les clés USB ne sont pas bloquées.\n");
+    for (const auto &stick : sticks)
+        std::cout << "\n" << stick.name << "\n  " << (stick.blocked ? "bloquée" : stick.allowed ? "autorisée" : "branchée, pas dans la liste") << (stick.plugged ? "" : ", pas branchée") << "\n  " << stick.key << "\n";
+    return 0;
+}
+
+int change_usb(const std::string &action, const std::string &key)
+{
+    UsbGuard guard;
+    umask(022);
+    if (action == "on") {
+        if (!fs::exists("/usr/lib/udev/rules.d/90-nexora-usb.rules")) throw Error("La règle de blocage manque. Réinstalle le paquet nexora-apps.");
+        const auto added = guard.turn_on();
+        run({"udevadm", "control", "--reload"});
+        std::cout << "Les clés USB inconnues seront bloquées. Claviers et souris ne sont pas concernés.\n";
+        for (const auto &stick : added) std::cout << "Déjà branchée, donc autorisée : " << stick.name << "\n";
+    } else if (action == "off") {
+        guard.turn_off();
+        std::cout << "Les clés USB ne sont plus bloquées.\n";
+    } else if (action == "allow") {
+        const auto stick = guard.allow(key);
+        std::cout << "Autorisée : " << stick.name << "\n" << key_advice(stick);
+    } else {
+        const bool busy = guard.forget(key);
+        std::cout << (busy ? "Clé oubliée. Elle sert encore : éjecte-la, elle sera bloquée la prochaine fois.\n" : "Clé oubliée.\n");
+    }
+    return 0;
+}
+
+// Started by udev for a device that has just been plugged in.
+int usb_plugged(const std::string &interface)
+{
+    openlog("nexora-usb", 0, LOG_AUTHPRIV);
+    try {
+        const std::string name = UsbGuard().plugged(interface);
+        if (!name.empty()) syslog(LOG_WARNING, "usb-blocked: %s", name.c_str());
+    } catch (const std::exception &) {
+        syslog(LOG_ERR, "usb-failed: %s", harmless(interface).c_str());
+        return 1;
+    }
+    return 0;
+}
+
+int alerts(const std::string &action)
+{
+    if (action.empty()) {
+        std::cout << alerts_to_text(past_alerts());
+        return 0;
+    }
+    if (action == "watch") return watch_alerts();
+    if (action == "state") {
+        std::cout << (!alerts_enabled() ? "off\n" : journal_readable() ? "on\n" : "unreadable\n");
+        return 0;
+    }
+    enable_alerts(action == "on");
+    std::cout << (action == "on" ? "Les alertes s'affichent sur le bureau.\n" : "Les alertes ne s'affichent plus. L'historique reste disponible.\n");
+    return 0;
+}
+
 int main_command(int argc, char **argv)
 {
     std::vector<std::string> arguments(argv + 1, argv + argc);
@@ -319,6 +403,12 @@ int main_command(int argc, char **argv)
     if (command == "firewall" && ((arguments.size() == 1 && (first == "on" || first == "off")) || (arguments.size() == 2 && (first == "allow" || first == "deny"))))
         return need_root(argv), delegate("nexora-firewall", arguments);
     if (command == "apparmor" && arguments.size() == 1 && (first == "on" || first == "off")) return need_root(argv), delegate("nexora-apparmor", arguments);
+    if (command == "usb" && arguments.empty()) return show_usb(false);
+    if (command == "usb" && arguments.size() == 1 && first == "--machine") return show_usb(true);
+    if (command == "usb" && arguments.size() == 1 && (first == "on" || first == "off")) return need_root(argv), change_usb(first, "");
+    if (command == "usb" && arguments.size() == 2 && (first == "allow" || first == "forget")) return need_root(argv), change_usb(first, arguments[1]);
+    if (command == "usb" && arguments.size() == 2 && first == "plugged") return need_root(argv), usb_plugged(arguments[1]);
+    if (command == "alerts" && (arguments.empty() || (arguments.size() == 1 && (first == "on" || first == "off" || first == "state" || first == "watch")))) return alerts(first);
     throw Error(help, 2);
 }
 

@@ -65,7 +65,7 @@ class Machine:
             command += ["-drive", f"if=none,id=stick,format=raw,readonly=on,file={image}", "-device", "qemu-xhci",
                         "-device", "usb-storage,drive=stick,bootindex=0"]
         else:
-            command += ["-drive", f"file={image},format=raw,if=virtio,cache=unsafe,snapshot=on"]
+            command += ["-drive", f"file={image},format=raw,if=virtio,cache=unsafe,snapshot=on", "-device", "qemu-xhci,id=usb"]
         if firmware == "uefi":
             shutil.copy("/usr/share/edk2/x64/OVMF_VARS.4m.fd", work / f"{name}.vars")
             command += ["-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd",
@@ -181,6 +181,45 @@ def boot(name, extra=(), measure=False, keep=True):
     return machine, splash, asked
 
 
+def usb_story(machine):
+    """Plugs a stick and a keyboard in the running PC, when the probe asks for it."""
+    stick = work / "stick.img"
+    stick.write_bytes(b"NEXORA".ljust(64 << 20, b"\0"))
+
+    def plug():
+        answer = machine.send("device_add", driver="usb-storage", id="stick", bus="usb.0", drive="stickdata", serial="NX-0001")
+        check("USB: the test can plug a stick", "return" in answer, str(answer))
+
+    if not machine.wait_for("PROBE usb-plug", 120):
+        return
+    machine.send("blockdev-add", **{"node-name": "stickdata", "driver": "raw", "file": {"driver": "file", "filename": str(stick)}})
+    machine.send("device_add", driver="usb-kbd", id="keys", bus="usb.0")
+    plug()
+    machine.wait_for("PROBE usb-blocked", 60)
+    machine.picture("usb-alert")
+    machine.wait_for("PROBE usb-unplug", 60)
+    machine.send("device_del", id="stick")
+    machine.wait_for("PROBE usb-again", 60)
+    plug()
+    machine.wait_for("PROBE alerts-done", 150)
+    machine.picture("alerts")
+
+
+def check_usb(log):
+    print("\n".join(line for line in log.splitlines() if line.startswith(("PROBE usb", "PROBE alerts"))))
+    for name, key, wanted in (
+            ("an unknown stick is blocked", "usb-blocked", "stick=1 disks=0"), ("a keyboard still works", "usb-keyboard", "1"),
+            ("an allowed stick can be read", "usb-allowed", "disks=1 read=NEXORA"), ("it is still allowed when it comes back", "usb-back", "disks=1"),
+            ("a stick in use is not cut", "usb-in-use", "disks=1 files=1"), ("a forgotten stick is blocked", "usb-forgotten", "disks=0"),
+            ("turned off, everything comes back", "usb-off", "disks=1")):
+        check(f"USB: {name}", value(log, key) == wanted, value(log, key))
+    for name, key, wanted in (
+            ("the program runs in the session, once", "alerts-running", "1"), ("a blocked stick", "alerts-usb", "1"), ("locked account", "alerts-locked", "1"),
+            ("firewall off", "alerts-firewall", "1"), ("a restart of the firewall is not an alert", "alerts-restart", "1"), ("new account", "alerts-account", "1"),
+            ("turned off, nothing is shown", "alerts-silent", "0"), ("the history has them all", "alerts-history", "1 1 1 2"), ("without the right to read: says so", "alerts-other", "4")):
+        check(f"alerts: {name}", value(log, key) == wanted, value(log, key))
+
+
 def finish(machine, seconds):
     try:
         machine.process.wait(seconds)
@@ -294,6 +333,7 @@ def check_lock():
     check("AppArmor: seen by the security tool", value(log, "armor-status") == "good", value(log, "armor-status"))
     check("AppArmor: no service fails", "PROBE armor-failed" in log and not value(log, "armor-failed"), value(log, "armor-failed"))
     check("AppArmor: the login screen starts", value(log, "armor-screen") == "active", value(log, "armor-screen"))
+    check("AppArmor: a refusal is one alert", value(log, "armor-alert") == "1", value(log, "armor-alert"))
     check("VPN lock: turned off", value(log, "lock-off") == "0" and lock.get("off"), value(log, "lock-off"))
 
 
@@ -311,12 +351,15 @@ if iso:
 else:
     session(machine)
     check("the AZERTY password opens the desktop", value(machine.log(), "desktop") not in ("", "0"), value(machine.log(), "desktop"))
+if not iso:
+    usb_story(machine)
 done = finish(machine, 900 if edition == "lite" else 240)
 check("the PC powers off", done)
 print(machine.log())
 if not iso:
     check("security: read without a password", value(machine.log(), "security-read") == "10", value(machine.log(), "security-read"))
     check("security: no change without a password", value(machine.log(), "security-write") == "active", value(machine.log(), "security-write"))
+    check_usb(machine.log())
 
 if not iso and not encrypt:
     # Same system, with huge pages only for the programs that ask for them.

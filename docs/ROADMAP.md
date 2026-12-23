@@ -55,6 +55,6 @@
 - [x] Centre de sécurité : vérifications réelles, fenêtre, rapport : voir [docs/SECURITY.md](SECURITY.md).
 - [x] Antivirus à la demande, intégrité des fichiers du système, failles connues.
 - [x] AppArmor en option, avec retour en arrière.
-- [ ] Alertes et historique (Security Monitor).
-- [ ] USBGuard, sans risque de bloquer le clavier.
+- [x] Alertes en direct et historique.
+- [x] Blocage des clés USB inconnues, sans toucher au clavier.
 - [ ] Secure Boot.

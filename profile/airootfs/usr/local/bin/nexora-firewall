@@ -73,7 +73,12 @@ if (( EUID != 0 )) && [[ "${NEXORA_TEST:-0}" != 1 ]]; then exec sudo -- "$0" "$@
 
 case "$command" in
     apply) apply ;;
-    clear) if nft list table inet nexora >/dev/null 2>&1; then nft delete table inet nexora; fi ;;
+    clear)
+        if nft list table inet nexora >/dev/null 2>&1; then nft delete table inet nexora; fi
+        # The live alerts read this line. Shutting the PC down is not an alert.
+        if [[ "$(systemctl is-system-running 2>/dev/null)" != stopping ]]; then
+            logger -t nexora-firewall -p authpriv.warning -- firewall-off 2>/dev/null || true
+        fi ;;
     on) systemctl enable --now nexora-firewall.service; apply; echo "Pare-feu activé." ;;
     off) systemctl disable --now nexora-firewall.service; echo "Pare-feu désactivé." ;;
     status)
