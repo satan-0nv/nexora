@@ -23,6 +23,7 @@ def save(image, name):
     image.resize((image.width // SCALE, image.height // SCALE), Image.LANCZOS).save(OUT / name, optimize=True)
 
 
+# The logo is drawn on a grid of 64, this brings it to the wanted size.
 def points(*pairs, unit, left=0, top=0):
     return [((left + x * unit) * SCALE, (top + y * unit) * SCALE) for x, y in pairs]
 
@@ -52,6 +53,7 @@ def spinner(frames=30, size=48, dots=10):
         image, draw = canvas(size, size)
         head = frame / frames * dots
         for dot in range(dots):
+            # The dot in front is bright, the ones it has passed fade away.
             behind = (head - dot) % dots
             alpha = round(255 * max(0.12, 1 - behind / dots))
             angle = 2 * math.pi * dot / dots - math.pi / 2

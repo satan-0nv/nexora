@@ -16,14 +16,14 @@ jobs:
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends desktop-file-utils shellcheck
       - name: Shell scripts and profile checks
-        run: ./scripts/check.sh
+        run: bash scripts/check.sh
       - name: ShellCheck
         run: |
           # SC2034: lists read by the scripts that source them, and names used in eval.
-          shellcheck -S warning -e SC2034,SC2054 tests/stage-fixtures.sh scripts/*.sh
-          shellcheck -S warning -e SC2034,SC2046,SC2115,SC2209 tests/integration/*.sh
-          shellcheck -S warning tests/bench/*.sh
-          shellcheck -S warning profile/airootfs/usr/local/bin/* profile/airootfs/usr/local/lib/nexora/{apply-target,configure-target,create-live-user,install-disk,install-text,run-in-terminal} profile/layers/*/airootfs/usr/local/bin/*
+          shellcheck -s bash -S warning -e SC2034,SC2054 tests/stage-fixtures.sh scripts/*.sh
+          shellcheck -s bash -S warning -e SC2034,SC2046,SC2115,SC2209 tests/integration/*.sh
+          shellcheck -s bash -S warning tests/bench/*.sh
+          shellcheck -s bash -S warning profile/airootfs/usr/local/bin/* profile/airootfs/usr/local/lib/nexora/{apply-target,configure-target,create-live-user,install-disk,install-text,run-in-terminal} profile/layers/*/airootfs/usr/local/bin/*
 
   native:
     name: native (${{ matrix.cc }}, ${{ matrix.buildtype }}, power-backend ${{ matrix.power }})

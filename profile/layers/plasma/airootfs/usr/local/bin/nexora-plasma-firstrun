@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Applies the NEXORA colors, Plasma style and cursor once per user. The panel
 # layout and wallpaper come from the org.nexora.desktop look-and-feel package;
 # colors need the plasma-apply-* tools to reach every running application.

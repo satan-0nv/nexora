@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Turns out/packages into a signed pacman repository in out/repo.
 #   NEXORA_GPG_KEY=<fingerprint> scripts/build-repo.sh
 # There is deliberately no way to produce an unsigned repository.

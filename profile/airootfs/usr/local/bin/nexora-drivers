@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Detects NVIDIA cards and installs the driver from the Arch repositories.
 #   nexora-drivers [--status | --install [--yes]]
 # Intel and AMD need nothing: their drivers are part of every edition.

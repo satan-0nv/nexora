@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Tells whether this computer is a laptop, and the state of its battery.
 #   nexora-laptop             summary for people
 #   nexora-laptop --status    desktop, laptop-ac or laptop-battery

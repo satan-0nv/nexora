@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Opens the real XFCE desktop of an installed NEXORA (the target made by
 # install_target.sh, imported as a container) on a virtual screen, measures
 # its memory and takes screenshots into /shots.

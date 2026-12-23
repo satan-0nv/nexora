@@ -1,2 +1,6 @@
 * text=auto eol=lf
 *.png binary
+
+# These scripts have no extension: tell GitHub that they are shell.
+profile/**/usr/local/bin/* linguist-language=Shell
+profile/**/usr/local/lib/nexora/** linguist-language=Shell

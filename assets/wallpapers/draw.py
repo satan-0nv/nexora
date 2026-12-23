@@ -1,3 +1,9 @@
+# Draws the NEXORA wallpapers (needs numpy and Pillow).
+#
+#     python assets/wallpapers/draw.py FOLDER [name ...]
+#
+# No photo and no download: each picture is computed, so there is no licence to
+# worry about. The random numbers have a fixed seed: same code, same picture.
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -14,6 +20,7 @@ def rgb(code):
     return np.array([int(code[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float32) / 255
 
 
+# A soft step from 0 to 1, used for nearly every edge below.
 def smooth(low, high, value):
     t = np.clip((value - low) / (high - low), 0, 1)
     return t * t * (3 - 2 * t)
@@ -31,6 +38,7 @@ def mix(image, color, amount):
     return image + (color - image) * np.clip(amount, 0, 1)[..., None]
 
 
+# Adds light like a projector would: it brightens without burning the colors.
 def light(image, color, amount):
     return 1 - (1 - np.clip(image, 0, 1)) * (1 - rgb(color) * np.clip(amount, 0, 1)[..., None])
 
@@ -40,6 +48,7 @@ def blur(values, radius):
     return np.asarray(picture.filter(ImageFilter.GaussianBlur(radius)), np.float32) / 255
 
 
+# Clouds: random grids, each one finer and weaker than the one before.
 def noise(seed, columns, rows, octaves=5, gain=0.5):
     random = np.random.default_rng(seed)
     total, weight, size = np.zeros((H, W), np.float32), 0.0, 1.0
@@ -50,6 +59,7 @@ def noise(seed, columns, rows, octaves=5, gain=0.5):
     return total / weight
 
 
+# The outline of a mountain, or of a dune when it is not sharp.
 def ridge(seed, base, height, points, octaves=8, gain=0.52, sharp=True):
     random = np.random.default_rng(seed)
     line, size, weight = np.zeros(W), 1.0, 0.0
@@ -79,6 +89,7 @@ def stars(image, seed, count, top=1.0, strength=1.0):
     return light(image, "eaf4ff", (points + halo * 1.5) * fade * strength)
 
 
+# A sun or a planet, and the distance to its centre for the halo.
 def disc(x, y, radius):
     distance = np.hypot((X - x) * W, (Y - y) * H)
     return smooth(radius + 1.5, radius - 1.5, distance), distance
@@ -113,6 +124,7 @@ def aurora():
     for i, color in enumerate(["0c2a35", "071a22"]):
         line = ridge(41 + i, 0.735 + 0.035 * i, 0.075 - 0.02 * i, 4 + 2 * i)
         image = mix(image, color, smooth(-0.0006, 0.0006, Y - line))
+    # The lake shows the sky upside down, shaken a little by small waves.
     first = int(shore * H)
     depth = H - first
     mirror = image[first - depth * 2:first][::-1][::2][:depth].copy()
@@ -137,6 +149,7 @@ def ocean():
     sea = gradient([(0, "e58a72"), (0.58, "e58a72"), (0.66, "8a4c7c"), (0.82, "30305f"), (1, "141a3c")])
     waves = np.zeros((H, W), np.float32)
     random = np.random.default_rng(4)
+    # Waves get tighter towards the horizon, that is what gives the distance.
     far = 1 / (depth + 0.035)
     for _ in range(26):
         size, angle, phase = random.uniform(3, 20), random.uniform(-0.9, 0.9), random.uniform(0, 6.3)
@@ -158,6 +171,7 @@ def forest():
         ground = ridge(80 + i, 0.5 + i * 0.1, 0.075, 2.5, 5, sharp=False)[0]
         layer = Image.new("L", (W, H))
         draw = ImageDraw.Draw(layer)
+        # Row after row the trees come closer: taller, darker and with less fog.
         size, x = 62 + i * i * 13 + i * 26, -80.0
         while x < W + 80:
             tall = size * random.uniform(0.6, 1.3)
@@ -256,6 +270,7 @@ SCENES = {"montagnes": mountains, "aurore": aurora, "ocean": ocean, "foret": for
 def render(job):
     name, folder = job
     image = np.clip(SCENES[name](), 0, 1)
+    # A touch of grain: without it, large gradients show stripes on many screens.
     grain = np.random.default_rng(1).normal(0, 0.0045, (H, W, 1)).astype(np.float32)
     picture = Image.fromarray((np.clip(image + grain, 0, 1) * 255 + 0.5).astype(np.uint8))
     picture.save(Path(folder) / f"nexora-{name}.jpg", quality=88, optimize=True, progressive=True)

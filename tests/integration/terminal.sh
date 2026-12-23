@@ -1,4 +1,5 @@
-#!/usr/bin/env bash
+# Uses the terminal like a person: a real window, a real keyboard and real shells.
+# It is built with the memory checkers on, so a hidden mistake also fails here.
 set -uo pipefail
 [[ "$EUID" -eq 0 && -f /.dockerenv ]] || { echo "Only for disposable containers." >&2; exit 1; }
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"

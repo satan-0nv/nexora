@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -86,6 +85,10 @@ data="$profile/airootfs/usr/share/nexora"
 grep -Fxq firefox "$data/lists/$EDITION.list"
 ! grep -Fxq archinstall "$data/lists/$EDITION.list"
 [[ -f "$profile/airootfs/usr/bin/nexora" ]]
+# Without its first line, a script does not start from the menu or systemd.
+for script in "$profile"/airootfs/usr/local/bin/* "$profile"/airootfs/usr/local/lib/nexora/[a-z]*; do
+    [[ ! -f "$script" || "$(head -c 2 "$script")" == '#!' ]] || { echo "No interpreter line: $script" >&2; exit 1; }
+done
 grep -Fq '["/usr/local/bin/nexora-install"]="0:0:755"' "$profile/profiledef.sh"
 grep -Fq '["/usr/local/lib/nexora/shim/reboot"]="0:0:755"' "$profile/profiledef.sh"
 grep -Fq '["/usr/bin/nexora"]="0:0:755"' "$profile/profiledef.sh"
@@ -166,7 +169,7 @@ chmod +x "$MOCK_BIN/unshare" "$MOCK_BIN/mkarchiso"
 
 run_build_checks() {
     export MOCK_PROJECT="$PROJECT"
-    local build=("$PROJECT/scripts/build-iso.sh") edition name
+    local build=(bash "$PROJECT/scripts/build-iso.sh") edition name
     for edition in lite standard full; do
         name=nexora
         [[ "$edition" == standard ]] || name="nexora-$edition"

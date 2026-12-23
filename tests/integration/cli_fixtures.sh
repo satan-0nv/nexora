@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Runs the real `nexora` binary against fixture trees and checks its output.
 set -euo pipefail
 

@@ -10,6 +10,8 @@ namespace nexora::vpn {
 
 namespace {
 
+// A key is 32 bytes, written as 44 base64 characters. The decoded copy is wiped
+// before it is freed; "volatile" keeps the compiler from skipping that.
 bool key(const std::string &text)
 {
     if (text.size() != 44 || text.back() != '=') return false;
@@ -60,6 +62,7 @@ std::string Server::text() const
 
 WireGuard parse_wireguard(const std::string &text)
 {
+    // wg-quick would run these four as root. We never do.
     static const std::set<std::string> commands = {"preup", "postup", "predown", "postdown"};
     static const std::set<std::string> unused = {"table", "saveconfig", "fwmark"};
     WireGuard result;
@@ -126,6 +129,8 @@ WireGuard parse_wireguard(const std::string &text)
             } else if (name == "persistentkeepalive") {
                 if (lower(value) == "off") whole = 0;
                 else if (!number(value, 0, 65535, whole)) throw Error("PersistentKeepalive invalide" + where);
+                // Without a regular sign of life, a home router forgets the connection after a
+                // while, and we could not tell a quiet server from a dead one.
                 current.keepalive = whole ? static_cast<int>(whole) : 25;
             } else throw Error("Réglage inconnu dans [Peer]" + where);
         }
@@ -141,6 +146,7 @@ WireGuard parse_wireguard(const std::string &text)
     return result;
 }
 
+// Some files write "everything" as two halves, to win over the normal route.
 Coverage coverage(const WireGuard &profile)
 {
     Coverage result;
@@ -196,6 +202,7 @@ std::string wireguard_keyfile(const WireGuard &profile, const std::string &name,
             if (address(item, family) && family == wanted) dns.push_back(item);
         list(file, group, "dns", dns);
         list(file, group, "dns-search", profile.search);
+        // A negative number means "only this DNS": the one of the router is left out.
         g_key_file_set_integer(file, group, "dns-priority", -50);
     }
     char *text = g_key_file_to_data(file, nullptr, nullptr);

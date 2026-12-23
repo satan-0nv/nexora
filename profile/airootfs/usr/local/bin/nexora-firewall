@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # NEXORA firewall: blocks incoming connections, allows everything outgoing.
 #   nexora-firewall status | on | off | allow PORT/PROTO | deny PORT/PROTO
 # It owns one nftables table (inet nexora) and leaves all others alone.

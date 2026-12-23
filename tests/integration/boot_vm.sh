@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Installs NEXORA on a virtual disk with the real installer, then really boots
 # it in a virtual machine: menu, boot screen, disk password typed on an AZERTY
 # keyboard, login, desktop, power off.

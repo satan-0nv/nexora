@@ -1,4 +1,6 @@
-#!/usr/bin/env bash
+# Runs inside the virtual machine started by boot_vm.py, twice: it turns the VPN
+# lock on, restarts the PC, and looks whether Internet is still closed. The file
+# below is how it knows which of the two starts this is.
 exec >/dev/ttyS0 2>&1
 say() { printf 'PROBE %s\n' "$*"; }
 mark=/var/lib/nexora-lock-test
@@ -17,6 +19,8 @@ attempts() {
 if [[ ! -e "$mark" ]]; then
     say "lock-before $(attempts)"
     umask 077
+    # Nobody answers at this address (it is reserved for examples): the VPN stays
+    # down, which is exactly when a lock has to hold.
     printf '[Interface]\nPrivateKey = %s\nAddress = 10.66.0.2/32\nDNS = 10.66.0.1\n\n[Peer]\nPublicKey = %s\nEndpoint = 203.0.113.9:51820\nAllowedIPs = 0.0.0.0/0, ::/0\nPersistentKeepalive = 5\n' \
         "$(wg genkey)" "$(wg genkey | wg pubkey)" >/run/test.conf
     nexora-vpn import /run/test.conf --name essai

@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Runs inside the virtual machine of boot_vm.sh, as root. The disk image is not
 # modified: systemd receives this script from the virtual machine at start-up.
 exec >/dev/ttyS0 2>&1

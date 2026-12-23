@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Opens a NEXORA command in the terminal of the current desktop and keeps the
 # window open until the user has read the result.
 set -euo pipefail

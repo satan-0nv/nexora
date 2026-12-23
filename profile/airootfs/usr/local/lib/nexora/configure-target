@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Asks for the language, keyboard, time zone and computer name of the system
 # that archinstall just put in TARGET. Enter keeps the value in [brackets].
 #   configure-target TARGET EDITION [KEYMAP]

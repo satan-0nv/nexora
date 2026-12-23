@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Erases one disk and installs NEXORA on it. Called by nexora-install, which
 # asks the questions and the confirmation.
 #   install-disk --list              disks that can be used (tab separated)

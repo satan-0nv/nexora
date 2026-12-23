@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Updates NEXORA, with a Timeshift snapshot first so it can be undone.
 #   nexora-update              snapshot, then update
 #   nexora-update --rollback   choose a snapshot and restore it

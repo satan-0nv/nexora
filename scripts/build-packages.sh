@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Builds the NEXORA packages into out/packages. Runs on Arch as a normal user
 # (makepkg refuses root). Needs base-devel, meson, hwdata, systemd-libs, gtk3, vte3.
 set -euo pipefail

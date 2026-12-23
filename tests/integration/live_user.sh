@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Checks that the live-only privileges are generated only on the live ISO,
 # with the right modes, and never left half-written. Uses stub system tools.
 set -euo pipefail

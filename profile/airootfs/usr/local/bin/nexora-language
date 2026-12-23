@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Sets the system language and keyboard.
 #   nexora-language --list | --table | CODE
 #   nexora-language --keyboard CODE        keyboard only, right now

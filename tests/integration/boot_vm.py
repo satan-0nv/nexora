@@ -49,6 +49,8 @@ class Machine:
         code = base64.b64encode(probe.encode()).decode()
         unit = ("[Unit]\nDescription=Boot test\nAfter=basic.target\n[Service]\nType=exec\n"
                 f"ExecStart=/bin/bash -c \"echo {code} | base64 -d >/run/probe; exec bash /run/probe\"\n")
+        # systemd takes these from the virtual hardware: the disk that we test is not
+        # modified, it is the one people would get.
         credentials = {
             "systemd.extra-unit.nexora-probe.service": unit,
             "systemd.unit-dropin.multi-user.target": "[Unit]\nWants=nexora-probe.service\n",
@@ -153,6 +155,8 @@ def shows_logo(picture):
     return any(min(c) > 240 for c in colors) and any(c[1] > c[0] + 40 and c[1] > c[2] + 40 for c in colors)
 
 
+# Looks at the screen until the login window is there. On an encrypted disk, the
+# password is typed when the green box shows up, as a person would do.
 def boot(name, extra=(), measure=False, keep=True):
     machine = Machine(name, extra, measure)
     splash = asked = False
@@ -223,11 +227,13 @@ def session(machine, automatic=False):
 def sent(capture, start):
     """What the PC itself sent after the lock, except what is needed to join a network and the VPN server."""
     data = capture.read_bytes()
+    # A capture file starts with 24 bytes, then 16 bytes before each packet.
     position, leaks, vpn, total = 24, [], 0, 0
     while position + 16 <= len(data):
         size = struct.unpack_from("<I", data, position + 8)[0]
         packet, here = data[position + 16:position + 16 + size], position
         position += 16 + size
+        # Only what our PC sends, not what it receives.
         if here < start or packet[6:12] != bytes.fromhex("525400123456"):
             continue
         total += 1

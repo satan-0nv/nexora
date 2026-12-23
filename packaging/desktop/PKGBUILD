@@ -24,6 +24,7 @@ _install_edition() {
     done < <(nexora_edition_layers "$edition")
 
     nexora_stage_icons "$pkgdir"
+    nexora_stage_interpreter "$pkgdir"
     [[ "$edition" != full ]] || nexora_stage_plasma_wallpapers "$pkgdir"
 
     # Live-only files never reach an installed system.

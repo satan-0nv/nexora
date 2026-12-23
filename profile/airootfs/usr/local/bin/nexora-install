@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # NEXORA installer, one question per screen: language, keyboard, network, name,
 # account, time zone, disk, summary, then the installation itself.
 #   nexora-install            graphical assistant

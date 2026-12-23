@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -56,7 +55,7 @@ else
     echo "SKIP xmllint (not installed)"
 fi
 
-"$ROOT/scripts/check-build-profile.sh"
+bash "$ROOT/scripts/check-build-profile.sh"
 
 bash tests/integration/customize.sh profile/layers/xfce/airootfs/usr/local/bin/nexora-customize \
     profile/layers/xfce-modern/airootfs/usr/share/nexora/layouts/centered.xml

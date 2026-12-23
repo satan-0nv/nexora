@@ -35,6 +35,7 @@ struct Paste {
     bool warn;
 };
 
+// Shows what is really about to be pasted, hidden characters included as "?".
 bool accept_paste(GtkWidget *terminal, const std::string &text)
 {
     GtkWidget *dialog = gtk_message_dialog_new(GTK_WINDOW(gtk_widget_get_toplevel(terminal)), GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE, "Coller ces commandes ?");
@@ -71,6 +72,8 @@ void pasted(GtkClipboard *, const char *text, gpointer data)
 
 }
 
+// A web page can copy more than what you selected. A line break would run the
+// command at once, and a control character can hide part of it.
 bool dangerous(const std::string &text)
 {
     const auto end = text.find_last_not_of("\r\n");
@@ -80,6 +83,7 @@ bool dangerous(const std::string &text)
 
 bool open_link(GtkWidget *parent, const std::string &link)
 {
+    // Web links only: a program can print any link, "file:" ones too.
     const std::string target = link.rfind("www.", 0) == 0 ? "https://" + link : link;
     if (target.rfind("https://", 0) != 0 && target.rfind("http://", 0) != 0) return false;
     return gtk_show_uri_on_window(GTK_WINDOW(gtk_widget_get_toplevel(parent)), target.c_str(), GDK_CURRENT_TIME, nullptr);
@@ -196,6 +200,7 @@ bool Pane::search(const std::string &text)
         vte_terminal_unselect_all(terminal_);
         return true;
     }
+    // People look for "a.b" or "(1)" as text, not as a pattern.
     char *plain = g_regex_escape_string(text.c_str(), -1);
     VteRegex *regex = vte_regex_new_for_search(plain, -1, PCRE2_MULTILINE | PCRE2_CASELESS | PCRE2_UTF, nullptr);
     g_free(plain);
@@ -210,6 +215,7 @@ void Pane::next(bool forward)
     forward ? vte_terminal_search_find_next(terminal_) : vte_terminal_search_find_previous(terminal_);
 }
 
+// Where the shell is right now, so that a new tab opens in the same place.
 std::string Pane::folder() const
 {
     if (child_ <= 0) return {};
@@ -229,6 +235,7 @@ std::string Pane::title() const
     return text && *text ? text : "Terminal";
 }
 
+// The program in the foreground, or nothing when the shell waits for a command.
 std::string Pane::running() const
 {
     VtePty *pty = vte_terminal_get_pty(terminal_);

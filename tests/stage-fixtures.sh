@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Copies the fixture trees to a build directory and restores the ':' characters
 # of PCI slot names ("0000+00+02.0" -> "0000:00:02.0").
 #

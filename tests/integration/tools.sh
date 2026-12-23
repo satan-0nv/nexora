@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Checks the NEXORA command line tools against fixtures and stub programs.
 set -euo pipefail
 

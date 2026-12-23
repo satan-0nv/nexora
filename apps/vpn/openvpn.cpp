@@ -10,6 +10,8 @@ namespace nexora::vpn {
 
 OpenVpn parse_openvpn(const std::string &text, const std::string &folder)
 {
+    // These lines run programs as root, write files or change the user. A file found
+    // on a website has no reason to do that, so we drop them and say so.
     static const std::set<std::string> refused = {
         "up", "down", "up-restart", "up-delay", "down-pre", "route-up", "route-pre-down", "ipchange", "tls-verify", "auth-user-pass-verify",
         "client-connect", "client-disconnect", "client-crresponse", "learn-address", "plugin", "script-security", "daemon", "log",
@@ -29,6 +31,7 @@ OpenVpn parse_openvpn(const std::string &text, const std::string &folder)
     for (const std::string &raw : lines(text)) {
         line_number++;
         const std::string line = trim(raw), where = " (ligne " + std::to_string(line_number) + ").";
+        // Inside <ca>...</ca>: copy as is, this is a certificate and not settings.
         if (!block.empty()) {
             if (line == "</" + block + ">") block.clear();
             output += line + "\n";
@@ -49,6 +52,7 @@ OpenVpn parse_openvpn(const std::string &text, const std::string &folder)
         for (const char c : name)
             if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'))
                 throw Error("Ce fichier n'est pas une configuration OpenVPN" + where);
+        // It would pull in another file that we have not checked.
         if (name == "config") throw Error("Ce fichier en appelle un autre (« config ») : ce n'est pas accepté" + where);
         if (refused.count(name) || name.rfind("management", 0) == 0) {
             ignored.insert(name);
@@ -72,6 +76,7 @@ OpenVpn parse_openvpn(const std::string &text, const std::string &folder)
         }
         if (name == "auth-user-pass") {
             result.asks_password = true;
+            // Some files point to a password in plain text next to them. We ask instead.
             if (parts.size() > 1) ignored.insert("auth-user-pass (fichier)");
             output += "auth-user-pass\n";
             continue;
@@ -80,7 +85,9 @@ OpenVpn parse_openvpn(const std::string &text, const std::string &folder)
         if (files.count(name) && parts.size() > 1 && parts[1] != "[inline]") {
             const std::string path = parts[1].front() == '/' ? parts[1] : folder + "/" + parts[1];
             const std::string content = read_file(path, 256 * 1024);
+            // We run as root: "ca /etc/shadow" must not copy that file into the profile.
             if (content.find("-----BEGIN ") == std::string::npos) throw Error("Le fichier « " + parts[1] + " » n'est pas un certificat ou une clé" + where);
+            // A closing tag hidden in the file would let it add its own settings after it.
             if (content.find("\n</") != std::string::npos) throw Error("Le fichier « " + parts[1] + " » n'est pas valide" + where);
             output += "<" + name + ">\n" + content + (content.back() == '\n' ? "" : "\n") + "</" + name + ">\n";
             if (name == "tls-auth" && parts.size() > 2) output += "key-direction " + parts[2] + "\n";
@@ -94,6 +101,7 @@ OpenVpn parse_openvpn(const std::string &text, const std::string &folder)
     if (!client) throw Error("Ce fichier n'est pas une configuration de client OpenVPN.");
     if (!authority) throw Error("Il manque le certificat de l'autorité (ca).");
     for (auto &server : servers) {
+        // "port" and "proto" can come after "remote" in the file, so we fill the gaps here.
         if (!server.port) server.port = static_cast<int>(port);
         if (server.protocol.empty()) server.protocol = protocol;
         server.protocol = server.protocol.rfind("tcp", 0) == 0 ? "tcp" : "udp";

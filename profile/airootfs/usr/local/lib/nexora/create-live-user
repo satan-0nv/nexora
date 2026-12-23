@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Creates the temporary live user, its passwordless sudo rule and the LightDM
 # autologin, but ONLY when booted from the NEXORA live ISO.
 #

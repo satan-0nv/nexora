@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Installs the base system on a virtual disk with the real install-disk: real
 # partitions, file systems, encryption, packages and boot loader. The desktop
 # part is replaced by a stub; install_target.sh tests it.

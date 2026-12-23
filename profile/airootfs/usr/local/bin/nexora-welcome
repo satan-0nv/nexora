@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # First screen of NEXORA: language, installation, look, drivers, updates.
 set -euo pipefail
 

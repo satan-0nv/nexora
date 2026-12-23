@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Adds the signed NEXORA package repository to pacman.
 #   nexora-repo                              the official repository
 #   nexora-repo URL KEY_FILE FINGERPRINT     another one

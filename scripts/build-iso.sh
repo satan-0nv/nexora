@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -76,6 +75,7 @@ for layer in "${LAYERS[@]}"; do
 done
 
 nexora_stage_icons "$BUILD_PROFILE/airootfs"
+nexora_stage_interpreter "$BUILD_PROFILE/airootfs"
 [[ "$EDITION" != full ]] || nexora_stage_plasma_wallpapers "$BUILD_PROFILE/airootfs"
 
 # Tells create-live-user which session to log into, and the user which edition
@@ -91,7 +91,7 @@ find_packages() {
 }
 find_packages
 if (( ${#nexora_packages[@]} == 0 && ! as_root )); then
-    "$ROOT/scripts/build-packages.sh"
+    bash "$ROOT/scripts/build-packages.sh"
     find_packages
 fi
 (( ${#nexora_packages[@]} == 3 )) || {

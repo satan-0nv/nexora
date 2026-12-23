@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Real installation test, without a virtual machine. Run as root in a
 # disposable privileged Arch container, with /target being a mount point:
 #   install_target.sh EDITION
@@ -77,6 +76,7 @@ check 'the NEXORA packages are installed' 'in_target pacman -Q nexora nexora-app
 check 'the VPN tool runs' '[[ "$(in_target nexora-vpn status --machine)" == *state=off* ]]'
 check 'the VPN lock is off until asked' '[[ ! -e /target/etc/nexora/vpn-lock.conf ]] && ! in_target systemctl is-enabled nexora-vpn-lock.service >/dev/null'
 check 'the NEXORA icons are in the icon index' '(for icon in nexora-logo org.nexora.vpn org.nexora.terminal; do grep -aqF "$icon" /target/usr/share/icons/hicolor/icon-theme.cache || { echo "missing: $icon"; exit 1; }; done)'
+check 'every installed script says that bash runs it' '[[ -z "$(find /target/usr/local/bin /target/usr/local/lib/nexora -type f -exec sh -c "[ \"\$(head -c 2 \"\$1\")\" = \"#!\" ] || echo \"\$1\"" _ {} \;)" ]]'
 check 'the terminal runs' 'in_target nexora-terminal --version'
 check 'no dependency is missing' 'in_target pacman -Dk'
 check 'the native tool runs' 'in_target nexora version'

@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Optional gaming set: Steam (with Proton), GameMode, MangoHud, Gamescope.
 set -euo pipefail
 

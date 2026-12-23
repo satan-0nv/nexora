@@ -20,6 +20,7 @@ std::string lower(std::string_view text)
     return result;
 }
 
+// Empty parts are dropped: "a,,b" gives two values.
 std::vector<std::string> split(std::string_view text, char separator)
 {
     std::vector<std::string> result;
@@ -46,6 +47,7 @@ std::vector<std::string> lines(std::string_view text)
     return result;
 }
 
+// Cuts a line the way OpenVPN does, with quotes and backslashes.
 std::vector<std::string> words(std::string_view text)
 {
     std::vector<std::string> result;
@@ -94,6 +96,7 @@ bool address(std::string_view text, int &family)
     return false;
 }
 
+// "10.0.0.1" and "10.0.0.0/8" are both fine.
 bool network(std::string_view text, int &family)
 {
     const auto slash = text.find('/');
@@ -111,6 +114,7 @@ bool hostname(std::string_view text)
             if (label == 0) return false;
             label = 0;
         } else {
+            // "_" is not allowed in theory, but real servers have it in their name.
             if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') return false;
             if (++label > 63) return false;
         }

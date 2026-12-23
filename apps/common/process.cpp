@@ -4,6 +4,8 @@
 
 namespace nexora {
 
+// Runs a program directly, without a shell in between: a file name or a VPN name
+// with quotes or ";" in it stays plain text and never becomes a command.
 Result run(const std::vector<std::string> &command, const std::string &input, const std::map<std::string, std::string> &environment)
 {
     std::vector<const char *> arguments;
@@ -14,11 +16,13 @@ Result run(const std::vector<std::string> &command, const std::string &input, co
     GError *error = nullptr;
     GSubprocessLauncher *launcher = g_subprocess_launcher_new(static_cast<GSubprocessFlags>(
         G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE));
+    // We read what nmcli and ip answer, so they must not answer in French.
     g_subprocess_launcher_setenv(launcher, "LC_ALL", "C.UTF-8", TRUE);
     for (const auto &[name, value] : environment) g_subprocess_launcher_setenv(launcher, name.c_str(), value.c_str(), TRUE);
     GSubprocess *process = g_subprocess_launcher_spawnv(launcher, arguments.data(), &error);
     g_object_unref(launcher);
     if (!process) {
+        // Same number as a shell gives for "command not found".
         result.code = 127;
         result.err = error->message;
         g_error_free(error);

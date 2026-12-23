@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Turns a freshly installed Arch system into a NEXORA edition.
 #   apply-target TARGET EDITION
 # TARGET is the mounted root of the new system. Packages come from the signed

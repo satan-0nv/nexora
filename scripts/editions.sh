@@ -92,6 +92,19 @@ nexora_edition_target_packages() {
     nexora_edition_packages "$1" "$2" | grep -Fxv archinstall
 }
 
+# The scripts in this repository have no "#!" line. An installed system cannot do
+# without it: that line is how the menu, sudo and systemd know that bash must
+# run the file. So it is written here, when the package or the ISO is made.
+nexora_stage_interpreter() {
+    local file
+    for file in "$1"/usr/local/bin/* "$1"/usr/local/lib/nexora/*; do
+        [[ -f "$file" && "$(head -c 2 -- "$file")" != '#!' ]] || continue
+        sed -i '1i #!/usr/bin/env bash' "$file"
+    done
+}
+
+# Plasma wants each wallpaper in a folder of its own, with a small description.
+# It ignores links to pictures outside that folder, hence the copies.
 nexora_stage_plasma_wallpapers() {
     local picture name folder
     for picture in "$1"/usr/share/backgrounds/nexora/*.jpg; do

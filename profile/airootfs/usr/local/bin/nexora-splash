@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # The NEXORA boot screen (Plymouth): logo and disk password.
 #   nexora-splash on|off|status
 # The boot menu keeps a second entry per kernel without the boot screen.

@@ -15,6 +15,8 @@ namespace nexora::vpn {
 
 namespace {
 
+// One small card per VPN, readable by everyone. No key and no password in here:
+// those are in the files of NetworkManager, for root only.
 const std::string folder = "/var/lib/nexora-vpn";
 
 class Descriptor {
@@ -31,6 +33,7 @@ private:
 
 }
 
+// /run is in memory: a key written there never reaches the disk.
 PrivateFolder::PrivateFolder()
 {
     char name[] = "/run/nexora-vpn-XXXXXX";
@@ -46,6 +49,7 @@ PrivateFolder::~PrivateFolder()
 
 std::string read_file(const std::string &path, std::size_t limit)
 {
+    // O_NONBLOCK, or a named pipe instead of a file would make us wait forever.
     const Descriptor file(open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
     struct stat information {};
     if (file.get() < 0 || fstat(file.get(), &information) != 0) throw Error("Fichier introuvable ou illisible : " + path);
@@ -61,6 +65,7 @@ std::string read_file(const std::string &path, std::size_t limit)
         text.append(buffer, static_cast<std::size_t>(count));
         if (text.size() > limit) throw Error("Fichier trop gros pour une configuration VPN : " + path);
     }
+    // Files saved with the Windows notepad can start with these three bytes.
     if (text.rfind("\xEF\xBB\xBF", 0) == 0) text.erase(0, 3);
     if (text.empty()) throw Error("Ce fichier est vide : " + path);
     if (text.find('\0') != std::string::npos || !g_utf8_validate(text.data(), static_cast<gssize>(text.size()), nullptr))
@@ -68,6 +73,8 @@ std::string read_file(const std::string &path, std::size_t limit)
     return text;
 }
 
+// Writes next to the file, then swaps: a power cut leaves the old one or the new
+// one, never half of it.
 void write_file(const std::string &path, const std::string &text, mode_t mode)
 {
     std::string temporary = path + ".XXXXXX";
@@ -131,6 +138,7 @@ std::vector<Entry> entries()
         try {
             result.push_back(deserialize(read_file(item.path(), 65536)));
         } catch (const Error &error) {
+            // One damaged card should not hide the others.
             g_printerr("%s : %s\n", item.path().c_str(), error.what());
         }
     }
@@ -167,6 +175,7 @@ std::string clean_name(const std::string &text)
     result = trim(result);
     while (result.size() > 60) {
         result.pop_back();
+        // Do not cut an accent in two.
         while (!result.empty() && !g_utf8_validate(result.c_str(), -1, nullptr)) result.pop_back();
     }
     while (!result.empty() && (result.front() == '-' || result.front() == '.' || result.front() == ' ')) result.erase(0, 1);

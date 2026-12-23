@@ -147,14 +147,14 @@ La construction demande un système Arch Linux à jour.
 sudo pacman -Syu --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs
 git clone https://github.com/satanbruleur2juif/nexora.git
 cd nexora
-./scripts/build-iso.sh --edition standard   # ou lite, full
+bash scripts/build-iso.sh --edition standard   # ou lite, full
 ```
 
 L'ISO est créée dans `out/`. Lance le script avec ton compte normal, sans `sudo`. Pour l'essayer dans QEMU :
 
 ```bash
 sudo pacman -S --needed qemu-desktop
-./scripts/test-qemu.sh
+bash scripts/test-qemu.sh
 ```
 
 Pour compiler et tester seulement les outils natifs :

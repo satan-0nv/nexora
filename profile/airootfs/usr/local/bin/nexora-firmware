@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Updates the firmware (BIOS, SSD, docks...) of hardware whose maker publishes
 # it on LVFS. Only runs when asked; fwupd checks the signatures.
 #   nexora-firmware [--check]

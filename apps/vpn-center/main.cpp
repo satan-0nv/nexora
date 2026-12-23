@@ -26,6 +26,8 @@ struct Call {
     Done done;
 };
 
+// What the window currently shows. "updating" is on while we move the switches
+// ourselves, so that we do not take it for a click.
 struct App {
     GtkWidget *window = nullptr, *card = nullptr, *title = nullptr, *detail = nullptr, *traffic = nullptr, *connect = nullptr;
     GtkWidget *list = nullptr, *lock = nullptr, *lan = nullptr, *spinner = nullptr, *bar = nullptr, *message = nullptr, *settings = nullptr;
@@ -51,6 +53,8 @@ void finished(GObject *source, GAsyncResult *result, gpointer data)
     g_object_unref(call->process);
 }
 
+// The window has no rights and no VPN logic: everything goes through nexora-vpn,
+// in the background, so that it never freezes.
 void start(const std::vector<std::string> &command, const std::string &input, Done done)
 {
     std::vector<const char *> arguments;
@@ -103,6 +107,7 @@ void act(std::vector<std::string> command, bool administrator, const std::string
     start(command, input, [administrator, then](int code, const std::string &out, const std::string &err) {
         set_busy(false);
         const bool handled = then && then(code, out, err);
+        // pkexec gives 126 or 127 when the password dialog is closed.
         if (!handled && administrator && (code == 126 || code == 127) && err.find("nexora") == std::string::npos) say("Action annulée : l'identification n'a pas été faite.", GTK_MESSAGE_WARNING);
         else if (!handled) say(code == 0 ? out : err.empty() ? "L'action a échoué." : err, code == 0 ? GTK_MESSAGE_INFO : GTK_MESSAGE_ERROR);
         app.known.clear();
@@ -153,6 +158,8 @@ void remove_profile(GtkButton *, gpointer data)
 
 void fill(const std::string &text)
 {
+    // The list is read every two seconds. Rebuilding it each time would make the
+    // buttons jump under the mouse.
     if (text == app.known) return;
     app.known = text;
     app.updating = true;
@@ -197,6 +204,8 @@ void show(const std::string &text)
     auto values = nexora::pairs(text);
     const std::string state = values["state"];
     const auto received = g_ascii_strtoull(values["received"].c_str(), nullptr, 10), sent = g_ascii_strtoull(values["sent"].c_str(), nullptr, 10);
+    // We keep sending and nothing comes back: after a few rounds (two seconds each),
+    // the server is probably gone, even if the tunnel still looks fine.
     app.silent = state == "on" && received == app.received && sent > app.sent + 200 ? app.silent + 1 : received == app.received && app.silent > 0 && state == "on" ? app.silent + 1 : 0;
     if (app.silent == 0) app.sent = sent;
     app.received = received;
@@ -291,6 +300,8 @@ bool credentials(std::string &user, std::string &password)
 void import_file(const std::string &path)
 {
     act({"import", path}, true, "", [path](int code, const std::string &, const std::string &) {
+        // 3 means that this VPN wants a user name: ask for it and try again. The password
+        // goes through the input, never on the command line where others could read it.
         if (code != 3) return false;
         std::string user, password;
         if (credentials(user, password)) act({"import", path, "--user", user}, true, password + "\n");

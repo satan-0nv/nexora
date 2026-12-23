@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Sets the NEXORA wallpaper on every monitor and workspace, once per user.
 # xfdesktop names its settings after the monitor (monitorVirtual-1, monitoreDP-1,
 # ...), which is only known at login, so this runs from the session autostart.

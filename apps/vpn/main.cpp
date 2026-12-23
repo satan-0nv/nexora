@@ -115,6 +115,7 @@ void show_status(bool machine)
     std::cout << "Blocage sans VPN : " << (lock.enabled ? lock.lan ? "actif (réseau local autorisé)" : "actif" : "inactif") << '\n';
 }
 
+// Answers 6 when something goes around the VPN, so that scripts can use it too.
 int show_leaks()
 {
     const Leaks found = leaks();
@@ -137,6 +138,7 @@ int show_leaks()
     return leak ? 6 : 0;
 }
 
+// The only command that talks to a website, and only when it is asked to.
 int show_address()
 {
     const auto result = run({"curl", "--silent", "--fail", "--proto", "=https", "--max-time", "8", "--max-filesize", "200", "https://icanhazip.com"});
@@ -147,6 +149,7 @@ int show_address()
     return 0;
 }
 
+// The full path matters: sudo must run our program, not one of the same name.
 void need_root(char **argv)
 {
     if (geteuid() == 0) return;
@@ -207,6 +210,7 @@ int main_command(int argc, char **argv)
         try {
             entry = import_profile(path, name, credentials, ignored);
         } catch (const Error &error) {
+            // 3 means that a password is missing. The window has its own dialog for it.
             if (error.code() != 3 || !isatty(STDIN_FILENO)) throw;
             credentials.user = ask("Nom d'utilisateur du VPN : ", false);
             credentials.password = ask("Mot de passe du VPN : ", true);
@@ -264,6 +268,7 @@ int main_command(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+    // "nexora-vpn list | head" is not an error.
     std::signal(SIGPIPE, SIG_IGN);
     try {
         return main_command(argc, argv);

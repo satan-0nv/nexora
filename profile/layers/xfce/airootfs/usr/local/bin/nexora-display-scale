@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Makes text and buttons readable on very sharp screens (4K, 2.8K laptops),
 # once per user. The choice can be changed in Appearance > Settings.
 #   nexora-display-scale [--print]

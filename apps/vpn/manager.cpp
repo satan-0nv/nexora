@@ -50,6 +50,8 @@ std::string edit(const std::string &text, const std::function<void(GKeyFile *)> 
     return result;
 }
 
+// NetworkManager sometimes says "yes" and ignores the file. So we ask for the
+// connection right after, and clean up if it is not there.
 void load(const Entry &entry, const std::string &text)
 {
     write_file(keyfile(entry), text, 0600);
@@ -63,6 +65,8 @@ void load(const Entry &entry, const std::string &text)
     }
 }
 
+// The OpenVPN module picks its own subfolder, and it has changed with versions.
+// Looking for the uuid everywhere is the only way to leave no key behind.
 void delete_certificates(const std::string &uuid)
 {
     std::error_code problem;
@@ -95,6 +99,7 @@ void write_servers(GKeyFile *file, const Entry &entry)
     g_key_file_set_value(file, "vpn", "remote", text.c_str());
 }
 
+// IPv4 first: many home connections announce an IPv6 that does not work.
 std::string resolve(const std::string &host)
 {
     addrinfo hints {}, *found = nullptr;
@@ -112,6 +117,8 @@ std::string resolve(const std::string &host)
     return result;
 }
 
+// With the lock on, the PC cannot ask a DNS for the address of the VPN server.
+// So we look it up now and keep it.
 void pin(Entry &entry)
 {
     for (auto &server : entry.servers) {
@@ -159,6 +166,8 @@ unsigned long long counter(const std::string &device, const char *name)
     return value;
 }
 
+// Asks the kernel which way a packet would go. Nothing is sent.
+// Our tunnels all have a name that starts with "nxv".
 bool inside(const std::string &target, bool &route)
 {
     const auto result = run({"ip", "-o", "route", "get", target});
@@ -224,6 +233,8 @@ Entry import_profile(const std::string &path, const std::string &name, const Cre
         const PrivateFolder folder;
         const std::string source = folder.path() + "/" + entry.uuid + ".ovpn";
         write_file(source, profile.text, 0600);
+        // The module copies the certificates into $HOME. We give it a folder that only
+        // root can open, instead of the home of the person.
         const auto imported = run({"nmcli", "connection", "import", "--temporary", "type", "openvpn", "file", source}, {}, {{"HOME", secrets}});
         std::string temporary, location;
         for (const auto &line : lines(run({"nmcli", "-t", "-f", "NAME,UUID,FILENAME", "connection", "show"}).out)) {
@@ -244,6 +255,7 @@ Entry import_profile(const std::string &path, const std::string &name, const Cre
             g_key_file_set_string(data, "vpn", "dev", entry.device.c_str());
             g_key_file_set_string(data, "vpn", "dev-type", "tun");
             g_key_file_set_string(data, "vpn", "persistent", "true");
+            // A negative number means "only this DNS": the one of the router is left out.
             g_key_file_set_integer(data, "ipv4", "dns-priority", -50);
             g_key_file_set_integer(data, "ipv6", "dns-priority", -50);
             if (profile.asks_password) {
@@ -288,6 +300,8 @@ void connect(const Entry &entry)
         throw Error("La connexion à « " + entry.name + " » a échoué : le serveur ne répond pas ou refuse.", 4);
     }
     if (!entry.wireguard()) return;
+    // WireGuard is "connected" as soon as it has its settings, even if the server is
+    // dead. We only believe it once the server has sent something, within 10 seconds.
     for (int i = 0; i < 100; i++) {
         if (counter(entry.device, "rx_bytes") > 0) return;
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -321,6 +335,8 @@ void set_automatic(const Entry &chosen, bool automatic)
     }
 }
 
+// Called at each network change. OpenVPN needs a network that is already up, so
+// NetworkManager cannot start it alone as it does with WireGuard.
 void dispatch()
 {
     const auto running = active("any");
@@ -367,6 +383,7 @@ void protect(bool lan)
 {
     auto known = entries();
     if (known.empty()) throw Error("Importe d'abord un VPN : sans lui, Internet serait entièrement bloqué.");
+    // All addresses first: if one is missing, we stop before touching anything.
     for (auto &entry : known) pin(entry);
     for (const auto &entry : known) rewrite(entry);
     enable_lock(all_servers(known), lan);

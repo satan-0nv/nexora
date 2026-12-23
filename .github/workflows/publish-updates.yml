@@ -30,7 +30,7 @@ jobs:
             useradd -m builder
             cp -r /src /home/builder/src
             chown -R builder: /home/builder/src
-            runuser -u builder -- env NEXORA_PKGREL="$NEXORA_PKGREL" /home/builder/src/scripts/build-packages.sh
+            runuser -u builder -- env NEXORA_PKGREL="$NEXORA_PKGREL" bash /home/builder/src/scripts/build-packages.sh
             mkdir -p /src/out
             cp -r /home/builder/src/out/packages /src/out/
           '

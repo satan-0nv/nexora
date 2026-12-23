@@ -1,4 +1,6 @@
-#!/usr/bin/env bash
+# Tries the VPN for real, with nothing leaving the machine. A second network
+# plays the Internet provider, a website, a printer and the VPN server, and
+# tcpdump listens to everything that the "PC" sends to it.
 set -uo pipefail
 [[ "$EUID" -eq 0 && -f /.dockerenv ]] || { echo "Only for disposable containers." >&2; exit 1; }
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -6,6 +8,7 @@ part="${1:?wireguard or openvpn}"
 shots="${2:-/tmp/shots}"
 mkdir -p "$shots"
 failed=0
+# A test that hangs counts as failed after 70 seconds instead of blocking all.
 check() {
     local begin=$SECONDS main guard code
     (eval "$2") >/tmp/check.log 2>&1 & main=$!
@@ -27,6 +30,7 @@ pacman -U --noconfirm /tmp/nexora-apps-*.pkg.tar.zst >/dev/null || exit 1
 echo "::endgroup::"
 
 work="$(mktemp -d)"; cd "$work" || exit 1
+# Cut from the real Internet, so a leak can only go to our fake one.
 ip link set eth0 down
 umount /etc/resolv.conf 2>/dev/null; rm -f /etc/resolv.conf
 mount -o remount,ro /sys
@@ -57,6 +61,7 @@ start_wireguard() {
 stop_wireguard() { pkill -P "$wg_dns" 2>/dev/null; kill "$wg_dns" 2>/dev/null; n ip link del wgs0; }
 start_wireguard
 config() {
+    # PostUp is the trap: if this file appears, we have run a command from a profile.
     printf '[Interface]\nPrivateKey = %s\nAddress = 10.66.0.2/32%s\nDNS = 10.66.0.1\nPostUp = touch /tmp/pwned\n\n[Peer]\nPublicKey = %s\nEndpoint = %s\nAllowedIPs = 0.0.0.0/0%s\nPersistentKeepalive = 5\n' \
         "$(<client.key)" "$2" "$(<server.pub)" "$1" "$3"
 }
@@ -85,8 +90,10 @@ site() { curl -s -m "${2:-4}" "http://$1/" | grep -q bonjour; }
 four=198.51.100.10 six='[2001:db8:100::10]'
 asked() { getent ahostsv4 "$1" >/dev/null; }
 count() { grep -c "query" "$1"; }
+# What a locked PC may still send: joining the network, and the VPN servers.
 allowed='not arp and not igmp and not (udp and dst host 203.0.113.1 and dst port 51820) and not (dst host 203.0.113.2 and dst port 1194) and not (icmp6 and ip6[40] >= 133 and ip6[40] <= 137) and not (ip6 and ip6[6] = 0)'
 listen() { n tcpdump -i lan1 -Q in -nn -l "$allowed" >"$1" 2>/dev/null & ears=$!; sleep 0.7; }
+# tcpdump prints an empty line when it stops, hence the "at least one character".
 silence() { sleep 0.7; pkill -P "$ears" 2>/dev/null; kill "$ears" 2>/dev/null; wait "$ears" 2>/dev/null; [[ -e "$1" ]] && ! grep -m 5 . "$1"; }
 normal() { site $four && site "$six" && asked site.test; }
 try_everything() { site $four 2; site "$six" 2; asked site.test; curl -s -m 2 http://site.test/ >/dev/null; ping -c1 -W1 $four >/dev/null; ping -6 -c1 -W1 2001:db8:100::10 >/dev/null; true; }
@@ -95,6 +102,7 @@ until_true() { local end=$((SECONDS + $1)); while (( SECONDS < end )); do eval "
 
 check 'the test network works before' 'until_true 20 normal'
 listen before; try_everything; sleep 0.5
+# Without this one, a deaf detector would make every other test pass.
 check 'the leak detector sees normal traffic' '! silence before && [[ "$(grep -c 198.51.100.10 before)" -gt 3 && "$(grep -c "2001:db8:100::10" before)" -gt 3 ]] && grep -F "site.test" before'
 
 test_wireguard() {
@@ -140,6 +148,7 @@ stop_wireguard; listen lost; try_everything; try_everything
 check 'server lost: nothing gets out' 'silence lost && ! site $four 2'
 start_wireguard
 check 'server back: the tunnel works again' 'until_true 30 "site $four 2"'
+# Keeps asking for pages during the change: leaks happen in these few moments.
 listen moved; (while sleep 0.2; do curl -s -m 1 http://$four/ >/dev/null; curl -s -m 1 "http://$six/" >/dev/null; done) & noise=$!
 nmcli --wait 20 connection up ailleurs >/dev/null; sleep 3; kill $noise; wait $noise 2>/dev/null
 check 'another network: nothing gets out' 'silence moved'
@@ -151,6 +160,8 @@ listen manual; nexora-vpn down >/dev/null; try_everything
 check 'disconnected by hand: nothing gets out' 'silence manual'
 
 nexora-vpn auto maison on >/dev/null
+# A restart, as close as a container gets: no network, no rule, no tunnel left.
+# boot_lock.sh does it again with a real one.
 kill $nm; wait $nm 2>/dev/null; ip link del nxv0 2>/dev/null; ip address flush dev lan0; nft delete table inet nexora_vpn
 listen boot; nexora-vpn protect apply; applied=$?
 (while sleep 0.1; do curl -s -m 1 http://$four/ >/dev/null; curl -s -m 1 "http://$six/" >/dev/null; getent ahostsv4 site.test >/dev/null; done) & noise=$!
@@ -171,6 +182,7 @@ openssl req -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -subj /CN=ovpn.
 printf 'keyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' >ext
 openssl x509 -req -in srv.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 2 -extfile ext -out srv.crt >/dev/null 2>&1
 openvpn --genkey tls-crypt ta.key
+# The server checks a password with spaces, ";" and "=" to catch bad quoting.
 printf '#!/bin/bash\nmapfile -t line <"$1"\n[[ "${line[0]}" == sam && "${line[1]}" == "mot de passe;=1" ]]\n' >verify; chmod +x verify; chmod 755 "$work"
 nexora-vpn import maison.conf >/dev/null; nexora-vpn import complet.conf --name "Tout protégé" >/dev/null
 start_openvpn() {

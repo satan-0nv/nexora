@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Runs nexora-customize with stub desktop programs and checks what it changes.
 set -euo pipefail
 

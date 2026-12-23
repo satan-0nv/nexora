@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Goes through the screens of nexora-install with prepared answers. Nothing is
 # installed: install-disk is replaced by a program that records what it gets.
 set -euo pipefail

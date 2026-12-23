@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # First and only program of the test machine: measures, prints, powers off.
 export PATH=/usr/bin LC_ALL=C
 b=/bench/kernel_bench

@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Opens the real windows of nexora-install on a virtual screen, answers with the
 # keyboard and the mouse, and takes a screenshot of each one. The disk is never
 # touched: install-disk is replaced.

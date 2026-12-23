@@ -24,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      # The Full edition needs more room than GitHub gives.
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -42,12 +43,13 @@ jobs:
             useradd -m builder
             cp -r /src /home/builder/src
             chown -R builder: /home/builder/src
-            runuser -u builder -- env NEXORA_PKGREL="$NEXORA_PKGREL" /home/builder/src/scripts/build-packages.sh
+            runuser -u builder -- env NEXORA_PKGREL="$NEXORA_PKGREL" bash /home/builder/src/scripts/build-packages.sh
             mkdir -p out
             cp -r /home/builder/src/out/packages out/
-            NEXORA_ALLOW_ROOT=1 ./scripts/build-iso.sh --edition "$EDITION"
+            NEXORA_ALLOW_ROOT=1 bash scripts/build-iso.sh --edition "$EDITION"
           '
 
+      # An ISO that builds is not yet an ISO that starts.
       - name: Start the ISO in a virtual machine (BIOS and UEFI)
         env:
           EDITION: ${{ matrix.edition }}

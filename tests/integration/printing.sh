@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Prints a real document, through the filters, to a pretend network printer
 # (a program that listens on port 9100 and keeps what it receives): plain text and PDF, for a
 # PostScript printer and for one that wants pixels.

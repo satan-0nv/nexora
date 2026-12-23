@@ -1,4 +1,3 @@
-#!/usr/bin/env bash
 # Text installer, for custom partitions. archinstall handles the disk, the base system and the user;
 # nexora-apply-target then turns that base into the running NEXORA edition.
 #   nexora-install --text     full installation

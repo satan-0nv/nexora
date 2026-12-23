@@ -21,6 +21,8 @@ GtkWidget *icon_button(const char *icon, const char *tip)
     return button;
 }
 
+// GTK wants a C function and a pointer. This lets us give it a lambda, and frees
+// it together with the button.
 void on(GtkWidget *widget, const char *signal, std::function<void()> action)
 {
     g_signal_connect_data(widget, signal, G_CALLBACK(+[](GtkWidget *, gpointer data) { (*static_cast<std::function<void()> *>(data))(); }),
@@ -53,6 +55,8 @@ Window::Window(GtkApplication *application, Settings settings, const Launch &lau
     window_ = gtk_application_window_new(application);
     gtk_window_set_default_size(GTK_WINDOW(window_), 940, 580);
     gtk_window_set_icon_name(GTK_WINDOW(window_), "org.nexora.terminal");
+    // Needed for the see-through background. Without a compositor there is none, and
+    // the terminal is simply opaque.
     GdkVisual *visual = gdk_screen_get_rgba_visual(gtk_widget_get_screen(window_));
     if (visual) gtk_widget_set_visual(window_, visual);
     gtk_widget_set_app_paintable(window_, TRUE);
@@ -128,6 +132,7 @@ Window::Window(GtkApplication *application, Settings settings, const Launch &lau
             g_signal_handlers_disconnect_by_data(found.second->terminal(), found.second.get());
             g_object_unref(found.first);
         }
+        // GTK is still busy with this window: delete it on the next turn.
         g_idle_add([](gpointer window) -> gboolean {
             delete static_cast<Window *>(window);
             return G_SOURCE_REMOVE;
@@ -177,6 +182,8 @@ void Window::add_tab(const Launch &launch)
     refresh_titles();
 }
 
+// The part to cut may already be half of something. The new divider takes its
+// exact place, and holds the old part and the new one.
 void Window::split(GtkOrientation orientation)
 {
     if (!current_) return;
@@ -206,6 +213,7 @@ std::vector<Pane *> Window::panes_of(GtkWidget *page) const
     return result;
 }
 
+// Asks only when something is running. An idle shell closes without a question.
 bool Window::may_close(const std::vector<Pane *> &panes)
 {
     std::string busy;
@@ -220,6 +228,8 @@ bool Window::may_close(const std::vector<Pane *> &panes)
     return good;
 }
 
+// We are often called by the pane itself ("my shell has ended"), so it cannot be
+// deleted right here.
 void Window::forget(Pane *pane)
 {
     GtkWidget *widget = pane->widget();
@@ -232,6 +242,8 @@ void Window::forget(Pane *pane)
     }, node.mapped().release());
 }
 
+// Alone in its tab: the tab goes, and the window with the last one. Otherwise the
+// other half takes the whole place.
 void Window::close(Pane *pane)
 {
     if (!pane || !panes_.count(pane->widget())) return;
@@ -424,6 +436,7 @@ bool Window::key(GdkEventKey *event)
         if (symbol == GDK_KEY_Page_Up) return gtk_notebook_prev_page(GTK_NOTEBOOK(book_)), true;
         if (symbol == GDK_KEY_Page_Down) return gtk_notebook_next_page(GTK_NOTEBOOK(book_)), true;
     }
+    // Alt+1 to Alt+9 by position: on a French keyboard, digits need Shift.
     if (state == GDK_MOD1_MASK && event->hardware_keycode >= 10 && event->hardware_keycode <= 18 && gtk_notebook_get_n_pages(GTK_NOTEBOOK(book_)) > 1) {
         gtk_notebook_set_current_page(GTK_NOTEBOOK(book_), event->hardware_keycode - 10);
         return true;
