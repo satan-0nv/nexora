@@ -66,7 +66,7 @@ static int hog(int count)
 {
     for (int i = 1; i < count; i++)
         if (fork() == 0) break;
-    for (volatile uint64_t x = 0;; x++) { }
+    for (;;) __asm__ volatile("" ::: "memory");
     return 0;
 }
 
