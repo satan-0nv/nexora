@@ -21,6 +21,9 @@ jobs:
       - name: Test in an isolated network
         run: |
           sudo modprobe -a wireguard tun
+          for profile in /etc/apparmor.d/{wg,wg-quick,openvpn,tcpdump,usr.bin.tcpdump}; do
+            [[ ! -e "$profile" ]] || sudo apparmor_parser -R "$profile" || true
+          done
           mkdir -p shots
           app="${{ matrix.app }}"; part=(); [[ "$app" != vpn-* ]] || part=("${app#vpn-}")
           docker run --rm --privileged -v /lib/modules:/lib/modules:ro -v "$PWD:/src:ro" -v "$PWD/shots:/shots" \

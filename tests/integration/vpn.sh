@@ -87,14 +87,15 @@ asked() { getent ahostsv4 "$1" >/dev/null; }
 count() { grep -c "query" "$1"; }
 allowed='not arp and not igmp and not (udp and dst host 203.0.113.1 and dst port 51820) and not (dst host 203.0.113.2 and dst port 1194) and not (icmp6 and ip6[40] >= 133 and ip6[40] <= 137) and not (ip6 and ip6[6] = 0)'
 listen() { n tcpdump -i lan1 -Q in -nn -l "$allowed" >"$1" 2>/dev/null & ears=$!; sleep 0.7; }
-silence() { sleep 0.7; pkill -P "$ears" 2>/dev/null; kill "$ears" 2>/dev/null; wait "$ears" 2>/dev/null; [[ ! -s "$1" ]] || { head -n 5 "$1"; return 1; }; }
+silence() { sleep 0.7; pkill -P "$ears" 2>/dev/null; kill "$ears" 2>/dev/null; wait "$ears" 2>/dev/null; [[ -e "$1" ]] && ! grep -m 5 . "$1"; }
+normal() { site $four && site "$six" && asked site.test; }
 try_everything() { site $four 2; site "$six" 2; asked site.test; curl -s -m 2 http://site.test/ >/dev/null; ping -c1 -W1 $four >/dev/null; ping -6 -c1 -W1 2001:db8:100::10 >/dev/null; true; }
 is() { [[ "$(nexora-vpn status --machine)" == *"$1"* ]]; }
 until_true() { local end=$((SECONDS + $1)); while (( SECONDS < end )); do eval "$2" && return; sleep 0.5; done; return 1; }
 
-check 'the test network works before' 'site $four && site "$six" && asked site.test'
+check 'the test network works before' 'until_true 20 normal'
 listen before; try_everything; sleep 0.5
-check 'the leak detector sees normal traffic' '! silence before'
+check 'the leak detector sees normal traffic' '! silence before && [[ "$(grep -c 198.51.100.10 before)" -gt 3 && "$(grep -c "2001:db8:100::10" before)" -gt 3 ]] && grep -F "site.test" before'
 
 test_wireguard() {
 echo '[Interface]' >broken.conf; head -c 3000 /dev/urandom >random.conf; : >empty.conf; echo client >broken.ovpn
