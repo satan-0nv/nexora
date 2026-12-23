@@ -9,7 +9,7 @@ check() { local begin=$SECONDS; if (eval "$2") >/tmp/check.log 2>&1; then echo "
 
 echo "::group::Packages"
 sed -i '/^NoExtract/d' /etc/pacman.conf
-pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 networkmanager networkmanager-openvpn nftables iproute2 polkit curl python arch-audit pacman-contrib clamav \
+pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 networkmanager networkmanager-openvpn nftables iproute2 polkit curl python arch-audit pacman-contrib clamav libutempter \
     xorg-server-xvfb xdotool imagemagick adwaita-icon-theme ttf-dejavu desktop-file-utils less >/dev/null || exit 1
 useradd -m builder
 cp -r "$src" /home/builder/src && chown -R builder: /home/builder/src
@@ -67,7 +67,7 @@ chmod 755 /usr/bin/less
 # This one is allowed a single change of rights. More than that must be seen.
 helper=/usr/lib/utempter/utempter
 chown root:utmp $helper; chmod 2755 $helper
-check 'integrity: the usual rights of utempter' '! nexora-security integrity | grep -F $helper'
+check 'integrity: the usual rights of utempter' '[[ -f $helper ]] && ! nexora-security integrity | grep -F $helper'
 chmod 6755 $helper
 check 'integrity: too many rights on utempter' 'nexora-security integrity >helper.txt; grep -F $helper helper.txt'
 chmod 2755 $helper
