@@ -5,9 +5,13 @@ exec >/dev/ttyS0 2>&1
 say() { printf 'PROBE %s\n' "$*"; }
 wait_for() { local n="$1"; shift; while (( n-- )); do if "$@" >/dev/null 2>&1; then return 0; fi; sleep 1; done; return 1; }
 
-wait_for 90 systemctl is-active display-manager.service
+# The boot menu of the ISO also writes there, without ending its line.
+printf '\n\n'
+# The live system starts its login screen without the usual second name.
+login_screen() { systemctl is-active display-manager.service lightdm.service sddm.service | grep -x active; }
+wait_for 90 login_screen
 sleep 12
-say "login-screen $(systemctl is-active display-manager.service)"
+say "login-screen $(login_screen | head -n1)"
 say "graphical $(systemctl is-active graphical.target)"
 say "kernel $(uname -r)"
 say "cmdline $(cat /proc/cmdline)"
@@ -28,10 +32,11 @@ nexora hardware | head -n 12 | sed 's/^/HARDWARE /'
 journalctl -b -p err -o cat --no-pager | sort | uniq -c | sort -rn | head -n 25 | sed 's/^/ERROR /'
 say ready-for-login
 
-session() { loginctl list-sessions --no-legend | grep -w sam | grep -qw seat0; }
+# sam: installed system; nexora-live: live system, which logs in by itself.
+session() { loginctl list-sessions --no-legend | grep -E '\b(sam|nexora-live)\b' | grep -qw seat0; }
 if wait_for 90 session; then
     sleep 60
-    say "desktop $(pgrep -u sam -x 'xfce4-panel|plasmashell' | wc -l)"
+    say "desktop $(pgrep -x 'xfce4-panel|plasmashell' | wc -l)"
     say "memory-used $(awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { print int((t - a) / 1024) }' /proc/meminfo) MB, huge pages $(awk '/^AnonHugePages/ { print int($2 / 1024) }' /proc/meminfo) MB"
     say "failed-user $(systemctl --user -M sam@ --failed --plain --no-legend 2>/dev/null | awk '{ print $1 }' | tr '\n' ' ')"
 else

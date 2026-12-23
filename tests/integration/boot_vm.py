@@ -56,7 +56,9 @@ class Machine:
                    "-display", "none", "-device", "virtio-vga,xres=1280,yres=800", "-serial", f"file:{self.serial}",
                    "-nic", "user,model=virtio-net-pci", "-qmp", f"unix:{work}/{name}.qmp,server=on,wait=off"]
         if iso:
-            command += ["-cdrom", image]
+            # As people do it: the ISO copied on a USB stick.
+            command += ["-drive", f"if=none,id=stick,format=raw,readonly=on,file={image}", "-device", "qemu-xhci",
+                        "-device", "usb-storage,drive=stick,bootindex=0"]
         else:
             command += ["-drive", f"file={image},format=raw,if=virtio,cache=unsafe,snapshot=on"]
         if firmware == "uefi":
@@ -222,8 +224,9 @@ if encrypt:
     check("the disk password is asked on the boot screen", asked)
 if iso:
     machine.wait_for("PROBE ready-for-login", 60)
-    time.sleep(25)
+    machine.wait_for("PROBE look-now", 200)
     machine.picture("desktop")
+    check("the live desktop opens by itself", value(machine.log(), "desktop") not in ("", "0"), value(machine.log(), "desktop"))
 else:
     session(machine)
     check("the AZERTY password opens the desktop", value(machine.log(), "desktop") not in ("", "0"), value(machine.log(), "desktop"))

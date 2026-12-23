@@ -16,6 +16,8 @@ apply plasma-apply-colorscheme BreezeDark
 apply plasma-apply-colorscheme --accent-color '#35a854'
 apply plasma-apply-desktoptheme breeze-dark
 apply plasma-apply-cursortheme capitaine-cursors
+# The layout sets it too, but Plasma sometimes puts its own back at first start.
+apply plasma-apply-wallpaperimage /usr/share/backgrounds/nexora/nexora-green.jpg
 # Windows of GTK programs read this instead of the Plasma colors.
 apply gsettings set org.gnome.desktop.interface gtk-theme Breeze-Dark
 apply gsettings set org.gnome.desktop.interface color-scheme prefer-dark

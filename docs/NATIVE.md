@@ -76,3 +76,11 @@ Constats non corrigés (décisions à prendre) :
 - Actions GitHub de la CI : **épinglées par SHA** (corrigé).
 - `scripts/publish-github.*` : refusent maintenant de publier des fichiers ressemblant à des secrets et le `.gitignore` en exclut plusieurs types. `git add -A` reste utilisé : un secret au nom inhabituel passerait.
 - Les octets 0x80–0xFF (UTF-8 valide ou non) ne sont pas filtrés ; les contrôles C1 8 bits ne concernent que de rares terminaux non UTF-8.
+
+## Noyau
+
+NEXORA garde le noyau d'Arch, sans version modifiée : elle reçoit ainsi les correctifs de sécurité le jour même. Sa configuration a été relue (7.3.9) : préemption, 1000 Hz, `sched_ext`, NTSYNC et MGLRU y sont déjà.
+
+Un seul frein a été trouvé : `zswap`, actif par défaut, compresse la mémoire avant un swap qui l'est déjà (zram). NEXORA le coupe (`/usr/lib/tmpfiles.d/nexora-memory.conf`). Mesure en machine virtuelle, un programme de 1200 Mo limité à 500 Mo de mémoire : il termine en 6 à 7 s sans `zswap` (2 essais), et il est arrêté avant la fin avec `zswap` (2 essais). La limite par programme rend ce cas plus sévère qu'un usage normal.
+
+Les grandes pages (`always` ou `madvise`) ne changent pas la mémoire utilisée par le bureau Lite : 591 et 595 Mo. Le réglage d'Arch est conservé.
