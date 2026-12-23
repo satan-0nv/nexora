@@ -74,6 +74,9 @@ manager="$(nexora_edition_display_manager "$edition")"
 session="$(nexora_edition_session "$edition")"
 home=/target/home/tester
 check 'the NEXORA packages are installed' 'in_target pacman -Q nexora nexora-apps "nexora-desktop-$edition"'
+check 'the VPN tool runs' '[[ "$(in_target nexora-vpn status --machine)" == *state=off* ]]'
+check 'the VPN lock is off until asked' '[[ ! -e /target/etc/nexora/vpn-lock.conf ]] && ! in_target systemctl is-enabled nexora-vpn-lock.service >/dev/null'
+check 'the terminal runs' 'in_target nexora-terminal --version'
 check 'no dependency is missing' 'in_target pacman -Dk'
 check 'the native tool runs' 'in_target nexora version'
 check "the $manager login screen starts at boot" '[[ "$(readlink /target/etc/systemd/system/display-manager.service)" == *"/$manager.service" ]]'

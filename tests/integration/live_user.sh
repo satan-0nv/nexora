@@ -41,7 +41,7 @@ mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 env_run() { env NEXORA_TEST=1 PATH="$stubs:$PATH" STUB_LOG="$work/useradd.log" NEXORA_ETC="$work/etc" \
     NEXORA_LIVE_MARKER="$work/marker" "$@" bash "$script" 2>/dev/null; }
 if env_run; then ok 'installed system: exits cleanly'; else fail 'installed system: should exit 0'; fi
-[[ ! -e "$work/etc/sudoers.d/10-nexora-live" && ! -e "$work/useradd.log" \
+[[ ! -e "$work/etc/sudoers.d/10-nexora-live" && ! -e "$work/etc/polkit-1" && ! -e "$work/useradd.log" \
    && ! -e "$work/etc/lightdm/lightdm.conf.d/60-nexora-live-autologin.conf" ]] \
     && ok 'installed system: no sudoers rule, no user' || fail 'installed system got live privileges'
 
@@ -56,6 +56,9 @@ grep -q '^autologin-user=nexora-live$' "$autologin" && ok 'live: autologin writt
 grep -q '"lock".*"enabled" type="bool" value="false"' "$work/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-screensaver.xml" \
     && ok 'live: the screen never locks' || fail 'live: screen lock is not disabled'
 grep -q -- '--create-home' "$work/useradd.log" && ok 'live: user created' || fail 'live: useradd not called'
+
+grep -q 'subject.user == "nexora-live" && subject.local && subject.active' "$work/etc/polkit-1/rules.d/10-nexora-live.rules" \
+    && ok 'live: windows can ask for administrator rights' || fail 'live: polkit rule content'
 
 # 3. Idempotent: existing user is not created twice.
 : >"$work/useradd.log"

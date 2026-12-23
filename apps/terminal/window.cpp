@@ -11,8 +11,7 @@ const char *const style =
     "notebook.nx-book > header { padding: 0; }"
     "notebook.nx-book > header tab { padding: 4px 10px; min-width: 110px; }"
     "notebook.nx-book, notebook.nx-book > stack { background: transparent; }"
-    ".nx-finder { padding: 6px; background-color: @theme_bg_color; }"
-    "";
+    ".nx-finder { padding: 6px; background-color: @theme_bg_color; }";
 
 GtkWidget *icon_button(const char *icon, const char *tip)
 {
@@ -47,7 +46,7 @@ Window::Window(GtkApplication *application, Settings settings, const Launch &lau
     if (!styled) {
         GtkCssProvider *provider = gtk_css_provider_new();
         gtk_css_provider_load_from_data(provider, style, -1, nullptr);
-        gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
         g_object_unref(provider);
         styled = true;
     }
@@ -160,6 +159,7 @@ void Window::add_tab(const Launch &launch)
     GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *tab = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6), *name = gtk_label_new("Terminal"), *quit = icon_button("window-close-symbolic", "Fermer l'onglet");
     gtk_box_pack_start(GTK_BOX(page), pane->widget(), TRUE, TRUE, 0);
     gtk_label_set_ellipsize(GTK_LABEL(name), PANGO_ELLIPSIZE_MIDDLE);
+    gtk_label_set_width_chars(GTK_LABEL(name), 18);
     gtk_label_set_max_width_chars(GTK_LABEL(name), 26);
     gtk_button_set_relief(GTK_BUTTON(quit), GTK_RELIEF_NONE);
     gtk_box_pack_start(GTK_BOX(tab), name, TRUE, TRUE, 0);

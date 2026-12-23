@@ -11,8 +11,10 @@ import json
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -39,11 +41,11 @@ def check(name, good, detail=""):
 
 
 class Machine:
-    def __init__(self, name, extra=(), measure=False):
+    def __init__(self, name, extra=(), measure=False, script="boot_probe.sh"):
         self.name = name
         self.serial = work / f"{name}.serial"
         self.count = 0
-        probe = (HERE / "boot_probe.sh").read_text().replace("@MEASURE@", "1" if measure else "0")
+        probe = (HERE / script).read_text().replace("@MEASURE@", "1" if measure else "0")
         code = base64.b64encode(probe.encode()).decode()
         unit = ("[Unit]\nDescription=Boot test\nAfter=basic.target\n[Service]\nType=exec\n"
                 f"ExecStart=/bin/bash -c \"echo {code} | base64 -d >/run/probe; exec bash /run/probe\"\n")
@@ -54,7 +56,8 @@ class Machine:
         credentials.update(extra)
         command = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "2", "-m", str(MEMORY), "-machine", "q35",
                    "-display", "none", "-device", "virtio-vga,xres=1280,yres=800", "-serial", f"file:{self.serial}",
-                   "-nic", "user,model=virtio-net-pci", "-qmp", f"unix:{work}/{name}.qmp,server=on,wait=off"]
+                   "-nic", "user,id=net0,model=virtio-net-pci,mac=52:54:00:12:34:56",
+                   "-object", f"filter-dump,id=dump0,netdev=net0,file={work}/{name}.pcap", "-qmp", f"unix:{work}/{name}.qmp,server=on,wait=off"]
         if iso:
             # As people do it: the ISO copied on a USB stick.
             command += ["-drive", f"if=none,id=stick,format=raw,readonly=on,file={image}", "-device", "qemu-xhci",
@@ -217,6 +220,70 @@ def session(machine, automatic=False):
     machine.picture("desktop")
 
 
+def sent(capture, start):
+    """What the PC itself sent after the lock, except what is needed to join a network and the VPN server."""
+    data = capture.read_bytes()
+    position, leaks, vpn, total = 24, [], 0, 0
+    while position + 16 <= len(data):
+        size = struct.unpack_from("<I", data, position + 8)[0]
+        packet, here = data[position + 16:position + 16 + size], position
+        position += 16 + size
+        if here < start or packet[6:12] != bytes.fromhex("525400123456"):
+            continue
+        total += 1
+        kind = struct.unpack_from("!H", packet, 12)[0]
+        if kind == 0x0806:
+            continue
+        if kind == 0x0800:
+            protocol, target, after = packet[23], ".".join(map(str, packet[30:34])), 14 + (packet[14] & 15) * 4
+        elif kind == 0x86DD:
+            protocol, target, after = packet[20], packet[38:54].hex(":", 2), 54
+            if protocol == 0:
+                protocol, after = packet[54], 54 + (packet[55] + 1) * 8
+        else:
+            leaks.append(f"type {kind:04x}")
+            continue
+        port = struct.unpack_from("!H", packet, after + 2)[0] if protocol in (6, 17) else 0
+        if (protocol, target, port) == (17, "203.0.113.9", 51820):
+            vpn += 1
+        elif not (protocol == 17 and port in (67, 547) or protocol == 58 and packet[after] in (133, 135, 136, 143)):
+            leaks.append(f"protocol {protocol} to {target} port {port}")
+    return leaks, vpn, total
+
+
+def test_lock():
+    machine = Machine("lock", script="boot_lock.sh")
+    if machine.wait_for("PROBE locked", 240):
+        lock["start"] = (work / "lock.pcap").stat().st_size
+    machine.wait_for("PROBE lock-after-reboot", 300)
+    time.sleep(15)
+    lock["end"] = (work / "lock.pcap").stat().st_size
+    lock["off"] = finish(machine, 120)
+    lock["log"] = machine.log()
+
+
+def check_lock():
+    log = lock.get("log", "")
+    print("\n".join(line for line in log.splitlines() if line.startswith("PROBE lock")))
+    closed = "page=0 name=0 ping=0"
+    check("VPN lock: Internet works before", "page=1 name=1" in value(log, "lock-before"), value(log, "lock-before"))
+    check("VPN lock: turned on", value(log, "lock-on") == "0", value(log, "lock-on"))
+    check("VPN lock: Internet is closed", value(log, "lock-same-boot") == closed, value(log, "lock-same-boot"))
+    check("VPN lock: loaded after a real restart", value(log, "lock-unit") == "active network active", value(log, "lock-unit"))
+    check("VPN lock: Internet is still closed", value(log, "lock-after-reboot") == closed, value(log, "lock-after-reboot"))
+    if "start" in lock:
+        capture = work / "lock.pcap"
+        whole = capture.read_bytes()
+        (work / "locked.pcap").write_bytes(whole[:lock["end"]])
+        leaks, vpn, total = sent(work / "locked.pcap", lock["start"])
+        before, _, _ = sent(capture, 0)
+        check("VPN lock: the capture sees ordinary traffic", len(before) > len(leaks), str(len(before)))
+        check("VPN lock: nothing left the PC during the restart", total > 0 and not leaks, f"{total} packets, " + ", ".join(sorted(set(leaks))[:8]))
+        check("VPN lock: the automatic VPN calls its server", vpn > 0, str(vpn))
+    check("VPN lock: turned off", value(log, "lock-off") == "0" and lock.get("off"), value(log, "lock-off"))
+
+
+lock = {}
 machine, splash, asked = boot("first", measure=not iso and edition == "lite" and not encrypt)
 machine.wait_for("PROBE ready-for-login", 60)
 common(machine, splash)
@@ -236,11 +303,15 @@ print(machine.log())
 if not iso and not encrypt:
     # Same system, with huge pages only for the programs that ask for them.
     advice = "w /sys/kernel/mm/transparent_hugepage/enabled - - - - madvise\n"
+    beside = threading.Thread(target=test_lock)
+    beside.start()
     second, _, _ = boot("second", {"tmpfiles.extra": advice}, keep=False)
     session(second)
     finish(second, 240)
     print(f"HUGEPAGES always: {value(machine.log(), 'memory-used')} | madvise: {value(second.log(), 'memory-used')} "
           f"[{value(second.log(), 'hugepages')}]")
+    beside.join()
+    check_lock()
 for file in work.glob("*.ppm"):
     os.remove(file)
 sys.exit(failed)

@@ -76,15 +76,20 @@ echo "DRAG $edition: window ${WIDTH}x$HEIGHT+$X+$Y, ${different:-unknown} differ
 check 'a moved window leaves no trace' '(( WIDTH > 300 )) && [[ "${different:-none}" == 0 ]]'
 pkill -u tester -x yad || true
 as_user thunar >/dev/null 2>&1 &
-as_user xfce4-terminal >/dev/null 2>&1 &
+as_user exo-open --launch TerminalEmulator >/dev/null 2>&1 &
 sleep 7; shot windows
+check 'the NEXORA terminal is the default one' 'pgrep -u tester -f "^nexora-terminal|/nexora-terminal" >/dev/null'
+as_user nexora-vpn-center >/dev/null 2>&1 &
+sleep 4; shot vpn
+check 'the VPN window opens' 'as_user xdotool search --onlyvisible --class "nexora-vpn-center" >/dev/null'
+pkill -u tester -f nexora-vpn-center || true
 as_user nexora-customize >/dev/null 2>&1 &
 sleep 4; shot customize
 check 'the customization menu opens' 'running yad'
 pkill -u tester -x yad || true
 
 # Only a picture to look at: the login screen needs the display manager.
-pkill -u tester -x thunar || true; pkill -u tester -x xfce4-terminal || true
+pkill -u tester -x thunar || true; pkill -u tester -f nexora-terminal || true
 (DISPLAY=:9 timeout 8 lightdm-gtk-greeter --test-mode >/tmp/greeter.log 2>&1 || true) &
 sleep 5; shot login; wait $! || true; head -c 400 /tmp/greeter.log
 

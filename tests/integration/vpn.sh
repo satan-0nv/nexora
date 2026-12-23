@@ -2,10 +2,19 @@
 set -uo pipefail
 [[ "$EUID" -eq 0 && -f /.dockerenv ]] || { echo "Only for disposable containers." >&2; exit 1; }
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-shots="${1:-/tmp/shots}"
+part="${1:?wireguard or openvpn}"
+shots="${2:-/tmp/shots}"
 mkdir -p "$shots"
 failed=0
-check() { if (eval "$2") >/tmp/check.log 2>&1; then echo "ok   vpn: $1"; else echo "FAIL vpn: $1"; tail -n 6 /tmp/check.log | cut -c1-300; failed=1; fi; }
+check() {
+    local begin=$SECONDS main guard code
+    (eval "$2") >/tmp/check.log 2>&1 & main=$!
+    (sleep 70; echo "too long"; kill "$main") >>/tmp/check.log 2>&1 & guard=$!
+    wait "$main" 2>/dev/null; code=$?
+    pkill -P "$guard" 2>/dev/null; kill "$guard" 2>/dev/null; wait "$guard" 2>/dev/null
+    if (( code == 0 )); then echo "ok   vpn: $1 ($((SECONDS - begin)) s)"
+    else echo "FAIL vpn: $1 ($((SECONDS - begin)) s)"; tail -n 6 /tmp/check.log | cut -c1-300; failed=1; fi
+}
 
 echo "::group::Packages"
 sed -i '/^NoExtract/d' /etc/pacman.conf
@@ -87,6 +96,7 @@ check 'the test network works before' 'site $four && site "$six" && asked site.t
 listen before; try_everything; sleep 0.5
 check 'the leak detector sees normal traffic' '! silence before'
 
+test_wireguard() {
 echo '[Interface]' >broken.conf; head -c 3000 /dev/urandom >random.conf; : >empty.conf; echo client >broken.ovpn
 for file in broken.conf random.conf empty.conf broken.ovpn missing.conf; do check "refuses $file" "! nexora-vpn import $file && [[ -z \"\$(nexora-vpn list --machine)\" ]]"; done
 check 'the lock refuses to start without a VPN' '! nexora-vpn protect on && site $four'
@@ -152,13 +162,16 @@ cp "$(basename "$card")" "$card"; nexora-vpn protect apply
 check 'turn the lock off' 'nexora-vpn down; nexora-vpn protect off && ! nft list table inet nexora_vpn && site $four && site "$six" && ! systemctl is-enabled nexora-vpn-lock.service'
 check 'the server keeps its name in the profile' 'grep -q "endpoint=vpn.test:51820" /etc/NetworkManager/system-connections/nexora-vpn-* && ! grep "endpoint=203" /etc/NetworkManager/system-connections/nexora-vpn-*'
 nexora-vpn auto maison off >/dev/null
+}
 
+test_openvpn() {
 openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 2 -subj /CN=ca >/dev/null 2>&1
 openssl req -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -subj /CN=ovpn.test >/dev/null 2>&1
 printf 'keyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' >ext
 openssl x509 -req -in srv.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 2 -extfile ext -out srv.crt >/dev/null 2>&1
 openvpn --genkey tls-crypt ta.key
 printf '#!/bin/bash\nmapfile -t line <"$1"\n[[ "${line[0]}" == sam && "${line[1]}" == "mot de passe;=1" ]]\n' >verify; chmod +x verify; chmod 755 "$work"
+nexora-vpn import maison.conf >/dev/null; nexora-vpn import complet.conf --name "Tout protégé" >/dev/null
 start_openvpn() {
     n openvpn --dev tuns0 --dev-type tun --proto udp --local 203.0.113.2 --port 1194 --server 10.77.0.0 255.255.255.0 --topology subnet --dh none --ca ca.crt --cert srv.crt --key srv.key --tls-crypt ta.key \
         --verify-client-cert none --username-as-common-name --script-security 2 --auth-user-pass-verify "$work/verify" via-file --tmp-dir /tmp --keepalive 2 8 --push "redirect-gateway def1" --push "dhcp-option DNS 10.77.0.1" >>ovpn.log 2>&1 & ov=$!
@@ -200,7 +213,10 @@ sleep 3; import -window root "$shots/vpn-locked.png"
 xdotool mousemove --window "$window" 110 205 click 1
 check 'window: the button connects' 'until_true 45 "is state=on"'
 check 'window: no error message' 'kill -0 $gui && ! grep -iE "critical|assert|segfault" gui.log'
-kill $gui; cat gui.log | head -n 5
+kill $gui; head -n 5 gui.log
+}
+
+"test_$part"
 
 nexora-vpn protect off >/dev/null
 for name in maison "Tout protégé" bureau; do nexora-vpn remove "$name" >/dev/null; done
