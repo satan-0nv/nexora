@@ -30,7 +30,9 @@ button.suggested-action, button.default:not(.titlebutton):not(.flat) {
     color: #ffffff;
 }
 switch:checked { background-color: #35a854; }
-progressbar progress, scale highlight, levelbar block.filled { background-color: #35a854; }
+switch:checked slider { background-color: #ffffff; background-image: none; }
+progressbar progress, scale highlight, levelbar block.filled { background-color: #35a854; background-image: none; }
+scale slider { background-color: #35a854; background-image: none; }
 check:checked, check:indeterminate, radio:checked { color: #35a854; }
 notebook > header tab:checked { box-shadow: inset 0 -2px #35a854; }
 *:link { color: #5cc479; }

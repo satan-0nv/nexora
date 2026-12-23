@@ -41,6 +41,9 @@ nexora-settings export /tmp/mine.nexora >/dev/null
 nexora-settings import /tmp/before.nexora | head -n 12
 check 'a saved profile brings everything back' '[[ "$(now look.dark)" == true && "$(now windows.snap-width)" != 33 ]]'
 printf '# NEXORA settings 1\nlook.wallpaper\t/etc/passwd%s\nfont.main\tInter\nwindows.snap-width\t99999\nwindows.buttons\t$(reboot)\nnothing\tx\nsystem.name\tstolen\n' "'); x('" >/tmp/bad.nexora
-check 'a bad profile changes nothing' '[[ "$(nexora-settings import /tmp/bad.nexora | grep -c "^  ")" == 6 ]] && nexora-settings export /tmp/after.nexora && diff /tmp/before.nexora /tmp/after.nexora'
+check 'a bad profile changes nothing' '[[ "$(nexora-settings import /tmp/bad.nexora | grep -c "^  ")" == 6 ]] && nexora-settings export /tmp/after.nexora && cmp /tmp/before.nexora /tmp/after.nexora'
+nexora-settings import /tmp/bad.nexora
+diff /tmp/before.nexora /tmp/after.nexora && echo "SETTINGS same as before"
 check 'unknown settings are refused' '! nexora-settings set nothing 1 && ! nexora-settings set look.dark maybe'
+if command -v plasma-apply-cursortheme >/dev/null; then plasma-apply-cursortheme --list-themes 2>&1 | head -n 8; grep -h -A9 "^.General" ~/.config/kdeglobals ~/.config/kdedefaults/kdeglobals | grep -E "Accent|Scheme"; fi
 exit "$failed"

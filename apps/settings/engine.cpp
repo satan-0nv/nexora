@@ -401,7 +401,9 @@ void Engine::xfconf_set(const std::string &name, const std::string &property, co
 
 std::string Engine::kconf(const std::string &file, const std::string &group, const std::string &key, bool &found)
 {
-    for (const fs::path &folder : {config(), fs::path("/etc/xdg")}) {
+    // Plasma keeps the values of the current look in kdedefaults, and drops from
+    // the first file whatever is the same.
+    for (const fs::path &folder : {config(), config() / "kdedefaults", fs::path("/etc/xdg")}) {
         const std::string place = (folder / file).string();
         if (!files_.count(place)) files_[place] = read(place);
         const std::string value = ini_value(files_[place], group, key, found);
@@ -716,19 +718,27 @@ void Engine::set(const std::string &id, const std::string &value)
 {
     const Setting setting = find(id);
     check(setting, value);
-    if (!setting.gesture && original(id).empty()) {
+    const auto known = changed();
+    if (!setting.gesture && std::find(known.begin(), known.end(), id) == known.end()) {
+        // Nothing after the name means that it had no value at all.
         const std::string before = get(setting);
-        if (!before.empty() && plain(before)) write(originals(), read(originals()) + id + "\t" + before + "\n");
+        if (before.empty() || plain(before)) write(originals(), read(originals()) + id + "\t" + before + "\n");
     }
     apply(setting, value);
 }
 
 void Engine::reset(const std::string &id)
 {
-    const std::string before = original(id);
-    if (before.empty()) return;
+    const auto known = changed();
+    if (std::find(known.begin(), known.end(), id) == known.end()) return;
     const Setting setting = find(id);
-    apply(setting, before);
+    const std::string before = original(id);
+    if (!before.empty()) return apply(setting, before);
+    const Source &from = source(setting);
+    if (from.how != Source::How::xfconf || !bus_) return;
+    if (GVariant *answer = g_dbus_connection_call_sync(bus_, "org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", "ResetProperty",
+            g_variant_new("(ssb)", from.a.c_str(), path(from.a, from.b).c_str(), FALSE), nullptr, G_DBUS_CALL_FLAGS_NONE, 5000, nullptr, nullptr)) g_variant_unref(answer);
+    forget_cache();
 }
 
 void Engine::apply(const Setting &setting, const std::string &value)
@@ -761,6 +771,21 @@ void Engine::apply_dark(bool dark)
         xfconf_set("xsettings", "/Net/IconThemeName", "string", dark ? "NEXORA-Dark" : "NEXORA-Light");
         xfconf_set("xfwm4", "/general/theme", "string", theme + (large ? "-xhdpi" : ""));
         xfconf_set("xfce4-panel", "/panels/dark-mode", "bool", dark ? "true" : "false");
+        // The text of the taskbar follows the theme. On a taskbar painted for the
+        // other mode nobody could read it.
+        for (const auto &[id, number] : {std::pair<std::string, std::string> {"bar.color", "1"}, {"bar2.color", "2"}}) {
+            const auto fits = [&](const std::string &paint) {
+                const auto [red, green, blue] = parts(paint);
+                return (red * 3 + green * 6 + blue < 1280) == dark;
+            };
+            try {
+                const std::string now = special_get(find(id), {Source::How::special, "panel-color", number, ""}), first = original(id);
+                if (xfconf_text("xfce4-panel", "@panel" + number + "/background-style") != "1" || !color(now) || fits(now)) continue;
+                set(id, color(first) && fits(first) ? first : dark ? "#212424" : "#f2f5f4");
+            } catch (const Error &) {
+                // This layout has only one taskbar.
+            }
+        }
     } else {
         must({"plasma-apply-colorscheme", dark ? "BreezeDark" : "BreezeLight"});
         must({"plasma-apply-desktoptheme", dark ? "breeze-dark" : "breeze-light"});
@@ -811,7 +836,13 @@ void Engine::special_set(const Setting &setting, const Source &to, const std::st
         forget_cache();
     } else if (what == "dark") apply_dark(value == "true");
     else if (what == "accent") {
-        if (!xfce) must({"plasma-apply-colorscheme", "--accent-color", value});
+        if (!xfce) {
+            const auto [red, green, blue] = parts(lower(value));
+            const std::string numbers = std::to_string(red) + "," + std::to_string(green) + "," + std::to_string(blue);
+            // The command paints the open windows, but does not always note the colour.
+            must({"plasma-apply-colorscheme", "--accent-color", value});
+            kconf_set("kdeglobals", "General", "AccentColor", numbers);
+        }
         else {
             const fs::path file = config() / "gtk-3.0" / "gtk.css";
             write(file, change_accent(read(file), lower(value)));
@@ -851,8 +882,11 @@ void Engine::special_set(const Setting &setting, const Source &to, const std::st
         for (const double part : {red / 255.0, green / 255.0, blue / 255.0, amount / 100}) g_variant_builder_add(&list, "v", g_variant_new_double(part));
         xfconf_write("xfce4-panel", "@panel" + to.b + "/background-rgba", g_variant_builder_end(&list));
         xfconf_set("xfce4-panel", "@panel" + to.b + "/background-style", "uint", "1");
-    } else if (what == "cursor") must({"plasma-apply-cursortheme", value});
-    else if (what == "scheme") must({"plasma-apply-colorscheme", value});
+    } else if (what == "cursor") {
+        // It does not know every theme that is there: those wait for the next session.
+        if (!run({"plasma-apply-cursortheme", value}).ok()) kconf_set("kcminputrc", "Mouse", "cursorTheme", value);
+        files_.clear();
+    } else if (what == "scheme") must({"plasma-apply-colorscheme", value});
     else if (what == "icons") must({"/usr/lib/plasma-changeicons", value});
     else if (what == "plasma-style") must({"plasma-apply-desktoptheme", value});
     else if (what == "power") must({"powerprofilesctl", "set", value});
