@@ -25,6 +25,7 @@ Si la connexion coupe pendant l'installation du bureau, l'assistant propose de r
 | Commande | Rôle |
 |---|---|
 | `nexora-welcome` | Écran de bienvenue, accès à tous les outils |
+| `nexora-settings-center` | Paramètres : tous les réglages dans une fenêtre |
 | `nexora-customize` | Barres, couleurs, effets (éditions XFCE) |
 | `nexora-language fr` | Langue et clavier (`--list` pour les choix) |
 | `nexora-update` | Sauvegarde Timeshift, puis mise à jour |

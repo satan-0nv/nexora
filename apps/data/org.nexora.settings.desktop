@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Settings
+Name[fr]=Paramètres
+Comment=Every setting of this PC in one window
+Comment[fr]=Tous les réglages de ce PC dans une seule fenêtre
+Exec=nexora-settings-center
+Icon=org.nexora.settings
+Terminal=false
+StartupWMClass=nexora-settings-center
+Categories=System;Settings;
+Keywords=settings;customize;theme;wallpaper;réglages;paramètres;personnaliser;thème;fond;

@@ -1,7 +1,7 @@
 pkgname=nexora-apps
 pkgver=2.0.0
 pkgrel="${NEXORA_PKGREL:-1}"
-pkgdesc='NEXORA Linux applications: security center, VPN manager and terminal'
+pkgdesc='NEXORA Linux applications: settings, security center, VPN manager and terminal'
 arch=('x86_64')
 url='https://github.com/satanbruleur2juif/nexora'
 license=('MIT')

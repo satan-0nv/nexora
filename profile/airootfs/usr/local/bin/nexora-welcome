@@ -21,7 +21,8 @@ choose_language() {
     [[ -z "$choice" ]] || "$terminal" nexora-language "$choice"
 }
 customize() {
-    if command -v nexora-customize >/dev/null 2>&1; then nexora-customize; else systemsettings; fi
+    if command -v nexora-settings-center >/dev/null 2>&1; then nexora-settings-center look
+    elif command -v nexora-customize >/dev/null 2>&1; then nexora-customize; else systemsettings; fi
 }
 # Lite has no printer window: CUPS shows its page in the browser.
 printers() {
@@ -30,11 +31,13 @@ printers() {
     else xdg-open http://localhost:631/admin; fi
 }
 
+if [[ "${1:-}" == --language ]]; then choose_language; exit 0; fi
+
 rows=(language preferences-desktop-locale "Langue et clavier / Language")
 if (( live )); then
     rows+=(install system-software-install "Installer NEXORA sur ce PC")
 fi
-rows+=(look preferences-desktop-theme "Personnaliser : barres, couleurs, fond d'écran")
+rows+=(look preferences-desktop-theme "Paramètres : barres, couleurs, fond d'écran, tout le reste")
 if (( ! live )); then
     rows+=(update system-software-update "Mettre à jour (avec sauvegarde)"
            rollback edit-undo "Revenir à une sauvegarde"

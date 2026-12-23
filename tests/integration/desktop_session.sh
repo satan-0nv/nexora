@@ -91,6 +91,27 @@ sleep 4; shot customize
 check 'the customization menu opens' 'running yad'
 pkill -u tester -x yad || true
 
+# The settings window, page by page, then every setting for real.
+for page in system look bar windows apps; do
+    as_user nexora-settings-center "$page" >>/tmp/settings-gui.log 2>&1 &
+    sleep 4; shot "settings-$page"
+done
+check 'the settings window opens' 'as_user xdotool search --onlyvisible --class "nexora-settings-center" >/dev/null'
+eval "$(as_user xdotool search --onlyvisible --class nexora-settings-center getwindowgeometry --shell | grep -E '^(X|Y)=[0-9]+$')"
+as_user xdotool mousemove "$((X + 120))" "$((Y + 75))" click 1 type --delay 60 "ecran"
+sleep 3; shot settings-search
+check 'the settings window has no error' '! grep -iE "critical|assert|segfault" /tmp/settings-gui.log'
+pkill -u tester -f nexora-settings-center || true
+as_user bash /src/tests/integration/settings.sh || failed=1
+place() { as_user nexora-settings set bar.place "$1"; sleep 2; as_user xdotool search --onlyvisible --class '^xfce4-panel$' getwindowgeometry --shell | grep -m1 '^Y='; }
+check 'the taskbar really moves to the top, and back' '[[ "$(place top)" == "Y=0" && "$(place bottom)" != "Y=0" ]]'
+for style in windows mac light nexora; do
+    check "style: $style" 'as_user nexora-settings set look.style "$style"'
+    sleep 6; shot "style-$style"
+    check "style: $style keeps the taskbar" 'running xfce4-panel'
+done
+check 'back to the NEXORA look' '[[ "$(as_user nexora-settings get look.dark) $(as_user nexora-settings get look.accent)" == "true #35a854" ]]'
+
 # Only a picture to look at: the login screen needs the display manager.
 pkill -u tester -x thunar || true; pkill -u tester -f nexora-terminal || true
 (DISPLAY=:9 timeout 8 lightdm-gtk-greeter --test-mode >/tmp/greeter.log 2>&1 || true) &

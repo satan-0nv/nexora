@@ -45,6 +45,7 @@
       <property name="button-icon" type="string" value="/usr/share/icons/hicolor/scalable/apps/nexora-logo.svg"/>
       <property name="show-button-title" type="bool" value="false"/>
       <property name="show-button-icon" type="bool" value="true"/>
+      <property name="command-settings" type="string" value="nexora-settings-center"/>
       <property name="menu-width" type="int" value="620"/>
       <property name="menu-height" type="int" value="560"/>
       <property name="position-search-alternate" type="bool" value="true"/>
@@ -55,7 +56,7 @@
         <value type="string" value="org.nexora.terminal.desktop"/>
         <value type="string" value="org.xfce.mousepad.desktop"/>
         <value type="string" value="nexora-performance.desktop"/>
-        <value type="string" value="nexora-customize.desktop"/>
+        <value type="string" value="org.nexora.settings.desktop"/>
         <value type="string" value="nexora-installer.desktop"/>
       </property>
     </property>

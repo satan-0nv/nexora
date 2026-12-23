@@ -46,6 +46,9 @@ class Machine:
         self.serial = work / f"{name}.serial"
         self.count = 0
         probe = (HERE / script).read_text().replace("@MEASURE@", "1" if measure else "0")
+        # Plasma only runs here: the XFCE editions try their settings in a container.
+        settings = base64.b64encode((HERE / "settings.sh").read_bytes()).decode() if edition == "full" and not iso else ""
+        probe = probe.replace("@SETTINGS@", settings)
         code = base64.b64encode(probe.encode()).decode()
         unit = ("[Unit]\nDescription=Boot test\nAfter=basic.target\n[Service]\nType=exec\n"
                 f"ExecStart=/bin/bash -c \"echo {code} | base64 -d >/run/probe; exec bash /run/probe\"\n")
@@ -353,6 +356,11 @@ else:
     check("the AZERTY password opens the desktop", value(machine.log(), "desktop") not in ("", "0"), value(machine.log(), "desktop"))
 if not iso:
     usb_story(machine)
+    if edition == "full":
+        for picture in ("settings-window", "settings-mac"):
+            if machine.wait_for(f"PROBE {picture}", 400):
+                machine.picture(picture)
+        machine.wait_for("PROBE settings-done", 120)
 done = finish(machine, 900 if edition == "lite" else 240)
 check("the PC powers off", done)
 print(machine.log())
@@ -360,6 +368,10 @@ if not iso:
     check("security: read without a password", value(machine.log(), "security-read") == "10", value(machine.log(), "security-read"))
     check("security: no change without a password", value(machine.log(), "security-write") == "active", value(machine.log(), "security-write"))
     check_usb(machine.log())
+    if edition == "full":
+        check("settings: every Plasma setting", value(machine.log(), "settings-code") == "0", value(machine.log(), "settings-code"))
+        check("settings: the bar really moves", value(machine.log(), "settings-bar") == "top bottom", value(machine.log(), "settings-bar"))
+        check("settings: whole style", value(machine.log(), "settings-style") == "0 0 plasma=1", value(machine.log(), "settings-style"))
 
 if not iso and not encrypt:
     # Same system, with huge pages only for the programs that ask for them.

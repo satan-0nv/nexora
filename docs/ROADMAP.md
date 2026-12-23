@@ -56,5 +56,6 @@
 - [x] Antivirus à la demande, intégrité des fichiers du système, failles connues.
 - [x] AppArmor en option, avec retour en arrière.
 - [x] Alertes en direct et historique.
+- [x] Paramètres : une fenêtre pour tous les réglages, voir [docs/SETTINGS.md](SETTINGS.md).
 - [x] Blocage des clés USB inconnues, sans toucher au clavier.
 - [ ] Secure Boot.

@@ -35,6 +35,7 @@
   </property>
   <property name="plugins" type="empty">
     <property name="plugin-1" type="string" value="whiskermenu">
+      <property name="command-settings" type="string" value="nexora-settings-center"/>
       <property name="button-icon" type="string" value="/usr/share/icons/hicolor/scalable/apps/nexora-logo.svg"/>
       <property name="button-title" type="string" value="NEXORA"/>
       <property name="show-button-title" type="bool" value="true"/>
@@ -44,7 +45,7 @@
         <value type="string" value="thunar.desktop"/>
         <value type="string" value="org.nexora.terminal.desktop"/>
         <value type="string" value="org.xfce.mousepad.desktop"/>
-        <value type="string" value="nexora-customize.desktop"/>
+        <value type="string" value="org.nexora.settings.desktop"/>
         <value type="string" value="nexora-installer.desktop"/>
       </property>
     </property>

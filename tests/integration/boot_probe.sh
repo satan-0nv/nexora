@@ -107,6 +107,24 @@ if id sam >/dev/null 2>&1; then
     say "alerts-silent $(( $(seen 'Nouveau compte créé') - 1 ))"
     as_sam nexora-security alerts on
     say alerts-done; sleep 4
+
+    settings="@SETTINGS@"
+    if [[ -n "$settings" ]]; then
+        base64 -d <<<"$settings" >/run/settings.sh
+        desk() { timeout "$1" systemd-run --user -M sam@.host --quiet --pipe --wait --setenv=XDG_CURRENT_DESKTOP=KDE "${@:2}" 2>&1; }
+        systemd-run --user -M sam@.host --quiet --setenv=XDG_CURRENT_DESKTOP=KDE --unit=window nexora-settings-center look
+        sleep 8; say settings-window; sleep 5
+        systemctl --user -M sam@.host stop window
+        desk 300 bash /run/settings.sh; say "settings-code $?"
+        where() { desk 20 busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s 'print(panels()[0].location)' | cut -d'"' -f2; }
+        desk 20 nexora-settings set bar.place top; top="$(where)"
+        desk 20 nexora-settings set bar.place bottom; say "settings-bar $top $(where)"
+        desk 60 nexora-settings set look.style mac; mac=$?
+        sleep 10; say settings-mac; sleep 6
+        desk 60 nexora-settings set look.style nexora; code=$?; sleep 5
+        say "settings-style $mac $code plasma=$(pgrep -u sam -xc plasmashell)"
+        say settings-done
+    fi
 fi
 
 # A program that uses more memory than it gets, in pages that compress like

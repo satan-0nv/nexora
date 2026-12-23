@@ -31,7 +31,7 @@ tasks.writeConfig("launchers", [
     "applications:org.kde.konsole.desktop",
     "applications:org.kde.kate.desktop",
     "applications:libreoffice-startcenter.desktop",
-    "applications:systemsettings.desktop"
+    "applications:org.nexora.settings.desktop"
 ]);
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemmonitor.cpu");

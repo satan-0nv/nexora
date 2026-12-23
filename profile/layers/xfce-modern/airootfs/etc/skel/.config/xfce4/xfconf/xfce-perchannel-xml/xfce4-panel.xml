@@ -75,6 +75,7 @@
       </property>
     </property>
     <property name="plugin-4" type="string" value="whiskermenu">
+      <property name="command-settings" type="string" value="nexora-settings-center"/>
       <property name="button-icon" type="string" value="/usr/share/icons/hicolor/scalable/apps/nexora-logo.svg"/>
       <property name="show-button-title" type="bool" value="false"/>
       <property name="show-button-icon" type="bool" value="true"/>
@@ -89,7 +90,7 @@
         <value type="string" value="org.nexora.terminal.desktop"/>
         <value type="string" value="org.xfce.mousepad.desktop"/>
         <value type="string" value="nexora-performance.desktop"/>
-        <value type="string" value="nexora-customize.desktop"/>
+        <value type="string" value="org.nexora.settings.desktop"/>
         <value type="string" value="nexora-installer.desktop"/>
       </property>
     </property>

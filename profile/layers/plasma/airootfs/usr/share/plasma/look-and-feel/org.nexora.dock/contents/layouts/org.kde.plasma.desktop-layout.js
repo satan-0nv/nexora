@@ -52,7 +52,7 @@ tasks.writeConfig("launchers", [
     "applications:org.kde.kate.desktop",
     "applications:libreoffice-startcenter.desktop",
     "applications:org.kde.plasma-systemmonitor.desktop",
-    "applications:systemsettings.desktop"
+    "applications:org.nexora.settings.desktop"
 ]);
 dock.addWidget("org.kde.plasma.marginsseparator");
 dock.addWidget("org.kde.plasma.trash");

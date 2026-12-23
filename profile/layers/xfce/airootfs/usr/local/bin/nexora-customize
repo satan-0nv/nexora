@@ -15,13 +15,18 @@ default_panel=/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
 layouts=/usr/share/nexora/layouts
 backup="$config/nexora/xfce4-panel.backup.xml"
 
-if ! command -v yad >/dev/null 2>&1; then
+if [[ "${1:-}" != --layout ]] && ! command -v yad >/dev/null 2>&1; then
     exec xfce4-settings-manager
 fi
 
 # The taskbar finds the name and icon of a window through its class.
 yad() { command yad --class=nexora-customize --name=nexora-customize "$@"; }
-error() { yad --title="$title" --image=dialog-error --text="$1" --button=OK:0 --center || true; }
+error() {
+    # The settings window shows this message by itself.
+    if (( from_settings )); then printf '%s\n' "$1" >&2; exit 1; fi
+    yad --title="$title" --image=dialog-error --text="$1" --button=OK:0 --center || true
+}
+from_settings=0
 
 set_value() {
     local channel="$1" property="$2" type="$3" value="$4"
@@ -98,6 +103,17 @@ toggle_effects() {
         set_value xfwm4 /general/use_compositing bool true
     fi
 }
+
+if [[ "${1:-}" == --layout ]]; then
+    from_settings=1
+    case "${2:-}" in
+        default) apply_layout "$default_panel" ;;
+        previous) apply_layout "$backup" ;;
+        classic|centered|dock) apply_layout "$layouts/$2.xml" ;;
+        *) error "Usage: nexora-customize --layout default|classic|centered|dock|previous" ;;
+    esac
+    exit 0
+fi
 
 while true; do
     action="$(yad --title="$title" --window-icon=nexora-logo --list --center --width=520 --height=350 --no-headers \
