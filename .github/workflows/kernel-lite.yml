@@ -27,7 +27,7 @@ jobs:
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
       - name: Build in an Arch Linux container
         run: |
-          docker run --rm -v "$PWD:/src" archlinux:latest bash -euc '
+          docker run --rm -v "$PWD:/src" archlinux:latest bash -euo pipefail -c '
             pacman -Syu --noconfirm --needed base-devel git bc cpio gettext libelf openssl perl python tar xz zlib zstd >/dev/null
             useradd -m builder
             chown -R builder: /src
@@ -37,6 +37,7 @@ jobs:
         with:
           name: kernel-lite
           path: out/kernel/*.pkg.tar.zst
+          if-no-files-found: error
           compression-level: 0
 
   compare:

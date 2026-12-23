@@ -8,6 +8,7 @@ source "$startdir/arch.PKGBUILD"
 eval "$(declare -f prepare | sed '1s/prepare/_arch_prepare/')"
 
 pkgbase=linux-nexora
+unset pkgname
 pkgname=linux-nexora
 pkgdesc='Light Linux kernel for NEXORA Lite'
 makedepends=(bc binutils cpio gettext libelf openssl perl python tar xz zlib zstd)
