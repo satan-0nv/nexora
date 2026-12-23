@@ -114,6 +114,11 @@ int denied()
 
 Check logins()
 {
+    // Without a journal, "nothing found" would mean nothing.
+    std::error_code problem;
+    if (fs::is_empty("/var/log/journal", problem) || problem) {
+        if (fs::is_empty("/run/log/journal", problem) || problem) return {"logins", "Mots de passe refusés", Level::unknown, "Ce PC ne garde pas de journal.", ""};
+    }
     const auto found = run({"journalctl", "--quiet", "--since=-7d", "--output=short-unix", "--grep=authentication failure", "SYSLOG_FACILITY=4", "SYSLOG_FACILITY=10"});
     // journalctl also fails when nothing matches, but then it has nothing to say.
     if (!root() || (!found.ok() && !trim(found.err).empty())) return {"logins", "Mots de passe refusés", Level::unknown, "Il faut les droits d'administrateur pour lire le journal.", ""};

@@ -19,7 +19,8 @@ const char *const style =
     ".nx-section { font-weight: 700; margin-top: 4px; }"
     ".nx-list { border-radius: 10px; }"
     ".nx-list row { padding: 9px 10px; }"
-    ".nx-name { font-weight: 600; }";
+    ".nx-name { font-weight: 600; }"
+    ".nx-good { color: #3fb27f; } .nx-attention { color: #d98f3a; } .nx-critical { color: #d9534f; }";
 
 struct App {
     GtkWidget *window = nullptr, *card = nullptr, *title = nullptr, *detail = nullptr, *list = nullptr;
@@ -125,7 +126,7 @@ void press_action(GtkButton *, gpointer data)
 GtkWidget *row(const Check &check)
 {
     static const std::vector<std::pair<const char *, const char *>> looks = {
-        {"emblem-ok-symbolic", "Normal"}, {"dialog-information-symbolic", "Information"}, {"dialog-question-symbolic", "Non vérifié"},
+        {"object-select-symbolic", "Normal"}, {"dialog-information-symbolic", "Information"}, {"dialog-question-symbolic", "Non vérifié"},
         {"dialog-warning-symbolic", "Attention"}, {"dialog-error-symbolic", "Critique"}};
     const auto &[icon, meaning] = looks[static_cast<std::size_t>(check.level)];
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *names = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
@@ -133,9 +134,9 @@ GtkWidget *row(const Check &check)
     gtk_widget_set_valign(image, GTK_ALIGN_START);
     // The level in words too: a color or a small icon is not enough for everybody.
     gtk_widget_set_tooltip_text(image, meaning);
-    if (check.level == Level::critical) gtk_style_context_add_class(gtk_widget_get_style_context(image), "error");
-    if (check.level == Level::attention) gtk_style_context_add_class(gtk_widget_get_style_context(image), "warning");
-    if (check.level == Level::good) gtk_style_context_add_class(gtk_widget_get_style_context(image), "success");
+    if (check.level == Level::critical) gtk_style_context_add_class(gtk_widget_get_style_context(image), "nx-critical");
+    if (check.level == Level::attention) gtk_style_context_add_class(gtk_widget_get_style_context(image), "nx-attention");
+    if (check.level == Level::good) gtk_style_context_add_class(gtk_widget_get_style_context(image), "nx-good");
     gtk_box_pack_start(GTK_BOX(box), image, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(names), label(check.title + (check.level >= Level::unknown ? std::string(" : ") + meaning : ""), "nx-name"), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(names), label(check.text, "dim-label"), FALSE, FALSE, 0);

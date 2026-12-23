@@ -60,9 +60,9 @@ pacman -S --noconfirm less >/dev/null 2>&1
 nexora-security integrity >clean.txt
 check 'integrity: an untouched file is not listed' '! grep -F /usr/bin/less clean.txt'
 cp -p /usr/bin/less less.copy; printf 'X' | dd of=/usr/bin/less bs=1 seek=5000 conv=notrunc 2>/dev/null; touch -r less.copy /usr/bin/less
-check 'integrity: one changed byte, same size and date' 'nexora-security integrity | tee /dev/stderr | grep -F /usr/bin/less'
+check 'integrity: one changed byte, same size and date' 'nexora-security integrity >changed.txt; [[ $? == 6 ]] && sed -n "/contenu/,/^\$/p" changed.txt | tee /dev/stderr | grep -F /usr/bin/less'
 cp -p less.copy /usr/bin/less; chmod 4755 /usr/bin/less
-check 'integrity: more rights than before' 'nexora-security integrity | tee /dev/stderr | grep -A20 droits | grep -F /usr/bin/less'
+check 'integrity: more rights than before' 'nexora-security integrity >rights.txt; sed -n "/droits/,/^\$/p" rights.txt | tee /dev/stderr | grep -F /usr/bin/less'
 chmod 755 /usr/bin/less
 
 mkdir -p files/sub; echo bonjour >files/fine.txt
@@ -79,7 +79,7 @@ touch -d '20 days ago' /var/lib/clamav/test.ndb
 check 'scan: old signatures are reported' 'nexora-security scan files/fine.txt | grep "20 jours"'
 check 'scan: unknown file' '! nexora-security scan files/nothing'
 chmod 000 files/fine.txt
-check 'scan: a file that cannot be read is not called clean without a word' 'runuser -u builder -- nexora-security scan files/fine.txt 2>&1 | tee /dev/stderr | grep -E "pas analysés|pas fiable"'
+check 'scan: a file that cannot be read is not called clean without a word' 'runuser -u builder -- nexora-security scan files/fine.txt >closed.txt 2>&1; cat closed.txt; grep -E "pas analysés|pas fiable" closed.txt && ! grep "Aucun virus" closed.txt'
 
 check 'known problems: the real list of Arch Linux' 'runuser -u builder -- nexora-security updates >audit.txt; code=$?; head -n 12 audit.txt; [[ $code == 0 || $code == 6 ]] && grep -E "Failles connues|Aucune faille connue" audit.txt'
 head -n 6 audit.txt

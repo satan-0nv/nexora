@@ -104,6 +104,13 @@ void others()
     check("integrity", files.changed == std::vector<std::string> {"/usr/bin/a (b) c", "/usr/bin/bash"} && files.rights == std::vector<std::string> {"/usr/bin/sudo"} && files.missing == std::vector<std::string> {"/usr/lib/x"});
 }
 
+void expected_changes()
+{
+    const auto files = parse_integrity("warning: libutempter: /usr/lib/utempter/utempter (GID mismatch)\nwarning: systemd: /var/log/journal (Permissions mismatch)\n");
+    check("integrity: what every system changes is left out", files.rights.empty());
+    check("integrity: but not another change of the same file", parse_integrity("warning: libutempter: /usr/lib/utempter/utempter (SHA256 checksum mismatch)\n").changed.size() == 1);
+}
+
 void summary()
 {
     const Check good {"a", "A", Level::good, "x", ""}, info {"b", "B", Level::info, "y\tz\nw", "go"}, unknown {"c", "C", Level::unknown, "", ""}, bad {"d", "D", Level::critical, "", ""};
@@ -124,6 +131,7 @@ int main()
     packages();
     accounts();
     others();
+    expected_changes();
     summary();
     return failed ? 1 : 0;
 }

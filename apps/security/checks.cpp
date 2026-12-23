@@ -160,7 +160,7 @@ Check check_packages(const std::string &general, const std::map<std::string, std
     }
     check.text = "Chaque paquet doit être signé pour être installé.";
     if (!others.empty()) check.text += " Dépôts ajoutés en plus des officiels : " + join(others) + ".";
-    if (foreign > 0) check.text += " " + std::to_string(foreign) + (foreign > 1 ? " paquets ne viennent" : " paquet ne vient") + " d'aucun dépôt (AUR ou fichier) : ils ne sont pas mis à jour avec le reste.";
+    if (foreign > 0) check.text += " " + std::to_string(foreign) + (foreign > 1 ? " paquets ne viennent" : " paquet ne vient") + " d'aucun dépôt (AUR ou fichier), donc pas de mise à jour avec le reste.";
     if (!others.empty() || foreign > 0) check.level = Level::info;
     return check;
 }
@@ -293,6 +293,15 @@ Check check_usb(int devices)
     return {"usb", "Appareils USB", Level::info, std::to_string(devices) + (devices > 1 ? " appareils branchés." : " appareil branché.") + " NEXORA n'en bloque aucun : ne branche pas une clé trouvée.", ""};
 }
 
+// These three change by themselves on every healthy system. Only the change that
+// we expect is left out: anything else on them is still reported.
+static bool expected(const std::string &file, const std::string &why)
+{
+    if (file == "/usr/lib/vlc/plugins/plugins.dat") return true;
+    if (file == "/var/log/journal") return starts(why, "GID") || starts(why, "Permissions");
+    return file == "/usr/lib/utempter/utempter" && starts(why, "GID");
+}
+
 Integrity parse_integrity(const std::string &text)
 {
     std::set<std::string> changed, rights, missing;
@@ -302,6 +311,7 @@ Integrity parse_integrity(const std::string &text)
         const auto path = line.find(": /"), reason = line.rfind(" (");
         if (path == std::string::npos || reason == std::string::npos || reason < path) continue;
         const std::string file = line.substr(path + 2, reason - path - 2), why = line.substr(reason + 2);
+        if (expected(file, why)) continue;
         if (starts(why, "No such file")) missing.insert(file);
         else if (has(why, "checksum") || starts(why, "Size") || starts(why, "Symlink") || starts(why, "File type")) changed.insert(file);
         else if (starts(why, "UID") || starts(why, "GID") || starts(why, "Permissions")) rights.insert(file);

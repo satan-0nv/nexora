@@ -49,7 +49,8 @@ sleep 8
 if id sam >/dev/null 2>&1; then
     in_session() { timeout 12 systemd-run --user -M sam@.host --quiet --pipe --wait "$@" 2>&1; }
     say "security-read $(in_session pkexec /usr/bin/nexora-security status --machine | grep -c $'^[a-z]*\t')"
-    in_session pkexec /usr/bin/nexora-security firewall off | head -n 3
+    in_session pkexec /usr/bin/nexora-security firewall off >/run/write.txt
+    head -n 3 /run/write.txt; pkill -x pkexec
     say "security-write $(systemctl is-active nexora-firewall.service)"
 fi
 
