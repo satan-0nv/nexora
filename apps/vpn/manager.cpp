@@ -21,7 +21,6 @@ namespace nexora::vpn {
 namespace {
 
 const std::string secrets = "/etc/NetworkManager/nexora-vpn";
-const std::string certificates = secrets + "/.cert/nm-openvpn";
 
 std::string keyfile(const Entry &entry)
 {
@@ -62,6 +61,15 @@ void load(const Entry &entry, const std::string &text)
         run({"nmcli", "connection", "reload"});
         throw Error("NetworkManager refuse cette configuration.");
     }
+}
+
+void delete_certificates(const std::string &uuid)
+{
+    std::error_code problem;
+    std::vector<std::filesystem::path> found;
+    for (std::filesystem::recursive_directory_iterator item(secrets, problem), end; !problem && item != end; item.increment(problem))
+        if (item->path().filename().string().rfind(uuid, 0) == 0) found.push_back(item->path());
+    for (const auto &path : found) std::filesystem::remove(path, problem);
 }
 
 std::string where(const Server &server)
@@ -222,7 +230,10 @@ Entry import_profile(const std::string &path, const std::string &name, const Cre
             const auto parts = split(line, ':');
             if (parts.size() >= 3 && parts[0] == entry.uuid) temporary = parts[1], location = parts[2];
         }
-        if (!imported.ok() || temporary.empty()) throw Error("NetworkManager refuse ce fichier OpenVPN.");
+        if (!imported.ok() || temporary.empty()) {
+            delete_certificates(entry.uuid);
+            throw Error("NetworkManager refuse ce fichier OpenVPN.");
+        }
         content = read_file(location, 1024 * 1024);
         run({"nmcli", "connection", "delete", "uuid", temporary});
         content = edit(content, [&](GKeyFile *data) {
@@ -243,8 +254,13 @@ Entry import_profile(const std::string &path, const std::string &name, const Cre
             write_servers(data, entry);
         });
     }
-    load(entry, content);
-    save(entry);
+    try {
+        load(entry, content);
+        save(entry);
+    } catch (const Error &) {
+        delete_certificates(entry.uuid);
+        throw;
+    }
     refresh_lock();
     return entry;
 }
@@ -286,10 +302,7 @@ void remove(const Entry &entry)
     run({"nmcli", "connection", "delete", "uuid", entry.uuid});
     std::error_code problem;
     std::filesystem::remove(keyfile(entry), problem);
-    for (const auto &item : std::filesystem::directory_iterator(certificates, problem)) {
-        std::error_code ignored;
-        if (item.path().filename().string().rfind(entry.uuid, 0) == 0) std::filesystem::remove(item.path(), ignored);
-    }
+    delete_certificates(entry.uuid);
     forget(entry);
     refresh_lock();
 }
