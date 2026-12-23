@@ -1,0 +1,1 @@
+option('gui', type: 'feature', value: 'enabled', description: 'Build the VPN window and the terminal')

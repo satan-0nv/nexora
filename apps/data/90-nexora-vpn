@@ -1,0 +1,5 @@
+#!/bin/sh
+case "$1:$2" in
+    nxv*:*|lo:*|tun*:*) exit 0 ;;
+    *:up) exec /usr/bin/nexora-vpn dispatch ;;
+esac

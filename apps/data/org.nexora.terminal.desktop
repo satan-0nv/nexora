@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Terminal
+Comment=Command line with tabs and split view
+Comment[fr]=Ligne de commande avec onglets et écran partagé
+Exec=nexora-terminal
+Icon=org.nexora.terminal
+Terminal=false
+StartupWMClass=nexora-terminal
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;console;
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New window
+Name[fr]=Nouvelle fenêtre
+Exec=nexora-terminal

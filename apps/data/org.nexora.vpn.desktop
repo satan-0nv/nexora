@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA VPN
+Comment=Connect to your VPN and check for leaks
+Comment[fr]=Se connecter à ton VPN et chercher les fuites
+Exec=nexora-vpn-center
+Icon=org.nexora.vpn
+Terminal=false
+StartupWMClass=nexora-vpn-center
+Categories=Network;Settings;
+Keywords=vpn;wireguard;openvpn;

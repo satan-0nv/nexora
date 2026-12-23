@@ -1,0 +1,17 @@
+[Unit]
+Description=NEXORA VPN lock (no Internet outside the VPN)
+DefaultDependencies=no
+Before=network-pre.target NetworkManager.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+After=local-fs.target systemd-modules-load.service nftables.service
+ConditionPathExists=/etc/nexora/vpn-lock.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nexora-vpn protect apply
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=NetworkManager.service

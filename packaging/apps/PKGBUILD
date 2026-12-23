@@ -1,0 +1,23 @@
+pkgname=nexora-apps
+pkgver=2.0.0
+pkgrel="${NEXORA_PKGREL:-1}"
+pkgdesc='NEXORA Linux applications: VPN manager and terminal'
+arch=('x86_64')
+url='https://github.com/satanbruleur2juif/nexora'
+license=('GPL-3.0-or-later')
+options=('!debug')
+depends=('gtk3' 'vte3' 'pcre2' 'glib2' 'networkmanager' 'networkmanager-openvpn' 'nftables' 'iproute2' 'polkit' 'curl' 'systemd' 'sudo')
+makedepends=('meson' 'gcc' 'pkgconf')
+
+build() {
+    meson setup build "$startdir/../../apps" --prefix=/usr --buildtype=release
+    meson compile -C build
+}
+
+check() {
+    meson test -C build --print-errorlogs
+}
+
+package() {
+    meson install -C build --destdir "$pkgdir"
+}
