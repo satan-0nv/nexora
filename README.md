@@ -84,9 +84,9 @@ Version 2.0.0, images construites le 23 décembre 2026.
 
 | Édition | Fichier | Taille | SHA-256 |
 |---|---|---|---|
-| **Lite** | `nexora-lite-2.0.0-x86_64.iso` | 2.00 Go | `e0e4fca3c65a160b2d4ec8d2dff577772e4dbe34d06739f8c50cb01f73f56b10` |
-| **Standard** | `nexora-2.0.0-x86_64.iso` | 2.04 Go | `c811c7c5d4077833ecb22e18d96bb47fb4beacf1658be10e8c3ace922b6d1473` |
-| **Full** | `nexora-full-2.0.0-x86_64.iso` | 3.46 Go | `8875e8838580017dfd9566389bedb8b360f3a9d3624fd67d0bb12d527f04eb8d` |
+| **Lite** | `nexora-lite-2.0.0-x86_64.iso` | 2.01 Go | `ced5c3acbd707c616ecb92541a3c73b2ea35cbb0e057b62efd3f5dce3d61e7f1` |
+| **Standard** | `nexora-2.0.0-x86_64.iso` | 2.05 Go | `0285aef3dbe1a49dec3d2531366d8996d25fb301f9cf896cf55117d8694b4310` |
+| **Full** | `nexora-full-2.0.0-x86_64.iso` | 3.47 Go | `f97e7526e042fc2d03036280b2df0b71b16e47346d4b6365eb5dc5c86a346c68` |
 <!-- iso:end -->
 
 Les ISO ne sont pas encore proposées en téléchargement public. Avant d'utiliser une image, compare sa somme avec le tableau. Si elle est différente, **n'utilise pas le fichier** : il est incomplet ou modifié.
