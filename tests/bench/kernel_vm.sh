@@ -1,9 +1,10 @@
 # Compares the linux and linux-zen kernels of Arch: same virtual machine, same
 # disk, same settings, started in turn. Arch runs twice per round, so that the
 # difference between two identical kernels gives the noise of the measure.
-#   kernel_vm.sh ROUNDS OUTPUT
+#   kernel_vm.sh ROUNDS OUTPUT [PACKAGE]    PACKAGE: a kernel to measure instead of linux-zen
 set -euo pipefail
-rounds="$1" out="$2"
+rounds="$1" out="$2" package="${3:-}" other=linux-zen
+[[ -z "$package" ]] || other=linux-nexora
 [[ "$EUID" -eq 0 && -f /.dockerenv ]] || { echo "Only for disposable containers." >&2; exit 1; }
 src="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 [[ -w /dev/kvm ]] || { echo "No /dev/kvm: the measures would mean nothing." >&2; exit 1; }
@@ -13,7 +14,11 @@ sed -i '/^NoExtract/d' /etc/pacman.conf
 pacman -Syu --noconfirm --needed arch-install-scripts e2fsprogs qemu-system-x86 >/dev/null
 root=/var/tmp/root
 mkdir -p "$root"
-pacstrap -c "$root" base gcc linux linux-zen >/tmp/pacstrap.log 2>&1 || { tail -n 30 /tmp/pacstrap.log; exit 1; }
+kernels=(linux linux-zen)
+[[ -z "$package" ]] || kernels=(linux)
+pacstrap -c "$root" base gcc "${kernels[@]}" >/tmp/pacstrap.log 2>&1 || { tail -n 30 /tmp/pacstrap.log; exit 1; }
+if [[ -n "$package" ]]; then pacstrap -U "$root" "$package" >/tmp/pacstrap.log 2>&1 || { tail -n 30 /tmp/pacstrap.log; exit 1; }; fi
+du -sm "$root"/usr/lib/modules/* | tee "$out/size.txt"
 mkdir "$root/bench"
 cp "$src"/tests/bench/{kernel_bench.c,kernel_guest.sh} "$src/profile/airootfs/etc/sysctl.d/90-nexora.conf" "$root/bench/"
 # The kernel starts this file by itself, so it needs its "#!" line.
@@ -44,7 +49,7 @@ run() { # name log
 }
 run linux /tmp/warm.log
 grep -a '^BENCH' /tmp/warm.log
-orders=("linux linux-zen linux" "linux linux linux-zen" "linux-zen linux linux")
+orders=("linux $other linux" "linux linux $other" "$other linux linux")
 for ((round = 0; round < rounds; round++)); do
     slot=0
     for name in ${orders[round % 3]}; do

@@ -130,6 +130,7 @@ if id sam >/dev/null 2>&1; then
         kind="$([[ "$(cat /etc/nexora/edition.conf)" == *full* ]] && echo KDE || echo XFCE)"
         login_as_sam() { timeout 40 systemd-run --user -M sam@.host --quiet --pipe --wait --setenv=XDG_CURRENT_DESKTOP="$kind" nexora-settings "$@" 2>&1; }
         before="$(nexora-login list | sha256sum)"
+        # The password window opens and nobody answers: 124 is the time limit.
         login_as_sam set login.color '#c03080' >/dev/null; code=$?
         say "login-refused $code $([[ "$(nexora-login list | sha256sum)" == "$before" ]] && echo same)"
         # Nobody can type the password in the window here: this says yes for sam.

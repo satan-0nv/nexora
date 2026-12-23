@@ -1,0 +1,58 @@
+# The kernel of NEXORA Lite: the sources, patches and settings of Arch, minus what
+# a small home PC never uses. build.sh copies the recipe of Arch in here first, so
+# there is no list of versions or checksums to keep by hand.
+# shellcheck shell=bash disable=SC1091,SC2034,SC2154,SC2164
+source "$startdir/arch.PKGBUILD"
+
+# makepkg already has prepare() from Arch: ours starts with it.
+eval "$(declare -f prepare | sed '1s/prepare/_arch_prepare/')"
+
+pkgbase=linux-nexora
+pkgname=linux-nexora
+pkgdesc='Light Linux kernel for NEXORA Lite'
+makedepends=(bc binutils cpio gettext libelf openssl perl python tar xz zlib zstd)
+export KBUILD_BUILD_HOST=nexora KBUILD_BUILD_USER=nexora
+
+prepare() {
+    (_arch_prepare >/dev/null)
+    cd "$_srcname"
+    local word key value
+    while read -r key value; do
+        [[ "$key" == [A-Z0-9]* ]] || continue
+        case "$value" in
+            n) scripts/config --disable "$key" ;;
+            m) scripts/config --module "$key" ;;
+            y) scripts/config --enable "$key" ;;
+            *) scripts/config --set-val "$key" "$value" ;;
+        esac
+    done <"$startdir/light.config"
+    make olddefconfig >/dev/null
+    # Another option can force one back: better to know than to believe.
+    while read -r key value; do
+        [[ "$key" == [A-Z0-9]* ]] || continue
+        word="$(scripts/config --state "$key")"
+        case "$word" in undef) word=n ;; esac
+        [[ "$word" == "$value" ]] || echo "KEPT $key=$word (asked $value)"
+    done <"$startdir/light.config"
+    make -s kernelrelease >version
+    echo "Prepared $(<version)"
+}
+
+build() {
+    cd "$_srcname"
+    make all
+}
+
+package() {
+    depends=(coreutils initramfs kmod)
+    optdepends=('linux-firmware: firmware images needed for some devices')
+    provides=(KSMBD-MODULE NTSYNC-MODULE VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE)
+    cd "$_srcname"
+    local modulesdir
+    modulesdir="$pkgdir/usr/lib/modules/$(<version)"
+    install -Dm644 "$(make -s image_name)" "$modulesdir/vmlinuz"
+    # mkinitcpio names the files in /boot after this.
+    echo "$pkgbase" | install -Dm644 /dev/stdin "$modulesdir/pkgbase"
+    ZSTD_CLEVEL=19 make INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 DEPMOD=/doesnt/exist modules_install >/dev/null
+    rm -f "$modulesdir/build"
+}

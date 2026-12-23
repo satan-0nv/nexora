@@ -382,7 +382,7 @@ if not iso:
     check("security: no change without a password", value(machine.log(), "security-write") == "active", value(machine.log(), "security-write"))
     check_usb(machine.log())
     log = machine.log()
-    check("login screen: no change without a password", value(log, "login-refused") == "1 same", value(log, "login-refused"))
+    check("login screen: no change without a password", value(log, "login-refused") in ("1 same", "124 same"), value(log, "login-refused"))
     check("login screen: colour from the settings", value(log, "login-color") == "0 #c03080", value(log, "login-color"))
     check("login screen: text size", value(log, "login-size") == "0 14", value(log, "login-size"))
     check("login screen: the colour is on the screen", painted > 0.4, f"{painted:.0%}")
