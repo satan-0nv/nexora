@@ -57,7 +57,7 @@ if id sam >/dev/null 2>&1; then
     systemd-run --user -M sam@.host --quiet --unit=seen dbus-monitor "interface='org.freedesktop.Notifications',member='Notify'"
     seen() { journalctl -b -o cat _SYSTEMD_USER_UNIT=seen.service | grep -c "string \"$1\""; }
     shown() { [[ "$(seen "$1")" != 0 ]]; }
-    disks() { ls /sys/block | grep -c '^sd'; }
+    disks() { find /sys/block -name 'sd*' | wc -l; }
     one() { [[ "$(disks)" == 1 ]]; }
     none() { [[ "$(disks)" == 0 ]]; }
     stick() { nexora-security usb --machine | awk -F'\t' '/NX-0001/ { print $'"$1"' }'; }
@@ -82,7 +82,7 @@ if id sam >/dev/null 2>&1; then
     mkfs.ext4 -q -F /dev/sd?; mkdir -p /run/stick; mount /dev/sd? /run/stick; touch /run/stick/file
     nexora-security usb forget "$key"
     udevadm trigger --action=add --settle --subsystem-match=usb; sleep 2
-    say "usb-in-use disks=$(disks) files=$(ls /run/stick | grep -c '^file$')"
+    say "usb-in-use disks=$(disks) files=$(find /run/stick -name file | wc -l)"
     umount /run/stick; udevadm trigger --action=add --settle --subsystem-match=usb; wait_for 10 none
     say "usb-forgotten disks=$(disks)"
     nexora-security usb off; wait_for 20 one
