@@ -744,7 +744,19 @@ void Engine::reset(const std::string &id)
 void Engine::apply(const Setting &setting, const std::string &value)
 {
     const Source &to = source(setting);
-    if (to.how == Source::How::xfconf) xfconf_set(to.a, to.b, to.c, value);
+    if (to.how == Source::How::xfconf) {
+        const auto sizes = [&] { return xfconf_text("xfce4-panel", "@panel1/size") + " " + xfconf_text("xfce4-panel", "@panel2/size"); };
+        const std::string before = sizes();
+        xfconf_set(to.a, to.b, to.c, value);
+        // After a change of scale the taskbar grows by one pixel, then shrinks, to
+        // draw itself again. A size read in between would be noted as the real one.
+        if (to.b == "/Gdk/WindowScalingFactor")
+            for (int tries = 0, calm = 0; tries < 30 && calm < 8; tries++) {
+                g_usleep(100000);
+                forget_cache();
+                calm = sizes() == before ? calm + 1 : 0;
+            }
+    }
     if (to.how == Source::How::kconf) {
         const auto keys = split(to.c, '|');
         if (keys.size() == 2) {
