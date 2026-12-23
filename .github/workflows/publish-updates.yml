@@ -85,7 +85,9 @@ jobs:
             pacman-key --init; pacman-key --populate archlinux
             NEXORA_TEST=1 NEXORA_REPO_DATA=/src/profile/airootfs/usr/share/nexora/repo bash /src/profile/airootfs/usr/local/bin/nexora-repo
             for try in 1 2 3 4 5 6; do
-              pacman -Syy
+              # Right after an upload, GitHub may still serve the old list with the
+              # new signature. pacman refuses it, as it should: try again later.
+              pacman -Syy || { sleep 20; continue; }
               [[ "$(pacman -Si nexora/nexora | sed -n "s/^Version *: //p")" != "2.0.0-$WANTED" ]] || break
               sleep 20
             done
