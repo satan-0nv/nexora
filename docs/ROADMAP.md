@@ -53,7 +53,8 @@
 ## Sécurité
 
 - [x] Centre de sécurité : vérifications réelles, fenêtre, rapport : voir [docs/SECURITY.md](SECURITY.md).
-- [x] Antivirus à la demande, intégrité des fichiers du système, failles connues.
+- [x] NEXORA Antivirus : analyses, quarantaine, téléchargements : voir [docs/ANTIVIRUS.md](ANTIVIRUS.md).
+- [x] Intégrité des fichiers du système, failles connues.
 - [x] AppArmor en option, avec retour en arrière.
 - [x] Alertes en direct et historique.
 - [x] Paramètres : une fenêtre pour tous les réglages, voir [docs/SETTINGS.md](SETTINGS.md).

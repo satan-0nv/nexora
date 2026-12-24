@@ -239,7 +239,9 @@ int main_command(int argc, char **argv)
         if (arguments.size() == 3 && arguments[0] == "--name") name = arguments[1], arguments.erase(arguments.begin(), arguments.begin() + 2);
         for (const auto &argument : arguments) {
             const Kept item = keep(fs::absolute(from_uri(argument)).string(), name);
-            std::cout << "Mis en quarantaine : " << shown(item.path) << "\nPour le remettre : nexora-antivirus restore " << item.id << '\n';
+            std::cout << "Mis en quarantaine : " << shown(item.path) << '\n';
+            // The window has a button for it.
+            if (isatty(STDOUT_FILENO)) std::cout << "Pour le remettre : nexora-antivirus restore " << item.id << '\n';
         }
         return 0;
     }

@@ -27,8 +27,6 @@ Cette lecture demande les droits d'administrateur, mais pas de mot de passe à l
 nexora-security status                   # l'état, point par point
 nexora-security updates                  # mises à jour et failles connues (arch-audit)
 nexora-security integrity                # fichiers du système modifiés
-nexora-security scan ~/Téléchargements   # antivirus, ne supprime rien
-nexora-security antivirus install        # ClamAV et ses signatures, environ 400 Mo
 nexora-security firewall allow 22/tcp    # ouvre un port
 nexora-security apparmor on              # au prochain démarrage
 nexora-security usb on                   # bloque les clés USB inconnues
@@ -38,7 +36,7 @@ nexora-security alerts                   # alertes des 7 derniers jours
 nexora-security alerts off               # plus d'alertes sur le bureau
 ```
 
-- **Antivirus** : ClamAV n'est pas dans les ISO. Il s'installe sur demande, n'analyse que ce que tu choisis et ne supprime jamais rien. L'analyse demande environ 1,3 Go de mémoire libre : elle est refusée en dessous. Un virus récent peut lui échapper.
+- **Antivirus** : c'est maintenant une application à part, [NEXORA Antivirus](ANTIVIRUS.md). `nexora-security scan` marche toujours et passe par elle.
 - **Fichiers du système** : compare chaque fichier avec ce que son paquet a installé. Ces informations sont sur le PC : un pirate qui a tous les droits pourrait les changer aussi.
 - **AppArmor** : éteint par défaut. Une fois activé, il applique les profils fournis par Arch ; celui d'OpenVPN reste en observation, car il ne connaît pas les dossiers du VPN. Le menu de démarrage garde une entrée de secours sans AppArmor. Retour en arrière : `nexora-security apparmor off`.
 
@@ -60,6 +58,7 @@ Un petit programme, sans droit particulier, attend dans la session et affiche un
 - 5 mots de passe sont refusés en 10 minutes, ou un compte est bloqué quelques minutes ;
 - le pare-feu s'éteint ;
 - AppArmor refuse une action (une fois par heure et par programme) ;
+- le VPN se coupe tout seul : l'alerte dit si Internet passe alors sans protection ou reste bloqué ;
 - un compte ou un administrateur est ajouté.
 
 Il lit le journal du système : rien n'est envoyé, rien n'est enregistré en plus. Les noms tapés avec un mauvais mot de passe ne sont jamais affichés. Seul un administrateur (groupe `wheel`) peut lire ce journal ; pour les autres comptes, l'outil le dit.

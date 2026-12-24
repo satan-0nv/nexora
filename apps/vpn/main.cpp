@@ -4,6 +4,7 @@
 #include "vpn/manager.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -131,7 +132,7 @@ int show_speed()
     for (const auto &item : by_speed()) {
         std::cout << item.entry.name << " : ";
         if (item.delay < 0) std::cout << "ne répond pas à la mesure\n";
-        else std::cout << static_cast<long>(item.delay + 0.5) << " ms\n";
+        else std::cout << std::max(1L, std::lround(item.delay)) << " ms\n";
     }
     return 0;
 }
@@ -227,7 +228,7 @@ int main_command(int argc, char **argv)
         expect(0, 0);
         const Speed best = connect_fastest();
         std::cout << "Connecté à « " << best.entry.name << " »";
-        if (best.delay >= 0) std::cout << ", à " << static_cast<long>(best.delay + 0.5) << " ms";
+        if (best.delay >= 0) std::cout << ", à " << std::max(1L, std::lround(best.delay)) << " ms";
         std::cout << ".\n";
         return 0;
     }

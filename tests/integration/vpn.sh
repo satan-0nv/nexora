@@ -178,9 +178,9 @@ nexora-vpn auto maison off >/dev/null
 # --- Several VPNs
 config vpn.test:51820 "" "" >un.conf; config 203.0.113.9:51820 "" "" >deux.conf; echo 'nothing useful' >abime.conf
 check 'several files at once: the good ones are added, the bad one is named' '! nexora-vpn import un.conf deux.conf abime.conf 2>several.log; cat several.log; grep "2 VPN ajoutés" several.log && grep "abime.conf :" several.log && [[ "$(nexora-vpn list | grep -cE " (un|deux) ")" == 2 ]]'
-check 'rename' 'nexora-vpn rename deux "Autre pays" && nexora-vpn list | grep "Autre pays  (WireGuard" && nmcli -g connection.id connection show | grep -x "Autre pays" && ! nexora-vpn rename "Autre pays" un'
+check 'rename' 'nexora-vpn rename deux "Autre pays" && nexora-vpn list | grep "Autre pays  (WireGuard" && nmcli -g NAME connection show | grep -x "Autre pays" && ! nexora-vpn rename "Autre pays" un'
 check 'speed: a server that is there, one that is not' 'nexora-vpn speed | tee /dev/stderr >speed.log; grep -E "^un : [0-9]+ ms" speed.log && grep "^Autre pays : ne répond pas" speed.log'
-check 'the fastest server is used, not the dead one' 'nexora-vpn up --fastest | tee /dev/stderr | grep -E "(un|maison) », à [0-9]+ ms" && is state=on && ! nexora-vpn speed && nexora-vpn down'
+check 'the fastest server is used, not the dead one' 'nexora-vpn up --fastest | tee /dev/stderr | grep -E "(un|maison|Tout protégé) », à [0-9]+ ms" && is state=on && ! nexora-vpn speed && nexora-vpn down'
 nexora-vpn remove un >/dev/null; nexora-vpn remove "Autre pays" >/dev/null
 
 # --- Trusted networks. NetworkManager calls our script; nobody does in a container.

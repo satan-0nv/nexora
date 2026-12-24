@@ -2,6 +2,7 @@
 #include "common/text.hpp"
 
 #include <csignal>
+#include <cstdlib>
 #include <functional>
 #include <gtk/gtk.h>
 #include <string>
@@ -34,7 +35,7 @@ struct App {
     GSubprocess *scan = nullptr;
     gint64 began = 0;
     unsigned long files = 0, skipped = 0;
-    int suspects = 0, strange = 0;
+    int suspects = 0, strange = 0, moved = 0, ignored = 0;
     bool busy = false, updating = false, stopped = false, finished = false;
     std::string action;
     std::vector<std::string> asked;
@@ -79,6 +80,8 @@ void paint(const char *look, const std::string &title, const std::string &detail
 }
 
 std::string plural(unsigned long count, const char *one, const char *many) { return std::to_string(count) + " " + (count > 1 ? many : one); }
+
+unsigned long number(const std::string &text) { return std::strtoul(text.c_str(), nullptr, 10); }
 
 // "file:///home/..." to something that can be read.
 std::string readable(const std::string &uri)
@@ -174,6 +177,9 @@ void show_result()
     const std::string read = plural(app.files, "fichier lu", "fichiers lus") + (app.skipped ? ", " + plural(app.skipped, "non lisible", "non lisibles") : "");
     if (app.suspects) paint("danger", plural(static_cast<unsigned long>(app.suspects), "fichier suspect", "fichiers suspects"), read + ". N'ouvre pas ces fichiers. Rien n'est supprimé sans ton accord.");
     else if (app.strange) paint("warning", "Aucun virus connu, mais regarde la liste", read + ". Un programme lancé tout seul est inhabituel.");
+    // Saying "no virus found" after some were put aside would be wrong.
+    else if (app.moved) paint("good", plural(static_cast<unsigned long>(app.moved), "fichier mis en quarantaine", "fichiers mis en quarantaine"), "Pour les remettre ou les supprimer, ouvre l'onglet Quarantaine.");
+    else if (app.ignored) paint("good", "Aucun autre fichier suspect", read + ". Ceux que tu ignores ne seront plus signalés.");
     else paint("good", "Aucun virus connu trouvé", read + ". Un virus tout récent peut échapper à l'analyse.");
     gtk_widget_set_visible(app.found_title, app.suspects + app.strange > 0);
     gtk_widget_set_visible(app.found, app.suspects + app.strange > 0);
@@ -181,24 +187,25 @@ void show_result()
 }
 
 // A row leaves the list once its file is dealt with.
-void settled(GtkWidget *row)
+void settled(GtkWidget *row, int &counter)
 {
     gtk_widget_destroy(row);
     app.suspects--;
+    counter++;
     show_result();
 }
 
 void keep_file(GtkButton *, gpointer data)
 {
     const Item item = *static_cast<Item *>(data);
-    act({"keep", "--name", item.name, item.key}, false, [item](bool good) { if (good) settled(item.row); });
+    act({"keep", "--name", item.name, item.key}, false, [item](bool good) { if (good) settled(item.row, app.moved); });
 }
 
 void ignore_file(GtkButton *, gpointer data)
 {
     const Item item = *static_cast<Item *>(data);
     if (!confirm("Ne plus signaler « " + item.title + " » ?", "Fais-le seulement si tu sais d'où vient ce fichier. Il restera à sa place.", "Ne plus signaler")) return;
-    act({"ignore", item.key}, false, [item](bool good) { if (good) settled(item.row); });
+    act({"ignore", item.key}, false, [item](bool good) { if (good) settled(item.row, app.ignored); });
 }
 
 // One after the other: each answer starts the next one.
@@ -215,7 +222,7 @@ void keep_next()
     const Item item = *next;
     act({"keep", "--name", item.name, item.key}, false, [item](bool good) {
         if (!good) return;
-        settled(item.row);
+        settled(item.row, app.moved);
         if (app.suspects > 0) g_idle_add(+[](gpointer) -> gboolean { keep_next(); return G_SOURCE_REMOVE; }, nullptr);
     });
 }
@@ -269,7 +276,7 @@ void scan(std::vector<std::string> targets)
     if (app.busy) return;
     say("", GTK_MESSAGE_INFO);
     clear(app.found);
-    app.suspects = app.strange = 0;
+    app.suspects = app.strange = app.moved = app.ignored = 0;
     app.files = app.skipped = 0;
     app.stopped = app.finished = false;
     for (GtkWidget *widget : {app.found, app.found_title, app.all}) gtk_widget_hide(widget);
@@ -385,8 +392,9 @@ void show_history(const std::string &text)
         if (parts.size() != 5) continue;
         const char *kind = parts[1] == "quick" ? "Analyse rapide" : parts[1] == "full" ? "Analyse complète" : parts[1] == "download" ? "Téléchargement" : "Analyse choisie";
         const bool clean = parts[3] == "0";
-        add_row(app.history, clean ? "emblem-ok-symbolic" : "dialog-error", std::string(kind) + "  •  " + date(parts[0]),
-            parts[2] + " fichiers lus, " + (clean ? "aucun suspect" : parts[3] + " suspects") + (parts[4] == "0" ? "" : ", " + parts[4] + " non lisibles"), {}, {});
+        add_row(app.history, clean ? "object-select-symbolic" : "dialog-error", std::string(kind) + "  •  " + date(parts[0]),
+            plural(number(parts[2]), "fichier lu, ", "fichiers lus, ") + (clean ? "aucun suspect" : plural(number(parts[3]), "suspect", "suspects"))
+                + (parts[4] == "0" ? "" : ", " + plural(number(parts[4]), "non lisible", "non lisibles")), {}, {});
     }
 }
 
