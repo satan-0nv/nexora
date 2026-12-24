@@ -59,10 +59,10 @@ batteries() { kept | grep -c '^plugin=org.kde.plasma.battery$'; }
 
 check 'starts with the NEXORA panel' 'until_true 60 "script \"print(panels().length)\" | grep -q 1"'
 check 'the battery joins the tray' 'until_true 30 "is battery.percent false"'
-check 'its percentage can be shown' 'setting set battery.percent true && is battery.percent true && [[ -s /tmp/power.log ]]'
+check 'the first login shows its percentage' 'setting set --default battery.percent true && is battery.percent true && [[ -s /tmp/power.log ]]'
 check 'the battery that comes back keeps it' 'sleep 3; is battery.percent true && until_true 40 "kept | grep -q ^showPercentage=true" && [[ "$(batteries)" == 1 ]]'
-check 'and hidden again' 'setting set battery.percent false && sleep 2 && is battery.percent false && setting set battery.percent true'
-check 'another style keeps the percentage' 'setting set look.style mac && until_true 20 "is battery.percent true" && script "print(panels().length)" | grep 2'
+check 'hidden, then back to what NEXORA came with' 'setting set battery.percent false && sleep 2 && is battery.percent false && setting reset battery.percent && sleep 2 && is battery.percent true'
+check 'another style keeps the percentage' 'setting set look.style mac && until_true 20 "is battery.percent true" && setting reset battery.percent && is battery.percent true && script "print(panels().length)" | grep 2'
 check 'Plasma did not stop' 'pgrep -u sam -x plasmashell && ! grep "ended:" /tmp/plasma.log'
 if (( failed )); then
     script "panels().forEach(function(p){ p.widgets().forEach(function(w){ print(w.id + ' ' + w.type + ' [' + w.configGroups + '] ; '); }); });"

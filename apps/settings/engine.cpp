@@ -741,12 +741,12 @@ std::vector<std::string> Engine::changed() const
     return result;
 }
 
-void Engine::set(const std::string &id, const std::string &value)
+void Engine::set(const std::string &id, const std::string &value, bool remember)
 {
     const Setting setting = find(id);
     check(setting, value);
     const auto known = changed();
-    if (!setting.gesture && std::find(known.begin(), known.end(), id) == known.end()) {
+    if (remember && !setting.gesture && std::find(known.begin(), known.end(), id) == known.end()) {
         // Nothing after the name means that it had no value at all.
         const std::string before = get(setting);
         if (before.empty() || plain(before)) write(originals(), read(originals()) + id + "\t" + before + "\n");
@@ -890,7 +890,7 @@ void Engine::apply_style(const std::string &name)
         must({"plasma-apply-lookandfeel", "--apply", style.look, "--resetLayout"});
         // This makes new bars, where the battery arrives a little later.
         for (int i = 0; percent && i < 20 && charge().empty(); i++) g_usleep(G_USEC_PER_SEC / 4);
-        if (percent && !charge().empty()) set("battery.percent", "true");
+        if (percent && !charge().empty()) set("battery.percent", "true", false);
     }
     files_.clear();
     set("look.dark", style.dark);

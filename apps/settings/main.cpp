@@ -78,6 +78,8 @@ int run_command(const std::vector<std::string> &arguments)
     if (command == "list" && count == 2 && arguments[1] == "--machine") return list(engine, true);
     if (command == "get" && count == 2) return std::cout << engine.get(engine.find(arguments[1])) << '\n', 0;
     if (command == "set" && count == 3) return engine.set(arguments[1], arguments[2]), 0;
+    // For the first login only, so it is not in the help.
+    if (command == "set" && count == 4 && arguments[1] == "--default") return engine.set(arguments[2], arguments[3], false), 0;
     if (command == "choices" && count == 2) {
         for (const auto &option : engine.options(engine.find(arguments[1]))) std::cout << option.value << '\t' << option.label << '\n';
         return 0;

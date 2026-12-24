@@ -77,7 +77,9 @@ public:
     std::vector<Option> options(const Setting &setting) const;
 
     std::string get(const Setting &setting);
-    void set(const std::string &id, const std::string &value);
+    // "remember" is off for what NEXORA itself chooses: "reset" must come back to
+    // that, not to what was there before NEXORA.
+    void set(const std::string &id, const std::string &value, bool remember = true);
     // The value from before the first change made here. Empty when never changed.
     std::string original(const std::string &id) const;
     void reset(const std::string &id);
