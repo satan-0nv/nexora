@@ -45,6 +45,10 @@ check 'open port: named with its program' '[[ "$(level firewall)" == info && "$(
 nft delete table inet nexora
 check 'rules removed behind its back: seen' '[[ "$(level firewall)" == critical ]]'
 rm /etc/nexora/firewall.ports; firewall apply
+nexora-security firewall allow kdeconnect
+check 'phone: both ranges are open for real' '[[ "$(nft list table inet nexora | grep -c "dport 1714-1764 accept")" == 2 ]]'
+nexora-security firewall deny kdeconnect
+check 'phone: both are closed again' '! nft list table inet nexora | grep 1714 >/dev/null'
 
 check 'packages are signed' '[[ "$(level packages)" != critical ]]'
 cp /etc/pacman.conf saved.conf; sed -i 's/^SigLevel.*/SigLevel = Never/' /etc/pacman.conf
@@ -104,6 +108,8 @@ check 'bad commands are refused' '! nexora-security firewall && ! nexora-securit
 export DISPLAY=:9 HOME=/root XDG_RUNTIME_DIR=/tmp/run GTK_THEME=Adwaita:dark LANG=C.UTF-8 NO_AT_BRIDGE=1
 mkdir -p /tmp/run; Xvfb :9 -screen 0 900x900x24 >/dev/null 2>&1 & sleep 1.5
 nft flush ruleset
+# The button for the phone is only there with KDE Connect.
+printf '#!/bin/sh\n' >/usr/bin/kdeconnect-cli; chmod +x /usr/bin/kdeconnect-cli
 nexora-security-center >gui.log 2>&1 & gui=$!
 sleep 9; import -window root "$shots/security-critical.png"
 check 'window: opens' 'xdotool search --onlyvisible --class nexora-security-center'
@@ -117,7 +123,10 @@ xdotool mousemove "$((X + WIDTH / 2))" "$((Y + HEIGHT / 2))" click --repeat 25 -
 sleep 1; import -window root "$shots/security-tools.png"
 xdotool mousemove "$((X + WIDTH / 2))" "$((Y + HEIGHT - 38))" click 1; sleep 4
 check 'window: the last button opens the VPN' 'xdotool search --onlyvisible --class nexora-vpn-center'
-pkill -f nexora-vpn-center
+pkill -f nexora-vpn-center; sleep 1
+xdotool mousemove "$((X + WIDTH / 2))" "$((Y + HEIGHT - 82))" click 1; sleep 3; import -window root "$shots/security-phone.png"
+check 'window: the phone can be allowed' 'xdotool search --onlyvisible --name "Téléphone"'
+xdotool key Escape; sleep 1
 check 'window: no error message' 'kill -0 $gui && ! grep -iE "critical|assert|segfault" gui.log'
 nexora-security-center --usb >>gui.log 2>&1 & sleep 9; import -window root "$shots/security-usb.png"
 check 'window: an alert opens the list of sticks' 'xdotool search --onlyvisible --name "Clés USB"'

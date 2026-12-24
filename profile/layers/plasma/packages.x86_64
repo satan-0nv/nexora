@@ -81,6 +81,8 @@ kwalletmanager
 # Office, graphics, video and internet
 libreoffice-fresh
 libreoffice-fresh-fr
+hyphen-fr
+mythes-fr
 gimp
 krita
 kdenlive
@@ -89,6 +91,12 @@ vlc
 vlc-plugins-all
 thunderbird
 qbittorrent
+
+# Spelling (the installer adds the language of the system), and the letters of
+# Chinese, Japanese and Korean
+hunspell-fr-comprehensive
+hunspell-en_us
+noto-fonts-cjk
 
 # Thumbnails, image formats and archives
 kimageformats
@@ -107,4 +115,11 @@ pavucontrol
 # Scanner, and firmware updates only on request (nexora-firmware)
 skanlite
 sane-airscan
+
+# Printers from before driverless printing (Canon, Epson, HP, Samsung...)
+gutenprint
+foomatic-db
+foomatic-db-engine
+foomatic-db-nonfree-ppds
+
 fwupd

@@ -449,6 +449,15 @@ std::string Engine::plasma_script(const std::string &script)
     return result;
 }
 
+// The battery lives in the tray, which is a small desktop of its own.
+std::string Engine::battery_script(const std::string &then)
+{
+    return plasma_script("var battery = null; panels().forEach(function(bar) { bar.widgets('org.kde.plasma.systemtray').forEach(function(widget) {"
+                         "var tray = desktopById(widget.readConfig('SystrayContainmentId')); if (!tray) return;"
+                         "var found = tray.widgets('org.kde.plasma.battery'); if (found.length) battery = found[0]; }); });"
+                         "if (battery) { battery.currentConfigGroup = ['General']; " + then + " }");
+}
+
 // --- What exists here
 
 bool Engine::ready(const Setting &setting)
@@ -468,6 +477,9 @@ bool Engine::ready(const Setting &setting)
     if (from.a == "wifi") return installed("nmcli") && any_in("/sys/class/net", "wireless");
     if (from.a == "bluetooth") return installed("bluetoothctl") && any_in("/sys/class/bluetooth");
     if (from.a == "layout") return installed("nexora-customize");
+    if (from.a == "battery-percent") {
+        try { return battery_script("print('here');") == "here"; } catch (const Error &) { return false; }
+    }
     if (from.a == "command") return installed(from.b);
     if (from.a == "login") return installed("nexora-login") && installed("pkexec") && run({"nexora-login", "get", from.b}).ok();
     if (from.a == "program") return options(setting).size() > 1;
@@ -607,6 +619,7 @@ std::string Engine::special_get(const Setting &setting, const Source &from)
             if (starts(key, "/backdrop/") && key.size() > end.size() && key.compare(key.size() - end.size(), end.size(), end) == 0) return print(value);
         return "";
     }
+    if (what == "battery-percent") return battery_script("print(String(battery.readConfig('showPercentage', false)));");
     if (what == "panel-place") {
         // "p=12;x=0;y=0": 1 to 4 right, 5 to 8 left, then top and bottom in turn.
         const std::string text = xfconf_text("xfce4-panel", "@panel" + from.b + "/position");
@@ -918,6 +931,8 @@ void Engine::special_set(const Setting &setting, const Source &to, const std::st
                 if (const auto at = key.rfind("/last-image"); at != std::string::npos && starts(key, "/backdrop/")) keys.push_back(key.substr(0, at) + end);
         if (keys.empty()) throw Error("Le bureau n'a pas encore d'écran connu. Reconnecte-toi, puis réessaie.");
         for (const auto &key : keys) xfconf_set("xfce4-desktop", key, what == "wallpaper" ? "string" : "int", value);
+    } else if (what == "battery-percent") {
+        battery_script("battery.writeConfig('showPercentage', " + std::string(value == "true" ? "true" : "false") + ");");
     } else if (what == "panel-place") {
         const std::string panel = "@panel" + to.b;
         long length = 100;

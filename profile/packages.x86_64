@@ -56,6 +56,8 @@ amd-ucode
 
 # Compressed swap in RAM: fewer out-of-memory freezes and crashes
 zram-generator
+# Closes the biggest program before a full memory freezes the computer
+earlyoom
 
 # Audio
 pipewire

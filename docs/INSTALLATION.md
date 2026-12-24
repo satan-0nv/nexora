@@ -37,11 +37,11 @@ Si la connexion coupe pendant l'installation du bureau, l'assistant propose de r
 | `nexora-firewall status` | État du pare-feu |
 | `nexora-firewall allow 22/tcp` | Ouvrir un port (`deny` pour le refermer) |
 
-Le pare-feu bloque les connexions entrantes et laisse sortir tout le trafic. Pour KDE Connect : `nexora-firewall allow 1714-1764/tcp` et `nexora-firewall allow 1714-1764/udp`.
+Le pare-feu bloque les connexions entrantes et laisse sortir tout le trafic. Pour relier un téléphone avec KDE Connect (Full) : **Centre de sécurité > Téléphone (KDE Connect) > Autoriser**, ou `nexora-firewall allow kdeconnect` (`deny kdeconnect` pour refermer).
 
-Imprimantes : **Bienvenue dans NEXORA > Imprimantes**. Sur Lite et Standard, la page s'ouvre dans le navigateur ; se connecter avec son compte administrateur. Les modèles récents (AirPrint, IPP Everywhere) n'ont pas besoin de pilote. Certains anciens modèles, surtout HP, demandent un pilote du fabricant.
+Imprimantes : **Bienvenue dans NEXORA > Imprimantes**. Sur Lite et Standard, la page s'ouvre dans le navigateur ; se connecter avec son compte administrateur. Les modèles récents (AirPrint, IPP Everywhere) n'ont pas besoin de pilote. Standard et Full ont aussi des pilotes pour beaucoup de modèles plus anciens (Gutenprint et Foomatic). Certains HP demandent en plus le paquet `hplip`.
 
-L'édition Full installe aussi le noyau `linux-lts`. Si le PC ne démarre plus après une mise à jour, choisir cette entrée dans le menu de démarrage.
+Les éditions Standard et Full installent aussi le noyau de secours `linux-lts`. Si le PC ne démarre plus après une mise à jour : **Advanced options** dans le menu de démarrage, puis l'entrée **linux-lts**. Sur un NEXORA Standard installé avant cet ajout : `sudo pacman -S linux-lts`, puis `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
 
 Les sauvegardes prennent de la place : supprimer les anciennes dans Timeshift. Elles ne contiennent pas les fichiers personnels et ne remplacent pas une sauvegarde sur un autre disque.
 
@@ -59,7 +59,8 @@ Pour publier une mise à jour, une fois les tests réussis : pousser le commit s
 
 - **Portable détecté** (`nexora-laptop`) : par la batterie d'abord, puis par le type de boîtier. L'installateur conseille alors de chiffrer le disque et de brancher le chargeur, et l'écran d'accueil ajoute une ligne « Ce portable ».
 - **Sur batterie** : profil économie d'énergie, y compris avec un chargeur USB-C. Sur Lite et Standard, fermer l'écran met en veille.
-- **Mémoire pleine** (Lite et Standard) : `earlyoom` ferme le plus gros programme avant que le PC se fige. Son travail non enregistré est perdu.
+- **Batterie** : le pourcentage est écrit à côté de l'icône, ou sur elle avec Full. Pour le changer : **Paramètres > Barre et menu > Batterie**. Une machine virtuelle QEMU n'a pas de batterie : l'icône n'y apparaît donc pas, même sur un portable.
+- **Mémoire pleine** : `earlyoom` ferme le plus gros programme avant que le PC se fige. Son travail non enregistré est perdu.
 - **Firmware** (Standard et Full) : `nexora-firmware` cherche les mises à jour LVFS, seulement à la demande, et demande une confirmation.
 - **Scanner** : Simple Scan sur Standard, Skanlite sur Full.
 

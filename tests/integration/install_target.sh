@@ -98,29 +98,34 @@ check 'Firefox telemetry is off' 'grep -q "\"DisableTelemetry\": true" /target/e
 check 'printing starts on demand' 'in_target systemctl is-enabled cups.socket >/dev/null && ! in_target systemctl is-enabled cups.service >/dev/null 2>&1 && [[ -e "/target$(readlink /target/etc/systemd/system/dbus-org.freedesktop.Avahi.service)" ]]'
 check 'the print server settings are valid' 'in_target cupsd -t'
 check 'no printer service listens on the network' '! in_target pacman -Q cups-browsed 2>/dev/null && ! grep -E "^(Listen|Port)" /target/etc/cups/cupsd.conf | grep -vE "localhost|/run/cups"'
-if [[ "$edition" != full ]]; then
-    check 'the memory guard is enabled' 'in_target systemctl is-enabled earlyoom.service'
-    check 'systemd accepts the memory guard' 'in_target systemd-analyze verify --man=no /usr/lib/systemd/system/earlyoom.service'
-    check 'systemd reads the NEXORA rules of the memory guard' 'in_target systemd-analyze cat-config systemd/system/earlyoom.service | grep "avoid" >/dev/null'
-    # The real rules, with limits that are always reached, only printing the choice.
-    guard="$(sed -n 's/^ExecStart=\/usr\/bin\/earlyoom //p' /target/etc/systemd/system/earlyoom.service.d/10-nexora.conf | sed 's/\$\$/$/g; s/-m 5,2 -s 10,5/-m 99,98 -s 100,99/')"
-    check 'the memory guard closes the big program, not the desktop' '
-        mkdir -p /tmp/guard; cp /usr/bin/tail /tmp/guard/bigprogram; cp /usr/bin/tail /tmp/guard/xfwm4
-        { head -c 150M /dev/zero; sleep 12; } | /tmp/guard/bigprogram >/dev/null & { head -c 250M /dev/zero; sleep 12; } | /tmp/guard/xfwm4 >/dev/null &
-        sleep 3; eval "timeout 4 /target/usr/bin/earlyoom --dryrun $guard" >/tmp/guard/log 2>&1 || true
-        grep -m3 "sending" /tmp/guard/log || tail -n 5 /tmp/guard/log
-        grep "sending.*bigprogram" /tmp/guard/log >/dev/null && ! grep "sending.*xfwm4" /tmp/guard/log >/dev/null'
-fi
+if [[ "$edition" == full ]]; then window_manager=kwin_wayland; else window_manager=xfwm4; fi
+check 'the memory guard is enabled' 'in_target systemctl is-enabled earlyoom.service'
+check 'systemd accepts the memory guard' 'in_target systemd-analyze verify --man=no /usr/lib/systemd/system/earlyoom.service'
+check 'systemd reads the NEXORA rules of the memory guard' 'in_target systemd-analyze cat-config systemd/system/earlyoom.service | grep "avoid" >/dev/null'
+# The real rules, with limits that are always reached, only printing the choice.
+guard="$(sed -n 's/^ExecStart=\/usr\/bin\/earlyoom //p' /target/etc/systemd/system/earlyoom.service.d/10-nexora.conf | sed 's/\$\$/$/g; s/-m 5,2 -s 10,5/-m 99,98 -s 100,99/')"
+check 'the memory guard closes the big program, not the desktop' '
+    mkdir -p /tmp/guard; cp /usr/bin/tail /tmp/guard/bigprogram; cp /usr/bin/tail "/tmp/guard/$window_manager"
+    { head -c 150M /dev/zero; sleep 12; } | /tmp/guard/bigprogram >/dev/null & { head -c 250M /dev/zero; sleep 12; } | "/tmp/guard/$window_manager" >/dev/null &
+    sleep 3; eval "timeout 4 /target/usr/bin/earlyoom --dryrun $guard" >/tmp/guard/log 2>&1 || true
+    grep -m3 "sending" /tmp/guard/log || tail -n 5 /tmp/guard/log
+    grep "sending.*bigprogram" /tmp/guard/log >/dev/null && ! grep "sending.*$window_manager" /tmp/guard/log >/dev/null'
 if [[ "$edition" != lite ]]; then
     check 'firmware updates run only on request' '[[ -x /target/usr/bin/fwupdmgr ]] && ! in_target systemctl is-enabled fwupd-refresh.timer >/dev/null 2>&1'
     check 'firmware files are not shared with the network' '[[ "$(readlink /target/etc/systemd/system/passim.service)" == /dev/null ]]'
+    check 'the fallback kernel exists' 'in_target pacman -Sp linux-lts linux-lts-headers >/dev/null'
+    check 'French spelling' '[[ "$(printf "Voici une ortografe\n" | in_target env LANG=C.UTF-8 hunspell -d fr_FR -l)" == ortografe ]]'
+    check 'English spelling' '[[ "$(printf "This is wrng\n" | in_target env LANG=C.UTF-8 hunspell -d en_US -l)" == wrng ]]'
+    for letters in zh-cn ja ko; do check "letters: $letters" "in_target fc-list :lang=$letters family | grep Noto >/dev/null"; done
+    check 'the text of the system keeps its font' '[[ "$(in_target fc-match sans-serif)" != *CJK* ]]'
+    check 'drivers for older printers' '[[ -x /target/usr/lib/cups/driver/foomatic && -n "$(find /target/usr/lib/cups/driver -name "gutenprint*")" ]]'
     check 'driverless scanners are supported' 'in_target scanimage --version >/dev/null && grep -qx airscan /target/etc/sane.d/dll.d/airscan'
 fi
 if [[ "$edition" == standard ]]; then
     check 'printer window without a permanent applet' '[[ -f /target/usr/share/applications/system-config-printer.desktop ]] && grep -qx "Hidden=true" "$home/.config/autostart/print-applet.desktop"'
 fi
 if [[ "$edition" == full ]]; then
-    check 'the fallback kernel exists' 'in_target pacman -Sp linux-lts linux-lts-headers >/dev/null'
+    check 'the phone can be allowed by name' '[[ -x /target/usr/bin/kdeconnect-cli ]]'
 else
     check 'no development tools' '! in_target pacman -Q git 2>/dev/null && ! in_target pacman -Q gcc 2>/dev/null'
 fi

@@ -45,6 +45,14 @@ if wait_for 90 session; then
     systemctl list-units --type=service --state=running --plain --no-legend | awk '{ print "SERVICE", $1 }'
     systemd-analyze blame --no-pager | head -n 14 | sed 's/^ */BLAME /'
     grep -E '^(Slab|SUnreclaim|KernelStack|PageTables|Percpu|Shmem|AnonPages|Mapped|VmallocUsed):' /proc/meminfo | sed 's/^/MEMINFO /'
+    if [[ -d /sys/class/power_supply/BAT0 ]]; then
+        say "battery $(cat /sys/class/power_supply/BAT0/{capacity,status} | tr '\n' ' ')"
+        say "battery-desktop $(upower -i "$(upower -e | grep -m1 battery_BAT0)" | awk '$1 == "percentage:" { print $2 }')"
+        say "battery-nexora $(nexora hardware | grep -m1 'Battery:')"
+        label=battery.label; kind=XFCE
+        if pgrep -x plasmashell >/dev/null; then label=battery.percent; kind=KDE; fi
+        say "battery-label $(timeout 30 systemd-run --user -M sam@.host --quiet --pipe --wait --setenv=XDG_CURRENT_DESKTOP="$kind" nexora-settings get "$label" 2>&1)"
+    fi
     say "failed-user $(systemctl --user -M sam@ --failed --plain --no-legend 2>/dev/null | awk '{ print $1 }' | tr '\n' ' ')"
 else
     say "desktop 0"

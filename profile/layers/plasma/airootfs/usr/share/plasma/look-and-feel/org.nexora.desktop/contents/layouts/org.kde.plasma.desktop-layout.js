@@ -5,6 +5,20 @@
 // Plasma runs this once, when a user has no panel configuration yet. The layout
 // with a top bar and a dock is the "NEXORA Dock" global theme.
 
+// The charge is written on the battery icon. The tray fills itself later and
+// keeps an icon that is already there. Never worth losing the taskbar for it.
+function showBatteryCharge(widget) {
+    try {
+        var tray = desktopById(widget.readConfig("SystrayContainmentId"));
+        var found = tray.widgets("org.kde.plasma.battery");
+        var battery = found.length ? found[0] : tray.addWidget("org.kde.plasma.battery");
+        battery.currentConfigGroup = ["General"];
+        battery.writeConfig("showPercentage", true);
+    } catch (error) {
+        print("NEXORA: no battery percentage: " + error);
+    }
+}
+
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
     var desktop = desktopsArray[j];
@@ -36,7 +50,7 @@ tasks.writeConfig("launchers", [
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemmonitor.cpu");
 bar.addWidget("org.kde.plasma.systemmonitor.memory");
-bar.addWidget("org.kde.plasma.systemtray");
+showBatteryCharge(bar.addWidget("org.kde.plasma.systemtray"));
 var clock = bar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("showDate", true);

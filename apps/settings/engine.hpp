@@ -112,6 +112,7 @@ private:
     std::string kconf(const std::string &file, const std::string &group, const std::string &key, bool &found);
     void kconf_set(const std::string &file, const std::string &group, const std::string &key, const std::string &value);
     std::string plasma_script(const std::string &script);
+    std::string battery_script(const std::string &then);
 
     std::string special_get(const Setting &setting, const Source &from);
     void special_set(const Setting &setting, const Source &to, const std::string &value);

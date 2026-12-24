@@ -14,7 +14,7 @@ mkdir -p "$work" /mnt
 echo "::group::Packages"
 sed -i '/^NoExtract/d' /etc/pacman.conf
 pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 arch-install-scripts \
-    cryptsetup dosfstools e2fsprogs gptfdisk perl python qemu-system-x86 qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu edk2-ovmf >/dev/null
+    cryptsetup dosfstools e2fsprogs gptfdisk perl python acpica qemu-system-x86 qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu edk2-ovmf >/dev/null
 useradd -m builder
 cp -r "$src" /home/builder/src
 chown -R builder: /home/builder/src
@@ -49,4 +49,5 @@ grep -E '^(@@|!!|==>)' "$shots/install.log"
 sync; cleanup; trap - EXIT
 echo "::endgroup::"
 
+iasl -p "$work/battery" "$src/tests/fixtures/battery.asl" >/dev/null
 python "$src/tests/integration/boot_vm.py" "$work/disk.img" "$shots" "$edition" "$encrypt" "$firmware"

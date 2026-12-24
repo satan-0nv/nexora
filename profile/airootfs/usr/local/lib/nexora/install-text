@@ -36,10 +36,10 @@ fi
 live_keymap="$(sed -n 's/^KEYMAP=\([A-Za-z0-9_-]*\).*/\1/p' /etc/vconsole.conf 2>/dev/null | head -n1 || true)"
 live_keymap="${live_keymap:-us}"
 
-# Full also gets the long-term kernel, to start the computer from the boot menu
+# Standard and Full also get the long-term kernel, to start the computer from the boot menu
 # when an update breaks the main one. The first kernel is the default.
 kernels='"linux"'
-[[ "$edition" != full ]] || kernels='"linux", "linux-lts"'
+[[ "$edition" == lite ]] || kernels='"linux", "linux-lts"'
 
 resume=0
 [[ "${1:-}" != --resume ]] || resume=1

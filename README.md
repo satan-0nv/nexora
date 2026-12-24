@@ -58,7 +58,7 @@ La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 3
 - **NEXORA Terminal** : onglets, écran partagé, recherche, cinq thèmes, avertissement avant de coller plusieurs lignes. Terminal par défaut des éditions Lite et Standard ; Konsole reste celui de Full.
 - **Dix fonds d'écran** inclus.
 - **Écran de démarrage** avec saisie du mot de passe du disque.
-- **Portables** : batterie, profils d'énergie, pavé tactile, mises à jour du firmware sur demande.
+- **Portables** : pourcentage de batterie, profils d'énergie, pavé tactile, mises à jour du firmware sur demande.
 - **Mémoire** : swap compressé, et protection contre les blocages quand la mémoire est pleine (éditions XFCE).
 - **Impression et numérisation** démarrées seulement à la demande.
 - **Pare-feu** activé par défaut, administrateur par `sudo`, compte `root` verrouillé.

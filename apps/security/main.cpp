@@ -34,7 +34,7 @@ const char *const help =
     "  nexora-security antivirus install      installe ClamAV et ses signatures\n"
     "  nexora-security antivirus update       met à jour les signatures\n"
     "  nexora-security firewall on|off        allume ou éteint le pare-feu\n"
-    "  nexora-security firewall allow|deny PORT/PROTOCOLE\n"
+    "  nexora-security firewall allow|deny PORT/PROTOCOLE   (ou kdeconnect, pour le téléphone)\n"
     "  nexora-security apparmor on|off        au prochain démarrage\n"
     "  nexora-security usb                    clés USB branchées et autorisées\n"
     "  nexora-security usb on|off             bloque les clés USB inconnues\n"

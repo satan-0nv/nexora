@@ -6,6 +6,9 @@
 
 #include <gtk/gtk.h>
 
+#include <fstream>
+#include <unistd.h>
+
 namespace {
 
 using nexora::security::Check;
@@ -174,6 +177,34 @@ void show_usb(GtkButton *, gpointer)
 
     if (answer == 1) act({"usb", on ? "off" : "on"}, true);
     if (answer >= 10) act({"usb", answer % 2 ? "forget" : "allow", sticks[static_cast<std::size_t>(answer - 10) / 2].key}, true);
+}
+
+// KDE Connect needs two ranges of ports. The rules themselves can only be read by
+// the administrator, but not the list of the ports that were opened.
+bool phone_allowed()
+{
+    bool tcp = false, udp = false;
+    std::ifstream ports("/etc/nexora/firewall.ports");
+    for (std::string line; std::getline(ports, line);) {
+        tcp = tcp || line == "1714-1764/tcp";
+        udp = udp || line == "1714-1764/udp";
+    }
+    return tcp && udp;
+}
+
+void show_phone(GtkButton *, gpointer)
+{
+    if (app.busy) return;
+    const bool on = phone_allowed();
+    GtkWidget *box = nullptr;
+    GtkWidget *dialog = plain_dialog("Téléphone (KDE Connect)", on
+        ? "Un téléphone du même réseau peut trouver ce PC. Il faut encore accepter son association dans KDE Connect."
+        : "Le pare-feu empêche un téléphone de trouver ce PC. L'autoriser ouvre les ports 1714 à 1764 aux autres appareils du réseau. Évite de le faire sur un Wi-Fi public.", &box);
+    gtk_dialog_add_button(GTK_DIALOG(dialog), on ? "Bloquer" : "Autoriser", 1);
+    gtk_widget_show_all(dialog);
+    const int answer = gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+    if (answer == 1) act({"firewall", on ? "deny" : "allow", "kdeconnect"}, true);
 }
 
 void show_alerts(GtkButton *, gpointer)
@@ -413,7 +444,9 @@ void activate(GtkApplication *application, gpointer)
     tool(1, 2, "Mettre à jour l'antivirus", "Télécharge les dernières signatures", G_CALLBACK(+[](GtkButton *, gpointer) { act({"antivirus", "update"}, true, nullptr, install_antivirus); }));
     tool(0, 3, "Clés USB", "Bloquer les clés inconnues, choisir celles qui passent", G_CALLBACK(show_usb));
     tool(1, 3, "Alertes", "Alertes en direct et historique", G_CALLBACK(show_alerts));
-    tool(0, 4, "Ouvrir le VPN", "Importer, connecter et protéger une connexion VPN", G_CALLBACK(open_vpn), 2);
+    const bool phone = access("/usr/bin/kdeconnect-cli", X_OK) == 0;
+    if (phone) tool(0, 4, "Téléphone (KDE Connect)", "Autoriser ou bloquer la connexion avec ton téléphone", G_CALLBACK(show_phone), 2);
+    tool(0, phone ? 5 : 4, "Ouvrir le VPN", "Importer, connecter et protéger une connexion VPN", G_CALLBACK(open_vpn), 2);
 
     GtkWidget *scroll = gtk_scrolled_window_new(nullptr, nullptr), *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);

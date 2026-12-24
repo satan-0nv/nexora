@@ -158,6 +158,10 @@ std::vector<Setting> build()
     l.choice("clock.shows", "Contenu", "", "1", clock("/digital-layout", "uint"), none, {{"0", "Date, puis heure"}, {"1", "Heure, puis date"}, {"2", "Date seule"}, {"3", "Heure seule"}}, "heure date");
     l.choice("clock.time", "Heure", "", "%H:%M", clock("/digital-time-format", "string"), none, {{"%H:%M", "14:05"}, {"%H:%M:%S", "14:05:30"}, {"%I:%M %p", "02:05 PM"}}, "secondes format 24h");
     l.choice("clock.date", "Date", "", "%d/%m/%Y", clock("/digital-date-format", "string"), none, {{"%d/%m/%Y", "25/12/2026"}, {"%a %d %b", "ven. 25 déc."}, {"%A %d %B", "vendredi 25 décembre"}, {"%Y-%m-%d", "2026-12-25"}, {"%m/%d/%Y", "12/25/2026"}}, "jour format");
+    // Only drawn on a computer that has a battery.
+    l.section = "Batterie";
+    l.choice("battery.label", "À côté de l'icône", "Visible seulement sur un portable", "1", x("xfce4-power-manager", "/xfce4-power-manager/show-panel-label", "int"), none, {{"1", "Pourcentage"}, {"2", "Temps restant"}, {"3", "Pourcentage et temps"}, {"0", "Rien"}}, "charge % autonomie portable");
+    l.toggle("battery.percent", "Montrer le pourcentage", "Visible seulement sur un portable", "true", none, f("battery-percent"), "charge % autonomie portable batterie");
 
     l.page = "windows";
     l.section = "Barre de titre";

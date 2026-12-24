@@ -6,7 +6,7 @@ cd "$ROOT"
 shell_files=(scripts/*.sh profile/airootfs/usr/local/bin/* profile/airootfs/usr/local/lib/nexora/[a-z]*
              profile/airootfs/usr/local/lib/nexora/shim/* packaging/*/PKGBUILD
              profile/layers/*/airootfs/usr/local/bin/* tests/stage-fixtures.sh tests/integration/cli_fixtures.sh tests/integration/live_user.sh tests/integration/customize.sh
-             tests/integration/tools.sh tests/integration/install_target.sh tests/integration/desktop_session.sh tests/integration/settings.sh packaging/kernel/build.sh tests/integration/installer.sh tests/integration/install_disk.sh tests/integration/installer_windows.sh tests/integration/printing.sh tests/integration/boot_vm.sh tests/integration/boot_probe.sh)
+             tests/integration/tools.sh tests/integration/install_target.sh tests/integration/desktop_session.sh tests/integration/settings.sh packaging/kernel/build.sh tests/integration/installer.sh tests/integration/install_disk.sh tests/integration/installer_windows.sh tests/integration/printing.sh tests/integration/boot_vm.sh tests/integration/boot_probe.sh tests/integration/boot_fallback.sh)
 for file in "${shell_files[@]}"; do
     [[ -f "$file" ]] || continue
     bash -n "$file"

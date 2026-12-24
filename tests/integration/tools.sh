@@ -109,6 +109,10 @@ fw deny 22/tcp >/dev/null
 check 'firewall: ports are closed again' '! fw rules | grep >/dev/null "dport 22 "'
 check 'firewall: a port inside an open range is not reported closed' '! fw deny 1720/udp 2>/dev/null && fw deny 1720/tcp >/dev/null'
 fw allow 022/tcp >/dev/null
+fw allow kdeconnect >/dev/null
+check 'firewall: the phone gets both ranges, once' '[[ "$(fw rules | grep -c "dport 1714-1764 accept")" == 2 ]] && fw rules | grep >/dev/null "tcp dport 1714-1764 accept"'
+fw deny kdeconnect >/dev/null
+check 'firewall: the phone is blocked again, the rest stays' '! fw rules | grep >/dev/null 1714 && fw rules | grep >/dev/null "tcp dport 22 accept"'
 check 'firewall: leading zeros are not octal' 'fw rules | grep >/dev/null "tcp dport 22 accept"'
 for bad in 0/tcp 70000/tcp 20-10/udp 22 '22/tcp accept' '22/tcp;' ''; do
     check "firewall: refuses '$bad'" '! fw allow "$bad" 2>/dev/null'

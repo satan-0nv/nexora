@@ -29,18 +29,20 @@ in_target pacman -Syu --needed --noconfirm "${names[@]}"
 
 # Applications in the language of the system. Missing translations are not fatal.
 case "$(sed -n 's/^LANG=\([A-Za-z_]*\).*/\1/p' "$target/etc/locale.conf" 2>/dev/null)" in
-    fr_*) firefox=fr office=fr ;;
-    en_GB) firefox=en-gb office=en-gb ;;
-    es_*) firefox=es-es office=es ;;
-    de_*) firefox=de office=de ;;
-    it_*) firefox=it office=it ;;
-    pt_PT) firefox=pt-pt office=pt ;;
-    pt_BR) firefox=pt-br office=pt-br ;;
-    *) firefox='' office='' ;;
+    fr_*) firefox=fr office=fr spelling=(hunspell-fr-comprehensive hyphen-fr mythes-fr) ;;
+    en_GB) firefox=en-gb office=en-gb spelling=(hunspell-en_gb hyphen-en mythes-en) ;;
+    es_*) firefox=es-es office=es spelling=(hunspell-es_es hyphen-es mythes-es) ;;
+    de_*) firefox=de office=de spelling=(hunspell-de hyphen-de mythes-de) ;;
+    it_*) firefox=it office=it spelling=(hunspell-it hyphen-it mythes-it) ;;
+    pt_PT) firefox=pt-pt office=pt spelling=() ;; # Arch has no Portuguese dictionary
+    pt_BR) firefox=pt-br office=pt-br spelling=() ;;
+    *) firefox='' office='' spelling=() ;;
 esac
 if [[ -n "$firefox" ]]; then
     translations=("firefox-i18n-$firefox")
     if in_target pacman -Q libreoffice-fresh >/dev/null 2>&1; then translations+=("libreoffice-fresh-$office"); fi
+    # Lite does not come with spelling.
+    if in_target pacman -Q hunspell-en_us >/dev/null 2>&1; then translations+=("${spelling[@]}"); fi
     in_target pacman -S --needed --noconfirm "${translations[@]}" \
         || echo "Translations not installed: ${translations[*]}" >&2
 fi
@@ -78,8 +80,7 @@ done <"$target/etc/passwd"
 echo "==> Services"
 in_target systemctl disable "$other_manager.service" >/dev/null 2>&1 || true
 in_target systemctl enable "$display_manager.service" bluetooth.service power-profiles-daemon.service \
-    nexora-auto-performance.service nexora-firewall.service fstrim.timer cups.socket
-if in_target pacman -Q earlyoom >/dev/null 2>&1; then in_target systemctl enable earlyoom.service; fi
+    nexora-auto-performance.service nexora-firewall.service fstrim.timer cups.socket earlyoom.service
 # fwupd would share its downloads with the local network through passim.
 if in_target pacman -Q passim >/dev/null 2>&1; then in_target systemctl mask passim.service; fi
 # Printer discovery starts when a program asks for it, not at boot.

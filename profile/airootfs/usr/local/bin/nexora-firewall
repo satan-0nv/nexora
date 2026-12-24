@@ -1,5 +1,6 @@
 # NEXORA firewall: blocks incoming connections, allows everything outgoing.
 #   nexora-firewall status | on | off | allow PORT/PROTO | deny PORT/PROTO
+#   nexora-firewall allow kdeconnect | deny kdeconnect    the phone, with KDE Connect
 # It owns one nftables table (inet nexora) and leaves all others alone.
 set -euo pipefail
 
@@ -64,10 +65,13 @@ command="${1:-status}"
 case "$command" in
     rules) rules; exit 0 ;;
     status|on|off|allow|deny|apply|clear) ;;
-    *) echo "Usage: nexora-firewall status | on | off | allow PORT/PROTO | deny PORT/PROTO" >&2; exit 2 ;;
+    *) echo "Usage: nexora-firewall status | on | off | allow PORT/PROTO | deny PORT/PROTO | allow kdeconnect" >&2; exit 2 ;;
 esac
 if [[ "$command" == allow || "$command" == deny ]]; then
-    valid "${2:-}" || { echo "Port invalide. Exemples : 22/tcp, 1714-1764/udp" >&2; exit 2; }
+    wanted=("${2:-}")
+    # A phone needs both, and nobody remembers these numbers.
+    [[ "${2:-}" != kdeconnect ]] || wanted=(1714-1764/tcp 1714-1764/udp)
+    valid "${wanted[0]}" || { echo "Port invalide. Exemples : 22/tcp, 1714-1764/udp, kdeconnect" >&2; exit 2; }
 fi
 if (( EUID != 0 )) && [[ "${NEXORA_TEST:-0}" != 1 ]]; then exec sudo -- "$0" "$@"; fi
 
@@ -91,14 +95,16 @@ case "$command" in
     allow|deny)
         mkdir -p -- "${ports%/*}"; touch "$ports"
         if [[ "$command" == deny ]]; then
-            while IFS= read -r entry; do
-                [[ "$entry" != "$2" ]] && valid "$entry" && inside "$2" "$entry" || continue
-                echo "Le port $2 reste ouvert par $entry. Ferme d'abord : nexora-firewall deny $entry" >&2
-                exit 1
-            done <"$ports"
+            for port in "${wanted[@]}"; do
+                while IFS= read -r entry; do
+                    [[ "$entry" != "$port" ]] && valid "$entry" && inside "$port" "$entry" || continue
+                    echo "Le port $port reste ouvert par $entry. Ferme d'abord : nexora-firewall deny $entry" >&2
+                    exit 1
+                done <"$ports"
+            done
         fi
-        kept="$(grep -Fxv -- "$2" "$ports" || true)"
-        { [[ -z "$kept" ]] || printf '%s\n' "$kept"; [[ "$command" == deny ]] || printf '%s\n' "$2"; } >"$ports"
+        kept="$(grep -Fxv -f <(printf '%s\n' "${wanted[@]}") -- "$ports" || true)"
+        { [[ -z "$kept" ]] || printf '%s\n' "$kept"; [[ "$command" == deny ]] || printf '%s\n' "${wanted[@]}"; } >"$ports"
         if nft list table inet nexora >/dev/null 2>&1; then apply; fi
         echo "Fait : $command $2" ;;
 esac

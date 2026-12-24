@@ -12,5 +12,17 @@ cups-pk-helper
 simple-scan
 sane-airscan
 
+# Printers from before driverless printing (Canon, Epson, HP, Samsung...)
+gutenprint
+foomatic-db
+foomatic-db-engine
+foomatic-db-nonfree-ppds
+
+# Spelling (the installer adds the language of the system), and the letters of
+# Chinese, Japanese and Korean
+hunspell-fr-comprehensive
+hunspell-en_us
+noto-fonts-cjk
+
 # Firmware updates, only on request (nexora-firmware)
 fwupd

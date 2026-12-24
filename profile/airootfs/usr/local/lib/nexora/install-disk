@@ -235,7 +235,8 @@ echo "KEYMAP=$keymap" >"$target/etc/vconsole.conf"
 echo 'HOOKS=(base systemd keyboard autodetect microcode modconf kms sd-vconsole block sd-encrypt filesystems fsck)' \
     >"$target/etc/mkinitcpio.conf.d/nexora.conf"
 packages=(base linux linux-firmware sudo grub efibootmgr networkmanager cryptsetup nano)
-[[ "$edition" != full ]] || packages+=(linux-lts)
+# To start the PC from the boot menu when an update breaks the main kernel.
+[[ "$edition" == lite ]] || packages+=(linux-lts)
 case "$(sed -n 's/^vendor_id[[:space:]]*: //p' /proc/cpuinfo | head -n1)" in
     GenuineIntel) packages+=(intel-ucode) ;;
     AuthenticAMD) packages+=(amd-ucode) ;;

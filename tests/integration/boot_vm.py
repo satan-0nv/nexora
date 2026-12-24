@@ -9,6 +9,7 @@ Used by boot_vm.sh and the ISO build. Pictures of the screen go to SHOTS.
 import base64
 import json
 import os
+import re
 import shutil
 import socket
 import struct
@@ -73,6 +74,8 @@ class Machine:
             shutil.copy("/usr/share/edk2/x64/OVMF_VARS.4m.fd", work / f"{name}.vars")
             command += ["-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd",
                         "-drive", f"if=pflash,format=raw,file={work}/{name}.vars"]
+        if not iso and (work / "battery.aml").exists():
+            command += ["-acpitable", f"file={work}/battery.aml"]
         for number, (key, value) in enumerate(credentials.items()):
             file = work / f"{name}.credential{number}"
             file.write_text(f"io.systemd.credential.binary:{key}=" + base64.b64encode(value.encode()).decode())
@@ -167,8 +170,8 @@ def shows_logo(picture):
 
 # Looks at the screen until the login window is there. On an encrypted disk, the
 # password is typed when the green box shows up, as a person would do.
-def boot(name, extra=(), measure=False, keep=True):
-    machine = Machine(name, extra, measure)
+def boot(name, extra=(), measure=False, keep=True, script="boot_probe.sh"):
+    machine = Machine(name, extra, measure, script)
     splash = asked = False
     end = time.time() + 150
     last = None
@@ -347,6 +350,34 @@ def check_lock():
     check("VPN lock: turned off", value(log, "lock-off") == "0" and lock.get("off"), value(log, "lock-off"))
 
 
+def test_battery(log):
+    check("battery: seen by Linux", value(log, "battery ") == "57 Charging", value(log, "battery "))
+    check("battery: seen by the desktop", value(log, "battery-desktop") == "57%", value(log, "battery-desktop"))
+    check("battery: seen by NEXORA", "57" in value(log, "battery-nexora"), value(log, "battery-nexora"))
+    check("battery: the desktop writes the percentage", value(log, "battery-label") in ("1", "true"), value(log, "battery-label"))
+
+
+def choose_fallback():
+    """Asks GRUB for the long-term kernel at the next start, like its menu does."""
+    disk = subprocess.run(["losetup", "-fP", "--show", image], check=True, capture_output=True, text=True).stdout.strip()
+    folder = work / "boot"
+    folder.mkdir(exist_ok=True)
+    try:
+        subprocess.run(["mount", f"{disk}p2", folder], check=True)
+        menu = (folder / "grub/grub.cfg").read_text()
+        entry = re.search(r"'(gnulinux-linux-lts-advanced-[^']+)'", menu)
+        above = re.search(r"^submenu .*'(gnulinux-advanced-[^']+)'", menu, re.M)
+        check("the menu has the fallback kernel", entry)
+        if entry:
+            wanted = (above[1] + ">" if above else "") + entry[1]
+            text = f"# GRUB Environment Block\nnext_entry={wanted}\n"
+            (folder / "grub/grubenv").write_text(text.ljust(1024, "#"))
+        return bool(entry)
+    finally:
+        subprocess.run(["umount", folder])
+        subprocess.run(["losetup", "-d", disk])
+
+
 lock = {}
 machine, splash, asked = boot("first", measure=not iso and edition == "lite" and not encrypt)
 machine.wait_for("PROBE ready-for-login", 60)
@@ -381,6 +412,8 @@ if not iso:
     check("security: read without a password", value(machine.log(), "security-read") == "10", value(machine.log(), "security-read"))
     check("security: no change without a password", value(machine.log(), "security-write") == "active", value(machine.log(), "security-write"))
     check_usb(machine.log())
+    test_battery(machine.log())
+    check("the main kernel is the default", "lts" not in value(machine.log(), "kernel "), value(machine.log(), "kernel "))
     log = machine.log()
     check("login screen: no change without a password", value(log, "login-refused") in ("1 same", "124 same"), value(log, "login-refused"))
     check("login screen: colour from the settings", value(log, "login-color") == "0 #c03080", value(log, "login-color"))
@@ -407,6 +440,17 @@ if not iso and not encrypt:
           f"[{value(second.log(), 'hugepages')}]")
     beside.join()
     check_lock()
+if not iso and edition != "lite" and choose_fallback():
+    fallback, _, _ = boot("fallback", keep=False, script="boot_fallback.sh")
+    fallback.wait_for("PROBE login-screen", 60)
+    fallback.picture("login")
+    check("fallback kernel: the PC powers off", finish(fallback, 90))
+    log = fallback.log()
+    print("\n".join(line for line in log.splitlines() if line.startswith("PROBE fallback")))
+    check("fallback kernel: it is the one running", value(log, "fallback-kernel").endswith("lts"), value(log, "fallback-kernel"))
+    check("fallback kernel: the login screen starts", value(log, "login-screen") == "active", value(log, "login-screen"))
+    check("fallback kernel: no service failed", "PROBE fallback-failed" in log and not value(log, "fallback-failed"), value(log, "fallback-failed"))
+    check("fallback kernel: the network works", value(log, "fallback-network").startswith("connected"), value(log, "fallback-network"))
 for file in work.glob("*.ppm"):
     os.remove(file)
 sys.exit(failed)

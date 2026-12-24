@@ -19,13 +19,23 @@ echo 'NEXORA prints' >"$work/document.txt"
 printf '%%!PS\n/Helvetica findfont 20 scalefont setfont 72 700 moveto (NEXORA prints) show showpage\n' >"$work/document.ps"
 gs -q -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -o "$work/document.pdf" "$work/document.ps"
 chmod 755 "$work"
-for job in generic:txt generic:pdf deskjet:txt deskjet:pdf; do
+# Real drivers of older printers, by the name CUPS gives them.
+lpinfo -m >"$work/models"
+driver() { grep -iE "$1" "$work/models" | head -n 1 | cut -d' ' -f1; }
+declare -A drivers=(
+    [generic]=drv:///sample.drv/generic.ppd [deskjet]=drv:///sample.drv/deskjet.ppd
+    [epson]="$(driver '^gutenprint.*Epson Stylus Photo R')" [canon]="$(driver '^gutenprint.*Canon (PIXMA )?MP')"
+    [laserjet]="$(driver '^foomatic.*LaserJet_?4[^0-9].*ljet4')"
+)
+printf 'models: %s gutenprint, %s foomatic\n' "$(grep -c ^gutenprint "$work/models")" "$(grep -c ^foomatic "$work/models")"
+for job in generic:txt generic:pdf deskjet:txt deskjet:pdf epson:pdf canon:pdf laserjet:pdf; do
     model="${job%:*}" document="$work/document.${job#*:}"
+    echo "driver $model: ${drivers[$model]:-none}"
     out="$work/$model.${job#*:}.out"
     socat -u TCP-LISTEN:9100,bind=127.0.0.1,reuseaddr OPEN:"$out",creat &
     printer=$!
     sleep 0.5
-    if lpadmin -p "$model" -E -v socket://127.0.0.1:9100 -m "drv:///sample.drv/$model.ppd" 2>/dev/null \
+    if lpadmin -p "$model" -E -v socket://127.0.0.1:9100 -m "${drivers[$model]}" 2>/dev/null \
         && lp -d "$model" "$document"; then
         for _ in {1..40}; do [[ -z "$(lpstat -o "$model" 2>/dev/null)" ]] && break; sleep 0.5; done
     fi

@@ -16,7 +16,7 @@ nexora-settings import mes-reglages.nexora
 
 - **Styles complets** : NEXORA, comme Windows, comme macOS, léger. Un style change la barre, les couleurs et les boutons ; chaque morceau reste modifiable ensuite.
 - **Apparence** : mode sombre, couleur principale, fond d'écran, thèmes, icônes, pointeur, polices.
-- **Barre et menu** : place, taille, couleur, transparence, masquage, horloge, menu.
+- **Barre et menu** : place, taille, couleur, transparence, masquage, horloge, pourcentage de batterie, menu.
 - **Fenêtres et effets** : boutons, focus, aimants, bureaux virtuels, ombres, animations.
 - **Écran de connexion** : image ou couleur de fond, taille du texte, horloge ; avec XFCE, aussi les couleurs, la place de la fenêtre, la barre et la photo du compte.
 - **Le reste** : énergie, son, notifications, clavier, souris, programmes par défaut, programmes au démarrage, heure, verrouillage, accessibilité.
