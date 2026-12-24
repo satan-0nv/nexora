@@ -87,7 +87,7 @@ Version 2.0.0, images construites le 23 décembre 2026.
 
 | Édition | Fichier | Taille | SHA-256 |
 |---|---|---|---|
-| **Lite** | `nexora-lite-2.0.0-x86_64.iso` | 2.02 Go | `6b525dba0305d1e8f1e7860879a11d467877b4d53536e74c0801c62aa973f7a9` |
+| **Lite** | `nexora-lite-2.0.0-x86_64.iso` | 2.02 Go | `e0287bec60edf6a5d5978cf4e5c3538a1e2407d6d6c23dea70e7858c0bd2d7a6` |
 | **Standard** | `nexora-2.0.0-x86_64.iso` | 2.05 Go | `985d64c288246a9879ed3b5964b7cc8b5e0cf152b26b789bdeef0d3c7221448c` |
 | **Full** | `nexora-full-2.0.0-x86_64.iso` | 3.48 Go | `160ba4314c8f0ed2377ae377f8e851dfaa26fdc04d1f3d8dba08703e2942959a` |
 <!-- iso:end -->
