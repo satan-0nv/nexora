@@ -59,7 +59,8 @@ bash tests/integration/installer.sh profile/airootfs/usr/local/bin
 bash tests/integration/live_user.sh profile/airootfs/usr/local/lib/nexora/create-live-user
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
-    find profile -type f -name '*.desktop' -print0 \
+    # The plugins of the XFCE panel use the same ending for another format.
+    find profile -type f -name '*.desktop' -not -path '*/panel/plugins/*' -print0 \
         | xargs -0 -r -n1 desktop-file-validate
     echo "OK desktop entries"
 else

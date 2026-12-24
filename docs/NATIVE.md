@@ -96,4 +96,10 @@ Zen, la variante réputée « plus rapide », a été comparée au noyau d'Arch 
 
 Zen réagit plus vite quand le processeur est surchargé, mais aucune différence visible à 60 images/s n'est apparue. NEXORA garde donc le noyau d'Arch : correctifs plus rapides et modules NVIDIA déjà compilés, alors que Zen demande `dkms`. Zen reste un choix possible pour le jeu. Les vrais jeux et l'autonomie n'ont pas été mesurés.
 
+Un noyau allégé pour Lite a aussi été construit et mesuré (`packaging/kernel`, 3 machines, 15 séries, 45 démarrages) : 28 Mo de mémoire et 53 Mo de disque en moins, démarrage du noyau de 0,37 à 0,29 s, mais aucune différence à 60 images/s. Il n'est pas livré : il faudrait le reconstruire à chaque correctif de sécurité, et les modules NVIDIA d'Arch ne vont qu'avec le noyau d'Arch.
+
+## Démarrage de Lite
+
+Les modules de la barre des tâches (menu, programmes, son, énergie, notifications) tournaient chacun dans leur programme. Dans Lite, ils sont chargés par la barre elle-même : `/usr/local/share/xfce4/panel/plugins` passe avant les fiches d'Arch, sans les modifier. Mémoire utilisée après l'ouverture du bureau, en machine virtuelle, un démarrage avant et un après : **592 Mo, puis 523 Mo**. La zone de notification reste à part, comme le prévoit XFCE. En contrepartie, un module qui plante emporte la barre.
+
 Les grandes pages (`always` ou `madvise`) ne changent pas la mémoire utilisée par le bureau Lite : 591 et 595 Mo. Le réglage d'Arch est conservé.
