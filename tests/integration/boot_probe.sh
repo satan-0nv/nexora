@@ -113,6 +113,22 @@ if id sam >/dev/null 2>&1; then
     systemctl start nexora-firewall.service
     useradd invite; wait_for 10 shown 'Nouveau compte créé'
     say "alerts-account $(seen 'Nouveau compte créé')"
+
+    # A VPN that stops while nobody asked our tool: NetworkManager tells us. The
+    # server does not exist, but a WireGuard tunnel comes up without it.
+    random_key() { head -c 32 /dev/urandom | base64; }
+    printf '[Interface]\nPrivateKey = %s\nAddress = 10.77.0.2/24\n[Peer]\nPublicKey = %s\nEndpoint = 203.0.113.9:51820\nAllowedIPs = 10.77.0.0/24\n' "$(random_key)" "$(random_key)" >/run/essai.conf
+    timed() { [[ -n "$(ls /run/nexora-vpn 2>/dev/null)" ]]; }
+    vpn_lost="Le VPN s'est coupé"
+    nexora-vpn import /run/essai.conf
+    nmcli --wait 10 connection up essai; wait_for 10 timed
+    say "vpn-clock $(as_sam nexora-vpn status | grep -c '^Depuis')"
+    nmcli --wait 10 connection down essai; wait_for 25 shown "$vpn_lost"
+    say "alerts-vpn $(seen "$vpn_lost") $(journalctl -b -o cat _SYSTEMD_USER_UNIT=seen.service | grep -c 'passe maintenant sans protection')"
+    nmcli --wait 10 connection up essai; wait_for 10 timed
+    nexora-vpn down; sleep 12
+    say "alerts-vpn-asked $(seen "$vpn_lost")"
+    nexora-vpn remove essai
     say "alerts-history $(as_sam nexora-security alerts >/run/history; for word in 'Compte bloqué' 'Pare-feu' 'invite' 'Clé USB'; do grep -c "$word" /run/history; done | paste -sd' ')"
     sed 's/^/HISTORY /' /run/history
     systemctl restart nexora-firewall.service; sleep 6

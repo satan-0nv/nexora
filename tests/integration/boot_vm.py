@@ -214,7 +214,7 @@ def usb_story(machine):
     machine.send("device_del", id="stick")
     machine.wait_for("PROBE usb-again", 60)
     plug()
-    machine.wait_for("PROBE alerts-done", 150)
+    machine.wait_for("PROBE alerts-done", 210)
     machine.picture("alerts")
 
 
@@ -229,6 +229,8 @@ def check_usb(log):
     for name, key, wanted in (
             ("the program runs in the session, once", "alerts-running", "1"), ("a blocked stick", "alerts-usb", "1"), ("locked account", "alerts-locked", "1"),
             ("firewall off", "alerts-firewall", "1"), ("a restart of the firewall is not an alert", "alerts-restart", "1"), ("new account", "alerts-account", "1"),
+            ("a VPN that stops alone, and where the traffic goes", "alerts-vpn", "1 1"), ("a VPN stopped on purpose is not an alert", "alerts-vpn-asked", "1"),
+            ("the VPN says since when it is up", "vpn-clock", "1"),
             ("turned off, nothing is shown", "alerts-silent", "0"), ("the history has them all", "alerts-history", "1 1 1 2"), ("without the right to read: says so", "alerts-other", "4")):
         check(f"alerts: {name}", value(log, key) == wanted, value(log, key))
 
