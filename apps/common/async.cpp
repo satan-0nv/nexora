@@ -2,7 +2,6 @@
 
 #include <gio/gio.h>
 #include <memory>
-#include <memory>
 
 namespace nexora {
 

@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
+#include <iterator>
 #include <regex>
 
 // ClamAV knows files. On Linux the trouble is often a single line that starts
@@ -19,20 +20,26 @@ std::string strange_command(const std::string &command)
 {
     const std::string text = trim(command);
     if (text.empty() || text[0] == '#') return "";
-    // The search costs memory for each character: a very long line, which is also
-    // a way to hide something, is read in pieces that overlap.
-    if (constexpr std::size_t piece = 4096; text.size() > piece) {
-        for (std::size_t at = 0; at < text.size(); at += piece * 3 / 4)
-            if (const std::string why = strange_command("  " + text.substr(at, piece - 2)); !why.empty()) return why;
+    // The rules below are slow on long lines, and a very long line is also a way to
+    // hide something. So we first look for the words they need, which is quick, and
+    // only read what is around them.
+    const char *const signs[] = {"curl", "wget", "base64", "/dev/tcp/", "/dev/udp/", "nc ", "ncat ", "netcat ", "LD_PRELOAD", "/tmp/", "/dev/shm/"};
+    if (constexpr std::size_t piece = 1024; text.size() > piece) {
+        for (const std::string sign : signs) {
+            auto at = text.find(sign);
+            for (int count = 0; at != std::string::npos && count < 100; at = text.find(sign, at + sign.size()), count++)
+                if (const std::string why = strange_command("x " + text.substr(at < 64 ? 0 : at - 64, piece - 2)); !why.empty()) return why;
+        }
         return "";
     }
+    if (std::none_of(std::begin(signs), std::end(signs), [&](const char *sign) { return text.find(sign) != std::string::npos; })) return "";
     using std::regex;
     static const auto rule = [](const char *pattern) { return regex(pattern, regex::ECMAScript | regex::optimize); };
     static const regex download = rule(R"((curl|wget)\b([^;&]|&(?!&))*\|\s*(sudo\s+)?(\S*/)?(ba|z|da|k)?(sh|python3?|perl|ruby)\b)");
     static const regex fetched = rule(R"((ba|z|da)?sh\s+(-c\s+)?["']?(<\(|\$\()\s*(curl|wget)\b)");
     static const regex hidden = rule(R"(base64\s+(-d|-D|--decode)\b[^;&]*\|\s*(\S*/)?((ba|z|da|k)?sh|python3?|perl)\b)");
     static const regex door = rule(R"(/dev/(tcp|udp)/\S+/\d+|\b(nc|ncat|netcat)\b[^|;&]*\s(-\w*[ec]|--exec|--sh-exec)\b)");
-    static const regex launched = rule(R"((^|[;&|(]\s*|(^|\s)(\.|source|exec|nohup|setsid|sh|bash|python3?|perl)\s+(-\w+\s+)*["']?)(/tmp|/var/tmp|/dev/shm)/)");
+    static const regex launched = rule(R"(((^|[;&|(]\s*)((\.|source)\s+["']?)?|(^|\s)(exec|nohup|setsid|sh|bash|python3?|perl)\s+(-\w+\s+)*["']?)(/tmp|/var/tmp|/dev/shm)/)");
     static const regex preload = rule(R"(\bLD_PRELOAD=["']?(/tmp|/var/tmp|/dev/shm|/home|\$HOME|~))");
     if (std::regex_search(text, download) || std::regex_search(text, fetched)) return "télécharge un programme et le lance aussitôt";
     if (std::regex_search(text, hidden)) return "lance un texte caché (base64)";
