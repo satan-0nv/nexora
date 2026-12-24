@@ -77,7 +77,7 @@ void clicked(GDBusConnection *, const char *, const char *, const char *, const 
     g_variant_get(values, "(u&s)", &id, nullptr);
     if (!state.shown.count(id)) return;
     const std::string what = state.about[id];
-    GSubprocess *window = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, nullptr, what == "vpn" ? "/usr/bin/nexora-vpn-center" : "/usr/bin/nexora-security-center", what == "usb" ? "--usb" : nullptr, nullptr);
+    GSubprocess *window = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, nullptr, what == "vpn" ? "/usr/bin/nexora-vpn-center" : what == "shield" ? "/usr/bin/nexora-antivirus-center" : "/usr/bin/nexora-security-center", what == "usb" ? "--usb" : nullptr, nullptr);
     if (window) g_object_unref(window);
 }
 

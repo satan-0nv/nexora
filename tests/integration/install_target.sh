@@ -12,7 +12,7 @@ check() { if eval "$2"; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$
 failed=0
 
 echo "::group::Build the packages"
-pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 arch-install-scripts nftables gnupg
+pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 clang libbpf rust webkit2gtk-4.1 arch-install-scripts nftables gnupg
 useradd -m builder
 cp -r "$src" /home/builder/src
 chown -R builder: /home/builder/src
@@ -33,7 +33,7 @@ check 'a wrong fingerprint is refused' '! bash "$tool" file:///srv/repo /srv/rep
 check 'nothing was added to pacman' '! grep -q "^\[nexora\]" /etc/pacman.conf'
 bash "$tool" file:///srv/repo /srv/repo/nexora.asc "$key"
 pacman -Sy
-check 'the repository lists the 5 packages' '[[ "$(pacman -Sl nexora | wc -l)" == 5 ]]'
+check 'the repository lists the 6 packages' '[[ "$(pacman -Sl nexora | wc -l)" == 6 ]]'
 check 'a signed package installs' 'pacman -S --noconfirm nexora && nexora version'
 pacman -R --noconfirm nexora
 rm -f /var/cache/pacman/pkg/nexora-*
@@ -62,6 +62,7 @@ export NEXORA_DATA=/tmp/nexora-data
 mkdir -p "$NEXORA_DATA/lists" "$NEXORA_DATA/packages"
 nexora_edition_target_packages "$src" "$edition" >"$NEXORA_DATA/lists/$edition.list"
 cp /home/builder/src/out/packages/nexora-{,apps-}[0-9]*.pkg.tar.zst "/home/builder/src/out/packages/nexora-desktop-$edition"-*.pkg.tar.zst "$NEXORA_DATA/packages/"
+[[ "$edition" == lite ]] || cp /home/builder/src/out/packages/nexora-antivirus-app-*.pkg.tar.zst "$NEXORA_DATA/packages/"
 # French on a keyboard that differs from the one used so far, as a user would.
 printf '%s\n' 1 1 o Paris mon-pc | NEXORA_LANGUAGE_TOOL="$src/profile/airootfs/usr/local/bin/nexora-language" \
     bash "$src/profile/airootfs/usr/local/lib/nexora/configure-target" /target "$edition" us
@@ -73,6 +74,8 @@ manager="$(nexora_edition_display_manager "$edition")"
 session="$(nexora_edition_session "$edition")"
 home=/target/home/tester
 check 'the NEXORA packages are installed' 'in_target pacman -Q nexora nexora-apps "nexora-desktop-$edition"'
+check 'the larger antivirus window: Standard and Full only' '[[ "$edition" == lite ]] && ! in_target pacman -Q nexora-antivirus-app || in_target ldd /usr/bin/nexora-antivirus-app | grep -c "=> /" && ! in_target ldd /usr/bin/nexora-antivirus-app | grep "not found"'
+check 'the shield has what it needs, and waits for the person' '! in_target ldd /usr/bin/nexora-shield | grep "not found" && [[ -s /target/usr/lib/nexora/shield.bpf && ! -e /target/etc/systemd/system/multi-user.target.wants/nexora-shield.service ]]'
 check 'the VPN tool runs' '[[ "$(in_target nexora-vpn status --machine)" == *state=off* ]]'
 check 'the VPN lock is off until asked' '[[ ! -e /target/etc/nexora/vpn-lock.conf ]] && ! in_target systemctl is-enabled nexora-vpn-lock.service >/dev/null'
 check 'the NEXORA icons are in the icon index' '(for icon in nexora-logo org.nexora.security org.nexora.antivirus org.nexora.vpn org.nexora.terminal; do grep -aqF "$icon" /target/usr/share/icons/hicolor/icon-theme.cache || { echo "missing: $icon"; exit 1; }; done)'

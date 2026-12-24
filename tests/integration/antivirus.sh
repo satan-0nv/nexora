@@ -9,7 +9,7 @@ check() { local begin=$SECONDS; if (eval "$2") >/tmp/check.log 2>&1; then echo "
 
 echo "::group::Packages"
 sed -i '/^NoExtract/d' /etc/pacman.conf
-pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 networkmanager networkmanager-openvpn nftables iproute2 polkit curl python python-gobject clamav sudo \
+pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 clang libbpf networkmanager networkmanager-openvpn nftables iproute2 polkit curl python python-gobject clamav sudo \
     xorg-server-xvfb xdotool imagemagick adwaita-icon-theme ttf-dejavu desktop-file-utils libxml2 >/dev/null || exit 1
 useradd -m sam; useradd -m other
 cp -r "$src" /home/sam/src && chown -R sam: /home/sam/src

@@ -54,6 +54,8 @@
 
 - [x] Centre de sécurité : vérifications réelles, fenêtre, rapport : voir [docs/SECURITY.md](SECURITY.md).
 - [x] NEXORA Antivirus : analyses, quarantaine, téléchargements : voir [docs/ANTIVIRUS.md](ANTIVIRUS.md).
+- [x] Bouclier dans le noyau (eBPF) : rançongiciels, vol de mots de passe, accès à distance, et fenêtre Tauri sur Standard et Full.
+- [ ] Essai du bouclier pendant plusieurs semaines sur de vrais PC, pour connaître ses fausses alertes.
 - [x] Intégrité des fichiers du système, failles connues.
 - [x] AppArmor en option, avec retour en arrière.
 - [x] Alertes en direct et historique.

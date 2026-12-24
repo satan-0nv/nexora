@@ -1,0 +1,30 @@
+# The larger window of NEXORA Antivirus, made with Tauri. Lite does without it:
+# it brings a whole web engine. Build with scripts/build-packages.sh.
+pkgname=nexora-antivirus-app
+pkgver=2.0.0
+pkgrel="${NEXORA_PKGREL:-1}"
+pkgdesc='The window of NEXORA Antivirus for the Standard and Full editions'
+arch=('x86_64')
+url='https://github.com/satanbruleur2juif/nexora'
+license=('MIT')
+options=('!debug' '!lto')
+depends=('nexora-apps' 'webkit2gtk-4.1' 'gtk3')
+makedepends=('rust')
+
+# The exact versions of Cargo.lock, whose sums cargo checks after the download.
+build() {
+    cd "$startdir/../../apps/antivirus-app"
+    export CARGO_TARGET_DIR="${NEXORA_CARGO_TARGET:-$srcdir/target}"
+    cargo build --release --locked
+}
+
+check() {
+    cd "$startdir/../../apps/antivirus-app"
+    export CARGO_TARGET_DIR="${NEXORA_CARGO_TARGET:-$srcdir/target}"
+    cargo test --release --locked
+}
+
+package() {
+    install -Dm755 "${NEXORA_CARGO_TARGET:-$srcdir/target}/release/nexora-antivirus-app" "$pkgdir/usr/bin/nexora-antivirus-app"
+    install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

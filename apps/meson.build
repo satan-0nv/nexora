@@ -23,8 +23,11 @@ core = static_library('nexora-vpn-core',
 
 executable('nexora-vpn', files('vpn/main.cpp'), include_directories: inc, link_with: core, dependencies: [gio, gio_unix], install: true)
 
+# Decides what looks like an attack. Without the kernel: the tests need none.
+judge = static_library('nexora-shield-judge', files('shield/judge.cpp', 'shield/words.cpp'), include_directories: inc, dependencies: [gio])
+
 checks = static_library('nexora-security-core', files('common/process.cpp', 'common/text.cpp', 'security/checks.cpp', 'security/usb.cpp', 'security/alerts.cpp'),
-  include_directories: inc, dependencies: [gio, gio_unix])
+  include_directories: inc, link_with: judge, dependencies: [gio, gio_unix])
 executable('nexora-security', files('security/main.cpp', 'security/watch.cpp'), include_directories: inc, link_with: checks, dependencies: [gio, gio_unix], install: true)
 
 executable('nexora-login', files('login/main.cpp', 'common/text.cpp'), include_directories: inc, dependencies: [gio, gio_unix], install: true)
@@ -36,6 +39,16 @@ executable('nexora-settings', files('settings/main.cpp'), include_directories: i
 antivirus = static_library('nexora-antivirus-core', files('common/process.cpp', 'common/text.cpp', 'antivirus/engine.cpp', 'antivirus/places.cpp', 'antivirus/guard.cpp'),
   include_directories: inc, dependencies: [gio, gio_unix])
 executable('nexora-antivirus', files('antivirus/main.cpp'), include_directories: inc, link_with: antivirus, dependencies: [gio, gio_unix], install: true)
+
+# The shield: a part for the kernel, in C, that clang translates for the checker of
+# Linux, and the engine that acts, in C++.
+bpf = dependency('libbpf', version: '>=1.5')
+executable('nexora-shield', files('shield/main.cpp', 'shield/client.cpp', 'shield/serve.cpp', 'shield/machine.cpp', 'common/process.cpp', 'common/text.cpp'),
+  include_directories: inc, link_with: judge, dependencies: [gio, gio_unix, bpf], install: true)
+custom_target('shield.bpf',
+  input: 'shield/shield.bpf.c', output: 'shield.bpf', depend_files: files('shield/event.h'),
+  command: [find_program('clang'), '-target', 'bpf', '-mcpu=v3', '-O2', '-g', '-Wall', '-Werror', '-c', '@INPUT@', '-o', '@OUTPUT@'],
+  install: true, install_dir: 'lib' / 'nexora')
 
 if gtk.found() and vte.found()
   executable('nexora-antivirus-center', files('antivirus-center/main.cpp', 'common/async.cpp', 'common/text.cpp'),
@@ -52,10 +65,10 @@ endif
 
 data = get_option('datadir')
 install_data('data/org.nexora.settings.desktop', 'data/org.nexora.security.desktop', 'data/org.nexora.antivirus.desktop', 'data/org.nexora.vpn.desktop', 'data/org.nexora.terminal.desktop', install_dir: data / 'applications')
-install_data('data/org.nexora.security.policy', 'data/org.nexora.antivirus.policy', 'data/org.nexora.vpn.policy', 'data/org.nexora.login.policy', install_dir: data / 'polkit-1' / 'actions')
+install_data('data/org.nexora.security.policy', 'data/org.nexora.antivirus.policy', 'data/org.nexora.shield.policy', 'data/org.nexora.vpn.policy', 'data/org.nexora.login.policy', install_dir: data / 'polkit-1' / 'actions')
 install_data('data/nexora-terminal-helper.desktop', install_dir: data / 'xfce4' / 'helpers', rename: 'nexora-terminal.desktop')
 install_data('data/org.nexora.settings.svg', 'data/org.nexora.security.svg', 'data/org.nexora.antivirus.svg', 'data/org.nexora.vpn.svg', 'data/org.nexora.terminal.svg', install_dir: data / 'icons' / 'hicolor' / 'scalable' / 'apps')
-install_data('data/nexora-vpn-lock.service', install_dir: 'lib' / 'systemd' / 'system')
+install_data('data/nexora-vpn-lock.service', 'data/nexora-shield.service', install_dir: 'lib' / 'systemd' / 'system')
 install_data('data/org.nexora.antivirus.menu.desktop', install_dir: data / 'kio' / 'servicemenus', rename: 'org.nexora.antivirus.desktop')
 install_data('data/90-nexora-usb.rules', install_dir: 'lib' / 'udev' / 'rules.d')
 install_data('data/org.nexora.security.alerts.desktop', 'data/org.nexora.antivirus.guard.desktop', install_dir: '/etc/xdg/autostart')
@@ -64,4 +77,5 @@ install_data('data/90-nexora-vpn', install_dir: 'lib' / 'NetworkManager' / 'disp
 test('vpn', executable('test-vpn', files('tests/test_vpn.cpp'), include_directories: inc, link_with: core, dependencies: [gio, gio_unix]))
 test('security', executable('test-security', files('tests/test_security.cpp'), include_directories: inc, link_with: checks, dependencies: [gio, gio_unix]))
 test('settings', executable('test-settings', files('tests/test_settings.cpp'), include_directories: inc, link_with: settings, dependencies: [gio, gio_unix]))
+test('shield', executable('test-shield', files('tests/test_shield.cpp'), include_directories: inc, link_with: judge))
 test('antivirus', executable('test-antivirus', files('tests/test_antivirus.cpp'), include_directories: inc, link_with: antivirus, dependencies: [gio, gio_unix]))

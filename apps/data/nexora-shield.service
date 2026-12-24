@@ -1,0 +1,46 @@
+[Unit]
+Description=NEXORA shield: watches what programs do
+Documentation=https://github.com/satanbruleur2juif/nexora/blob/main/docs/ANTIVIRUS.md
+After=local-fs.target
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/nexora-shield daemon
+Restart=on-failure
+RestartSec=5
+# Without the kernel part there is nothing to try again.
+RestartPreventExitStatus=1 3
+SyslogFacility=auth
+StateDirectory=nexora-shield
+StateDirectoryMode=0700
+RuntimeDirectory=nexora-shield
+RuntimeDirectoryMode=0755
+OOMScoreAdjust=-500
+MemoryMax=192M
+
+# Only what it needs: load its kernel part, see which program is which, look at the
+# first bytes of a changed file, and stop a program. It can write nowhere else.
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_KILL
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectClock=yes
+ProtectHostname=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service bpf perf_event_open
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

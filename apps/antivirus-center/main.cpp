@@ -6,6 +6,7 @@
 #include <functional>
 #include <gtk/gtk.h>
 #include <string>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,10 @@ namespace {
 using nexora::start;
 
 const char *const program = "/usr/bin/nexora-antivirus";
+const char *const shield = "/usr/bin/nexora-shield";
+// The larger window of Standard and Full. This one stays for Lite: it needs ten
+// times less memory.
+const char *const larger = "/usr/bin/nexora-antivirus-app";
 
 const char *const style =
     ".nx-card { border-radius: 14px; padding: 22px; background: linear-gradient(135deg, #26343a, #172126); color: #f2f7f4; }"
@@ -31,7 +36,7 @@ const char *const style =
 struct App {
     GtkWidget *window = nullptr, *card = nullptr, *title = nullptr, *detail = nullptr, *main = nullptr, *stop = nullptr, *bar = nullptr;
     GtkWidget *choices = nullptr, *found = nullptr, *found_title = nullptr, *all = nullptr, *kept = nullptr, *history = nullptr;
-    GtkWidget *guard = nullptr, *daily = nullptr, *guard_help = nullptr, *info = nullptr, *message = nullptr, *settings = nullptr;
+    GtkWidget *guard = nullptr, *daily = nullptr, *guard_help = nullptr, *watch = nullptr, *watch_help = nullptr, *paused = nullptr, *paused_title = nullptr, *info = nullptr, *message = nullptr, *settings = nullptr;
     GSubprocess *scan = nullptr;
     gint64 began = 0;
     unsigned long files = 0, skipped = 0;
@@ -116,7 +121,7 @@ std::string date(const std::string &seconds)
 void act(std::vector<std::string> command, bool administrator, const std::function<void(bool)> &then = {})
 {
     if (app.busy) return;
-    command.insert(command.begin(), program);
+    if (command[0] != shield) command.insert(command.begin(), program);
     if (administrator) command.insert(command.begin(), "pkexec");
     say("", GTK_MESSAGE_INFO);
     set_busy(true);
@@ -340,7 +345,42 @@ gboolean change_daily(GtkSwitch *, gboolean wanted, gpointer)
     return TRUE;
 }
 
+gboolean change_watch(GtkSwitch *, gboolean wanted, gpointer)
+{
+    if (app.updating) return FALSE;
+    act({shield, wanted ? "on" : "off"}, true);
+    return TRUE;
+}
+
 // --- What the PC says
+
+void show_shield(const std::string &text)
+{
+    const bool on = nexora::pairs(text)["on"] == "1";
+    app.updating = true;
+    gtk_switch_set_active(GTK_SWITCH(app.watch), on);
+    gtk_switch_set_state(GTK_SWITCH(app.watch), on);
+    app.updating = false;
+}
+
+// Programs that the shield stopped. They wait here until somebody decides.
+void show_paused(const std::string &text)
+{
+    clear(app.paused);
+    int count = 0;
+    for (const auto &line : nexora::lines(text)) {
+        const auto parts = nexora::split(line, '\t');
+        if (parts.size() != 7 || parts[2] != "paused") continue;
+        count++;
+        add_row(app.paused, "dialog-warning", parts[5], parts[6], {
+            {"Arrêter", G_CALLBACK(+[](GtkButton *, Item *item) { act({shield, "stop", item->key}, false); })},
+            {"Laisser repartir", G_CALLBACK(+[](GtkButton *, Item *item) {
+                if (confirm("Laisser repartir ce programme ?", "Il pourra refaire la même chose, maintenant et plus tard. Fais-le seulement si c'est toi qui l'as lancé pour ça.", "Laisser repartir")) act({shield, "allow", item->key}, true);
+            })}}, {parts[0], parts[4], parts[5]});
+    }
+    gtk_widget_set_visible(app.paused, count > 0);
+    gtk_widget_set_visible(app.paused_title, count > 0);
+}
 
 void show_status(const std::string &text)
 {
@@ -403,6 +443,8 @@ void refresh()
     start({program, "status", "--machine"}, "", [](int code, const std::string &text, const std::string &) { if (code == 0 && !app.busy) show_status(text); });
     start({program, "quarantine", "--machine"}, "", [](int code, const std::string &text, const std::string &) { if (code == 0) show_kept(text); });
     start({program, "history", "--machine"}, "", [](int code, const std::string &text, const std::string &) { if (code == 0) show_history(text); });
+    start({shield, "status", "--machine"}, "", [](int code, const std::string &text, const std::string &) { if (code == 0 && !app.busy) show_shield(text); });
+    start({shield, "list", "--machine"}, "", [](int code, const std::string &text, const std::string &) { show_paused(code == 0 ? text : ""); });
 }
 
 // --- Window
@@ -484,6 +526,11 @@ void activate(GtkApplication *application, gpointer)
     for (GtkWidget *widget : {app.title, app.detail, app.bar, app.main, app.stop}) put(app.card, widget);
     put(home, app.card);
 
+    app.paused_title = label("En pause : à toi de décider", "nx-section");
+    app.paused = list("");
+    put(home, app.paused_title);
+    put(home, app.paused);
+
     app.choices = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_set_homogeneous(GTK_BOX(app.choices), TRUE);
     GtkWidget *full = gtk_button_new_with_label("Analyse complète"), *file = gtk_button_new_with_label("Des fichiers"), *folder = gtk_button_new_with_label("Un dossier ou une clé");
@@ -509,6 +556,9 @@ void activate(GtkApplication *application, gpointer)
     g_signal_connect(app.daily, "state-set", G_CALLBACK(change_daily), nullptr);
     put(app.settings, option("Surveiller les téléchargements", app.guard_help, app.guard));
     put(app.settings, option("Signatures à jour chaque jour", label("Télécharge les nouveautés de ClamAV. Rien n'est envoyé.", "dim-label", true), app.daily));
+    app.watch = gtk_switch_new();
+    g_signal_connect(app.watch, "state-set", G_CALLBACK(change_watch), nullptr);
+    put(app.settings, option("Surveiller ce que font les programmes", label("Depuis le noyau. Un programme qui rend tes fichiers illisibles ou qui vole tes mots de passe est mis en pause.", "dim-label", true), app.watch));
     put(home, label("Protection", "nx-section"));
     put(home, app.settings);
 
@@ -524,7 +574,7 @@ void activate(GtkApplication *application, gpointer)
     gtk_box_pack_start(GTK_BOX(all), stack, TRUE, TRUE, 0);
     gtk_container_add(GTK_CONTAINER(app.window), all);
     gtk_widget_show_all(app.window);
-    for (GtkWidget *widget : {app.info, app.found, app.found_title, app.all}) gtk_widget_hide(widget);
+    for (GtkWidget *widget : {app.info, app.found, app.found_title, app.all, app.paused, app.paused_title}) gtk_widget_hide(widget);
     show_scanning(false);
     refresh();
 }
@@ -547,6 +597,9 @@ void opened(GApplication *application, GFile **files, int count, const char *, g
 
 int main(int argc, char **argv)
 {
+    // The menu, the notifications and the file manager all start this program. It
+    // keeps its name, so that the bar shows the same icon for both windows.
+    if (access(larger, X_OK) == 0 && !g_getenv("NEXORA_LIGHT_WINDOW")) execv(larger, argv);
     g_set_prgname("nexora-antivirus-center");
     GtkApplication *application = gtk_application_new("org.nexora.antivirus", G_APPLICATION_HANDLES_OPEN);
     g_signal_connect(application, "activate", G_CALLBACK(activate), nullptr);

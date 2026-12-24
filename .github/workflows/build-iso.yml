@@ -41,7 +41,7 @@ jobs:
             pacman-key --populate archlinux
             # A mirror can stall for a moment: that says nothing about the ISO.
             for try in 1 2 3; do
-              pacman -Syu --noconfirm --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 && break
+              pacman -Syu --noconfirm --needed archiso git base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 clang libbpf rust webkit2gtk-4.1 && break
               [ "$try" != 3 ] || exit 1
               sleep 20
             done

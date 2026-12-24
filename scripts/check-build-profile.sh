@@ -37,7 +37,7 @@ touch "$units"/multi-user.target.wants/{sshd,iwd,systemd-networkd,ModemManager,s
 # Stand-ins for the NEXORA packages the ISO carries for the installer.
 mkdir -p "$PROJECT/out/packages" "$TEMP_ROOT/pkg/usr/bin"
 echo native > "$TEMP_ROOT/pkg/usr/bin/nexora"
-for name in nexora-2.0.0-1-x86_64 nexora-apps-2.0.0-1-x86_64 nexora-desktop-{lite,standard,full}-2.0.0-1-any; do
+for name in nexora-2.0.0-1-x86_64 nexora-apps-2.0.0-1-x86_64 nexora-antivirus-app-2.0.0-1-x86_64 nexora-desktop-{lite,standard,full}-2.0.0-1-any; do
     tar -cf "$PROJECT/out/packages/$name.pkg.tar.zst" -C "$TEMP_ROOT/pkg" usr
 done
 

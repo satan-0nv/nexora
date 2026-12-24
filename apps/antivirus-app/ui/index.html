@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXORA Antivirus</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav aria-label="Pages">
+  <button data-page="home" aria-current="page">Protection</button>
+  <button data-page="scan">Analyse</button>
+  <button data-page="shield">Comportement <span class="badge" id="paused-badge" hidden></span></button>
+  <button data-page="kept">Quarantaine <span class="badge quiet" id="kept-badge" hidden></span></button>
+  <button data-page="history">Historique</button>
+</nav>
+
+<main>
+  <div id="message" role="status" hidden><span></span><button class="plain" aria-label="Fermer">Fermer</button></div>
+
+  <section id="home">
+    <header>
+      <h1 id="headline">Un instant…</h1>
+      <p id="subline"></p>
+    </header>
+    <button class="alert" id="paused-card" hidden><span></span><b>Décider</b></button>
+    <div class="layers">
+      <svg viewBox="0 0 240 270" aria-hidden="true">
+        <path id="ring-downloads" class="ring" d="M120 12 L222 50 V130 C222 194 178 236 120 258 C62 236 18 194 18 130 V50 Z"/>
+        <path id="ring-signatures" class="ring" d="M120 50 L188 75 V130 C188 174 158 204 120 220 C82 204 52 174 52 130 V75 Z"/>
+        <path id="ring-shield" class="ring core" d="M120 88 L154 101 V130 C154 154 139 172 120 182 C101 172 86 154 86 130 V101 Z"/>
+      </svg>
+      <ul>
+        <li>
+          <div><h2>Les fichiers qui arrivent</h2><p id="downloads-text"></p></div>
+          <label class="switch"><input type="checkbox" id="downloads-switch"><span></span><b class="sr">Surveiller les téléchargements</b></label>
+        </li>
+        <li>
+          <div><h2>Les virus connus</h2><p id="signatures-text"></p></div>
+          <div class="actions"><button id="signatures-button" hidden></button><label class="switch" id="daily"><input type="checkbox" id="daily-switch"><span></span><b class="sr">Mettre les signatures à jour chaque jour</b></label></div>
+        </li>
+        <li>
+          <div><h2>Ce que font les programmes</h2><p id="shield-text"></p></div>
+          <label class="switch"><input type="checkbox" id="shield-switch"><span></span><b class="sr">Surveiller le comportement des programmes</b></label>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="scan" hidden>
+    <header><h1 id="scan-title">Chercher des virus</h1><p id="scan-text"></p></header>
+    <div id="scan-choices">
+      <button class="main" data-scan="quick">Analyse rapide</button>
+      <button data-scan="full">Analyse complète</button>
+      <button data-scan="files">Choisir des fichiers</button>
+      <button data-scan="folder">Un dossier ou une clé USB</button>
+    </div>
+    <div id="scan-running" hidden><progress id="scan-progress"></progress><p id="scan-count"></p><button id="scan-stop">Arrêter</button></div>
+    <div id="scan-results"></div>
+  </section>
+
+  <section id="shield" hidden>
+    <header><h1>Comportement</h1><p id="shield-intro"></p></header>
+    <div id="findings"></div>
+    <details>
+      <summary>Ce qui est surveillé</summary>
+      <dl>
+        <dt>Rançongiciel</dt><dd>Un programme rend illisibles huit documents en moins de trente secondes. Mis en pause.</dd>
+        <dt>Vol de mots de passe</dt><dd>Un programme lit ceux de ton navigateur ou tes clés, puis veut contacter Internet. Connexion refusée, mis en pause.</dd>
+        <dt>Commande à distance</dt><dd>Une ligne de commande est donnée à une autre machine. Mise en pause.</dd>
+        <dt>Virus connu</dt><dd>Un fichier reconnu par l'analyse est lancé. Le noyau refuse.</dd>
+        <dt>Programme caché</dt><dd>Il n'existe pas sur le disque et contacte Internet. Signalé.</dd>
+        <dt>Retour au démarrage</dt><dd>Un programme téléchargé s'ajoute à l'ouverture de session. Signalé.</dd>
+        <dt>Pilote inconnu</dt><dd>Un pilote qui ne vient pas du système entre dans le noyau. Signalé.</dd>
+      </dl>
+      <p>Une attaque faite autrement peut passer. Garde une copie de tes documents ailleurs que sur ce PC.</p>
+    </details>
+  </section>
+
+  <section id="kept" hidden>
+    <header><h1>Quarantaine</h1><p>Ces fichiers ne peuvent plus être ouverts ni lancés. Ils restent ici tant que tu ne décides rien.</p></header>
+    <div id="kept-list"></div>
+  </section>
+
+  <section id="history" hidden>
+    <header><h1>Historique</h1><p>Tes dernières analyses.</p></header>
+    <div id="history-list"></div>
+  </section>
+</main>
+
+<dialog id="question"><form method="dialog"><h2></h2><p></p><div class="actions"><button value="no">Annuler</button><button value="yes" class="main"></button></div></form></dialog>
+<script src="app.js"></script>
+</body>
+</html>

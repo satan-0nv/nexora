@@ -6,12 +6,13 @@ arch=('x86_64')
 url='https://github.com/satanbruleur2juif/nexora'
 license=('MIT')
 options=('!debug')
-depends=('gtk3' 'vte3' 'pcre2' 'glib2' 'networkmanager' 'networkmanager-openvpn' 'nftables' 'iproute2' 'iputils' 'polkit' 'curl' 'systemd' 'sudo')
+depends=('gtk3' 'vte3' 'pcre2' 'glib2' 'networkmanager' 'networkmanager-openvpn' 'nftables' 'iproute2' 'iputils' 'polkit' 'curl' 'systemd' 'sudo' 'libbpf')
 optdepends=('arch-audit: known security problems of the installed packages'
             'apparmor: limits what programs can touch'
             'clamav: the engine and the signatures of NEXORA Antivirus'
             'pacman-contrib: waiting updates')
-makedepends=('meson' 'gcc' 'pkgconf')
+# clang: gcc does not translate programs for the kernel here.
+makedepends=('meson' 'gcc' 'pkgconf' 'clang')
 
 build() {
     meson setup build "$startdir/../../apps" --prefix=/usr --buildtype=release

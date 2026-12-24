@@ -3,11 +3,13 @@
 #include "common/process.hpp"
 #include "common/text.hpp"
 #include "security/usb.hpp"
+#include "shield/words.hpp"
 
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <glib.h>
+#include <unistd.h>
 
 namespace nexora::security {
 
@@ -67,6 +69,18 @@ std::optional<Alert> Watcher::see(const std::string &line)
         return alert("vpn", Level::attention, "Le VPN s'est coupé", "« " + harmless(message.substr(10), 64) + " » n'est plus connecté.");
     }
 
+    if (sender == "nexora-shield" && starts(message, "shield-alert: ")) {
+        const auto kind = shield::kind_of(between(message, " kind=", " "));
+        const long user = std::atol(between(message, " user=", " ").c_str());
+        // What happens to another account is for that account, or for its administrator.
+        if (!kind || (user >= 1000 && static_cast<uid_t>(user) != getuid())) return {};
+        const auto file = [&](const char *name) { return shield::from_uri(between(message, name, " ")); };
+        std::string text = shield::sentence(*kind, file(" program="), file(" about="), static_cast<unsigned>(std::atol(between(message, " files=", " ").c_str())), has(message, " kept=1 "));
+        const bool paused = has(message, " state=paused ");
+        if (paused) text += " Il est en pause : décide dans NEXORA Antivirus.";
+        return alert("shield", paused || *kind == shield::Kind::known ? Level::critical : Level::attention, shield::title(*kind), text);
+    }
+
     if (has(message, "apparmor=\"DENIED\"")) {
         // A program that is refused once usually tries again a hundred times.
         const std::string profile = harmless(between(message, "profile=\"", "\""), 80), file = harmless(between(message, " name=\"", "\""), 80);
@@ -117,7 +131,7 @@ std::string alerts_to_text(const std::vector<Alert> &alerts)
 std::vector<std::string> journal_command()
 {
     return {"journalctl", "--quiet", "--no-pager", "--output=short-unix",
-            "--grep=pam_unix\\(.*authentication failure|account temporarily locked|apparmor=\"DENIED\"|^usb-(blocked|failed): |^firewall-off$|^vpn-(asked$|down: )|^new user: name=|to group '?wheel",
+            "--grep=pam_unix\\(.*authentication failure|account temporarily locked|apparmor=\"DENIED\"|^usb-(blocked|failed): |^firewall-off$|^vpn-(asked$|down: )|^shield-alert: |^new user: name=|to group '?wheel",
             "SYSLOG_FACILITY=4", "SYSLOG_FACILITY=10", "+", "_TRANSPORT=kernel", "+", "_TRANSPORT=audit"};
 }
 

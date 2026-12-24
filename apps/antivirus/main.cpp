@@ -54,6 +54,13 @@ bool take(std::vector<std::string> &arguments, const std::string &name)
     return false;
 }
 
+// The shield may be off, and the file may belong to the system: nothing else
+// depends on this.
+void tell_shield(const char *order, const std::string &path)
+{
+    if (access("/run/nexora-shield/socket", F_OK) == 0) run({"/usr/bin/nexora-shield", order, path});
+}
+
 std::string when(long long time)
 {
     GDateTime *date = g_date_time_new_from_unix_local(time);
@@ -129,6 +136,8 @@ int look(std::vector<std::string> arguments)
     if (kind == "quick" || kind == "full") report.strange = strange_starts();
     // The result matters more than the history: another account may have no folder.
     try { remember(kind, report); } catch (const Error &) { }
+    // From now on the kernel refuses to start them, if the shield is on.
+    for (const auto &item : report.found) tell_shield("forbid", item.path);
 
     if (machine) {
         for (const auto &item : report.found) std::cout << "found\t" << to_uri(item.path) << '\t' << item.name << '\n';
@@ -245,10 +254,19 @@ int main_command(int argc, char **argv)
         }
         return 0;
     }
-    if (command == "restore" && one) return std::cout << "Remis à sa place : " << shown(restore(first).path) << '\n', 0;
+    if (command == "restore" && one) {
+        const Kept item = restore(first);
+        tell_shield("permit", item.path);
+        std::cout << "Remis à sa place : " << shown(item.path) << '\n';
+        return 0;
+    }
     if (command == "erase" && one) return std::cout << "Supprimé : " << shown(erase(first).path) << '\n', 0;
     if (command == "ignore" && !arguments.empty()) {
-        for (const auto &argument : arguments) ignore(fs::absolute(from_uri(argument)).string());
+        for (const auto &argument : arguments) {
+            const std::string path = fs::absolute(from_uri(argument)).string();
+            ignore(path);
+            tell_shield("permit", path);
+        }
         std::cout << "Ce contenu ne sera plus signalé.\n";
         return 0;
     }

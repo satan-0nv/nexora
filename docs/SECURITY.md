@@ -36,7 +36,7 @@ nexora-security alerts                   # alertes des 7 derniers jours
 nexora-security alerts off               # plus d'alertes sur le bureau
 ```
 
-- **Antivirus** : c'est maintenant une application à part, [NEXORA Antivirus](ANTIVIRUS.md). `nexora-security scan` marche toujours et passe par elle.
+- **Antivirus** : c'est maintenant une application à part, [NEXORA Antivirus](ANTIVIRUS.md), avec un bouclier dans le noyau qui surveille ce que font les programmes. `nexora-security scan` marche toujours et passe par elle.
 - **Fichiers du système** : compare chaque fichier avec ce que son paquet a installé. Ces informations sont sur le PC : un pirate qui a tous les droits pourrait les changer aussi.
 - **AppArmor** : éteint par défaut. Une fois activé, il applique les profils fournis par Arch ; celui d'OpenVPN reste en observation, car il ne connaît pas les dossiers du VPN. Le menu de démarrage garde une entrée de secours sans AppArmor. Retour en arrière : `nexora-security apparmor off`.
 
@@ -57,6 +57,7 @@ Un petit programme, sans droit particulier, attend dans la session et affiche un
 - une clé USB est bloquée ;
 - 5 mots de passe sont refusés en 10 minutes, ou un compte est bloqué quelques minutes ;
 - le pare-feu s'éteint ;
+- le bouclier met un programme en pause ou remarque un comportement suspect ;
 - AppArmor refuse une action (une fois par heure et par programme) ;
 - le VPN se coupe tout seul : l'alerte dit si Internet passe alors sans protection ou reste bloqué ;
 - un compte ou un administrateur est ajouté.

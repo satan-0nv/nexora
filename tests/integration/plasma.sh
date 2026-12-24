@@ -13,7 +13,7 @@ check() {
 until_true() { local end=$((SECONDS + $1)); until eval "$2"; do (( SECONDS < end )) || return 1; sleep 1; done; }
 
 echo "::group::Install"
-pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 networkmanager polkit libutempter plasma-desktop powerdevil kwin ttf-dejavu >/dev/null || exit 1
+pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 clang libbpf networkmanager polkit libutempter plasma-desktop powerdevil kwin ttf-dejavu >/dev/null || exit 1
 useradd -m builder; useradd -m sam
 cp -r "$src" /home/builder/src && chown -R builder: /home/builder/src
 runuser -u builder -- bash -c 'cd /home/builder/src/packaging/apps && PKGDEST=/tmp makepkg --force --nodeps --nocheck' || exit 1

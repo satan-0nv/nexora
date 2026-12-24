@@ -52,13 +52,13 @@ package_nexora-desktop-lite() {
 }
 package_nexora-desktop-standard() {
     pkgdesc='NEXORA Standard: modern XFCE desktop settings and tools'
-    depends=('nexora' 'nexora-apps' 'xfce4-panel' 'xfce4-docklike-plugin' 'lightdm' 'yad' 'nftables')
+    depends=('nexora' 'nexora-apps' 'nexora-antivirus-app' 'xfce4-panel' 'xfce4-docklike-plugin' 'lightdm' 'yad' 'nftables')
     provides=('nexora-desktop'); conflicts=('nexora-desktop')
     _install_edition standard
 }
 package_nexora-desktop-full() {
     pkgdesc='NEXORA Full: KDE Plasma desktop settings and tools'
-    depends=('nexora' 'nexora-apps' 'plasma-desktop' 'sddm' 'yad' 'nftables')
+    depends=('nexora' 'nexora-apps' 'nexora-antivirus-app' 'plasma-desktop' 'sddm' 'yad' 'nftables')
     provides=('nexora-desktop'); conflicts=('nexora-desktop')
     _install_edition full
 }

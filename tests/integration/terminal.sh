@@ -8,7 +8,7 @@ failed=0
 check() { if (eval "$2") >/tmp/check.log 2>&1; then echo "ok   terminal: $1"; else echo "FAIL terminal: $1"; tail -n 6 /tmp/check.log | cut -c1-300; failed=1; fi; }
 echo "::group::Packages"
 sed -i '/^NoExtract/d' /etc/pacman.conf
-pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 networkmanager xorg-server-xvfb xdotool xclip xfwm4 imagemagick adwaita-icon-theme ttf-jetbrains-mono ttf-dejavu inter-font desktop-file-utils >/dev/null || exit 1
+pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 clang libbpf networkmanager xorg-server-xvfb xdotool xclip xfwm4 imagemagick adwaita-icon-theme ttf-jetbrains-mono ttf-dejavu inter-font desktop-file-utils >/dev/null || exit 1
 useradd -m -s /bin/bash sam
 cp -r "$src" /home/sam/src && chown -R sam: /home/sam/src "$shots"
 runuser -u sam -- bash -c 'cd /home/sam/src && meson setup /home/sam/build apps --prefix=/usr -Dbuildtype=debug -Db_sanitize=address,undefined -Db_lundef=false && meson compile -C /home/sam/build && meson test -C /home/sam/build --print-errorlogs' || exit 1

@@ -54,7 +54,7 @@ La mémoire conseillée est une estimation. Au repos, le bureau occupe environ 3
 - **Paramètres** : une seule fenêtre pour tout régler, avec une recherche : styles complets, écran de connexion, couleurs, barre, fenêtres, effets, polices, programmes au démarrage… Tu peux annuler, enregistrer tes réglages et les reprendre sur un autre PC : voir [docs/SETTINGS.md](docs/SETTINGS.md).
 - **Python 3.14** et `pip`, déjà installés.
 - **NEXORA Security** : vérifie le pare-feu, les mises à jour, les comptes, le chiffrement et les services, explique les problèmes et propose une correction. Alertes en direct sur le bureau, blocage des clés USB inconnues et AppArmor en option : voir [docs/SECURITY.md](docs/SECURITY.md).
-- **NEXORA Antivirus** : analyse rapide, complète ou par clic droit avec ClamAV, quarantaine, et surveillance des téléchargements si tu l'allumes. Il ne supprime rien tout seul, et ClamAV s'installe à la demande : voir [docs/ANTIVIRUS.md](docs/ANTIVIRUS.md).
+- **NEXORA Antivirus** : cherche les virus connus avec ClamAV, et surveille depuis le noyau (eBPF) ce que font les programmes. Un programme qui rend tes fichiers illisibles ou vole tes mots de passe est mis en pause, et tu décides. Rien n'est supprimé tout seul ; le bouclier et ClamAV s'allument à la demande : voir [docs/ANTIVIRUS.md](docs/ANTIVIRUS.md).
 - **NEXORA VPN** : importe un profil WireGuard ou OpenVPN, montre l'état réel, choisit le serveur le plus proche, cherche les fuites, et peut bloquer Internet hors du VPN. Il se connecte seul, sauf sur tes réseaux de confiance. Aucun serveur n'est fourni : voir [docs/VPN.md](docs/VPN.md).
 - **NEXORA Terminal** : onglets, écran partagé, recherche, cinq thèmes, avertissement avant de coller plusieurs lignes. Terminal par défaut des éditions Lite et Standard ; Konsole reste celui de Full.
 - **Dix fonds d'écran** inclus.
@@ -175,7 +175,7 @@ meson test -C build --print-errorlogs
 |---|---|
 | `profile/` | Fichiers et listes de paquets du système, par édition |
 | `src/`, `include/` | Outils natifs en C |
-| `apps/` | Paramètres, NEXORA Security, NEXORA Antivirus, NEXORA VPN et NEXORA Terminal, en C++ |
+| `apps/` | Paramètres, NEXORA Security, NEXORA Antivirus, NEXORA VPN et NEXORA Terminal, en C++ ; bouclier du noyau en C (eBPF) ; fenêtre de l'antivirus en Rust (Tauri) |
 | `packaging/` | Recettes des paquets Arch |
 | `scripts/` | Construction des ISO, des paquets et du dépôt signé |
 | `tests/` | Tests unitaires, d'intégration et de démarrage |

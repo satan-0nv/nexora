@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "The page may listen to the progress of a scan. Everything else goes through the orders of orders.rs.",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

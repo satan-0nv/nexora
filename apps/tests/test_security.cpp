@@ -201,6 +201,12 @@ void live()
     check("alerts: a VPN that stops alone", has(see("1100.5 pc nexora-vpn[9]: vpn-down: maison"), "« maison » n'est plus connecté"));
     check("alerts: a VPN stopped on purpose", see("1200.5 pc nexora-vpn[9]: vpn-asked").empty() && see("1203.5 pc nexora-vpn[9]: vpn-down: maison").empty()
         && !see("1300.5 pc nexora-vpn[9]: vpn-down: maison").empty());
+    const std::string me = std::to_string(getuid());
+    const std::string attack = "nexora-shield[9]: shield-alert: id=3 user=" + me + " kind=ransom state=paused files=9 kept=0 program=/home/a/fa%20ct%C3%A9.py about=";
+    check("alerts: the shield stopped a program", has(see("1500.5 pc " + attack), "« fa cté.py » a rendu 9 documents illisibles") && has(see("1501.5 pc " + attack), "Il est en pause"));
+    check("alerts: a name made to deceive", has(see("1501.5 pc nexora-shield[9]: shield-alert: id=4 user=0 kind=startup state=told files=0 kept=0 program=/x/a%1B[2J%E2%80%AEfdp.exe about=/y/z%FF.desktop"), "« a [2J fdp.exe » a modifié « z\xEF\xBF\xBD.desktop »"));
+    check("alerts: what the shield says about another account", see("1502.5 pc nexora-shield[9]: shield-alert: id=3 user=54321 kind=ransom state=paused files=9 kept=0 program=/x about=").empty()
+        && see("1503.5 pc other[9]: shield-alert: id=3 user=" + me + " kind=ransom state=paused files=9 kept=0 program=/x about=").empty() && see("1504.5 pc nexora-shield[9]: shield-alert: id=3 user=" + me + " kind=x").empty());
     check("alerts: another program cannot speak for the VPN", see("1400.5 pc other[9]: vpn-down: maison").empty());
     const std::string wrong = " pc sudo[9]: pam_unix(sudo:auth): authentication failure; logname= uid=1000 user=motdepasse";
     check("alerts: one mistake is not an alert", see("1000.0" + wrong).empty() && see("1001.0" + wrong).empty());

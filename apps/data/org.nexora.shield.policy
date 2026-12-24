@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>NEXORA Linux</vendor>
+  <!-- A virus runs with the rights of the person. It must not be able to turn the
+       shield off, nor to let itself go on: the password is asked every time. -->
+  <action id="org.nexora.shield.change">
+    <description>Change the shield, or let a stopped program go on</description>
+    <description xml:lang="fr">Changer le bouclier, ou laisser repartir un programme arrêté</description>
+    <message>Authentication is required: change the shield, or let a stopped program go on</message>
+    <message xml:lang="fr">Il faut s'identifier pour changer le bouclier ou laisser repartir un programme arrêté</message>
+    <icon_name>org.nexora.antivirus</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-shield</annotate>
+  </action>
+</policyconfig>

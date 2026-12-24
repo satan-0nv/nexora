@@ -21,7 +21,7 @@ check() {
 
 echo "::group::Packages"
 sed -i '/^NoExtract/d' /etc/pacman.conf
-pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 networkmanager networkmanager-openvpn openvpn wireguard-tools nftables iproute2 \
+pacman -Syu --noconfirm --needed base-devel meson gtk3 vte3 clang libbpf networkmanager networkmanager-openvpn openvpn wireguard-tools nftables iproute2 \
     dnsmasq tcpdump openssl dbus polkit curl python xorg-server-xvfb xdotool imagemagick adwaita-icon-theme ttf-dejavu ttf-jetbrains-mono >/dev/null || exit 1
 useradd -m builder
 cp -r "$src" /home/builder/src && chown -R builder: /home/builder/src

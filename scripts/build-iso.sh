@@ -88,14 +88,17 @@ PACKAGES_DIR="${NEXORA_PACKAGES_DIR:-$ROOT/out/packages}"
 shopt -s nullglob
 find_packages() {
     nexora_packages=("$PACKAGES_DIR"/nexora-[0-9]*.pkg.tar.zst "$PACKAGES_DIR"/nexora-apps-[0-9]*.pkg.tar.zst "$PACKAGES_DIR/nexora-desktop-$EDITION"-[0-9]*.pkg.tar.zst)
+    # The larger window of the antivirus: too heavy for Lite.
+    [[ "$EDITION" == lite ]] || nexora_packages+=("$PACKAGES_DIR"/nexora-antivirus-app-[0-9]*.pkg.tar.zst)
 }
+expected=4; [[ "$EDITION" != lite ]] || expected=3
 find_packages
 if (( ${#nexora_packages[@]} == 0 && ! as_root )); then
     bash "$ROOT/scripts/build-packages.sh"
     find_packages
 fi
-(( ${#nexora_packages[@]} == 3 )) || {
-    echo "Expected the nexora, nexora-apps and nexora-desktop-$EDITION packages in $PACKAGES_DIR. Run scripts/build-packages.sh first." >&2
+(( ${#nexora_packages[@]} == expected )) || {
+    echo "Expected the $expected NEXORA packages of $EDITION in $PACKAGES_DIR. Run scripts/build-packages.sh first." >&2
     exit 1
 }
 DATA="$BUILD_PROFILE/airootfs/usr/share/nexora"

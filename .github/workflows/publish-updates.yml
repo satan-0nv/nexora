@@ -26,7 +26,7 @@ jobs:
           NEXORA_PKGREL="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d.%H%M)"
           export NEXORA_PKGREL
           docker run --rm -e NEXORA_PKGREL -v "$PWD:/src" archlinux:latest bash -euc '
-            pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 >/dev/null
+            pacman -Syu --noconfirm --needed base-devel meson hwdata power-profiles-daemon systemd-libs gtk3 vte3 clang libbpf rust webkit2gtk-4.1 >/dev/null
             useradd -m builder
             cp -r /src /home/builder/src
             chown -R builder: /home/builder/src
@@ -34,7 +34,7 @@ jobs:
             mkdir -p /src/out
             cp -r /home/builder/src/out/packages /src/out/
           '
-          [ "$(ls out/packages/*.pkg.tar.zst | wc -l)" = 5 ]
+          [ "$(ls out/packages/*.pkg.tar.zst | wc -l)" = 6 ]
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: packages
