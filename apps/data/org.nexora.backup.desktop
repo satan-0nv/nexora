@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Backup
+Name[fr]=Sauvegarde
+Comment=Keep a copy of your documents on another drive
+Comment[fr]=Garder une copie de tes documents sur un autre disque
+Exec=nexora-backup-center
+Icon=org.nexora.backup
+Terminal=false
+StartupWMClass=nexora-backup-center
+Categories=System;Utility;
+Keywords=backup;restore;copy;drive;sauvegarde;restaurer;copie;disque;récupérer;

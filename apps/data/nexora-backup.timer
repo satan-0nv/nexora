@@ -1,0 +1,10 @@
+[Unit]
+Description=NEXORA backup, for a drive that stays plugged in
+
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=6h
+AccuracySec=10min
+
+[Install]
+WantedBy=timers.target

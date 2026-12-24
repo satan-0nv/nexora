@@ -1,0 +1,22 @@
+name: Essai
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [bluetooth]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: |
+          mkdir -p shots; app="${{ matrix.app }}"; part=(); [[ "$app" != *-* ]] || part=("${app#*-}")
+          docker run --rm --privileged -v /lib/modules:/lib/modules:ro -v "$PWD:/src:ro" -v "$PWD/shots:/shots" \
+            archlinux:latest bash "/src/tests/integration/${app%%-*}.sh" "${part[@]}" /shots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: "app-${{ matrix.app }}", path: shots }

@@ -48,7 +48,7 @@ if (( ! live )); then
 fi
 if command -v simple-scan >/dev/null 2>&1 || command -v skanlite >/dev/null 2>&1; then rows+=(scanner scanner "Scanner un document"); fi
 if [[ "$(nexora-laptop --status 2>/dev/null)" == laptop-* ]]; then rows+=(laptop battery "Ce portable : batterie, veille, écran"); fi
-if command -v bluetui >/dev/null 2>&1; then rows+=(bluetooth bluetooth "Bluetooth : souris, casque..."); fi
+if ! command -v systemsettings >/dev/null 2>&1 && command -v nexora-bluetooth-center >/dev/null 2>&1; then rows+=(bluetooth bluetooth "Bluetooth : souris, casque..."); fi
 if command -v nexora-vpn-center >/dev/null 2>&1; then rows+=(vpn org.nexora.vpn "VPN : importer, connecter, protéger"); fi
 if command -v nexora-antivirus-center >/dev/null 2>&1; then rows+=(antivirus org.nexora.antivirus "Antivirus : analyser, quarantaine"); fi
 if command -v nexora-security-center >/dev/null 2>&1; then rows+=(security org.nexora.security "Sécurité : vérifier ce PC"); else rows+=(firewall security-high "Pare-feu : voir l'état"); fi
@@ -81,7 +81,7 @@ while true; do
         security) nexora-security-center ;;
         antivirus) nexora-antivirus-center ;;
         gaming) "$terminal" nexora-gaming ;;
-        bluetooth) "$terminal" bluetui ;;
+        bluetooth) nexora-bluetooth-center ;;
         firewall) "$terminal" nexora-firewall status ;;
         power) "$terminal" nexora-performance menu ;;
         *) break ;;

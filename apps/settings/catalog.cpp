@@ -115,8 +115,10 @@ std::vector<Setting> build()
     l.choice("display.text", "Taille des textes", "Pour lire plus facilement. Se voit surtout dans les programmes ouverts ensuite.", "96", x("xsettings", "/Xft/DPI", "int"), none, {{"96", "100 %"}, {"108", "112 %"}, {"120", "125 %"}, {"144", "150 %"}, {"168", "175 %"}, {"192", "200 %"}}, "zoom agrandir dpi échelle");
     l.choice("display.scale", "Tout agrandir", "Pour les écrans très fins (4K)", "1", x("xsettings", "/Gdk/WindowScalingFactor", "int"), none, {{"1", "Normal"}, {"2", "Double"}}, "zoom 4k hidpi échelle");
     l.section = "Lumière bleue";
-    l.toggle("display.night", "Mode nuit", "Couleurs plus chaudes le soir", "false", none, k("kwinrc", "NightColor", "Active"), "lumière bleue yeux");
-    l.number("display.night-warmth", "Chaleur du mode nuit", "Plus le nombre est bas, plus l'écran est orange", "4500", none, k("kwinrc", "NightColor", "NightTemperature"), 1000, 6500, "K", "lumière bleue température");
+    l.toggle("display.night", "Mode nuit", "Couleurs plus chaudes le soir", "false", f("night"), k("kwinrc", "NightColor", "Active"), "lumière bleue yeux");
+    l.number("display.night-warmth", "Chaleur du mode nuit", "Plus le nombre est bas, plus l'écran est orange", "4500", x("nexora-night", "/warmth", "uint"), k("kwinrc", "NightColor", "NightTemperature"), 1000, 6500, "K", "lumière bleue température");
+    l.number("display.night-from", "Commence à", "La même heure deux fois : toute la journée", "21", x("nexora-night", "/from", "uint"), none, 0, 23, "h", "mode nuit lumière bleue heure soir");
+    l.number("display.night-to", "Finit à", "", "7", x("nexora-night", "/to", "uint"), none, 0, 23, "h", "mode nuit lumière bleue heure matin");
 
     l.page = "bar";
     l.section = "Disposition";
@@ -346,7 +348,7 @@ const std::vector<Tool> &tools()
         {"input", "Raccourcis clavier", "Choisir la touche de chaque action", "raccourcis touches", {{"systemsettings", "kcm_keys"}, {"xfce4-keyboard-settings"}}},
         {"input", "Souris et pavé tactile", "Vitesse, sens du défilement, tape pour cliquer", "touchpad", {{"systemsettings", "kcm_mouse"}, {"xfce4-mouse-settings"}}},
         {"network", "Connexions", "Wi-Fi, câble, adresses", "internet ip dns", {{"systemsettings", "kcm_networkmanagement"}, {"nm-connection-editor"}}},
-        {"network", "Appareils Bluetooth", "", "casque manette", {{"systemsettings", "kcm_bluetooth"}, {terminal, "bluetui"}}},
+        {"network", "Appareils Bluetooth", "Associer, connecter, voir la batterie", "casque manette souris", {{"systemsettings", "kcm_bluetooth"}, {"nexora-bluetooth-center"}}},
         {"network", "VPN", "", "", {{"nexora-vpn-center"}}},
         {"apps", "Tous les types de fichiers", "", "ouvrir avec extension", {{"systemsettings", "kcm_filetypes"}, {"xfce4-mime-settings"}}},
         {"apps", "Ajouter un programme au démarrage", "", "autostart", {{"systemsettings", "kcm_autostart"}, {"xfce4-session-settings"}}},

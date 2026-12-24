@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Backup reminder
+Name[fr]=Rappel de sauvegarde
+Comment=Looks once at the date of the last backup, then stops
+Comment[fr]=Regarde une fois la date de la dernière sauvegarde, puis s'arrête
+Exec=nexora-backup remind
+Icon=org.nexora.backup
+NoDisplay=true
+X-GNOME-Autostart-Delay=60

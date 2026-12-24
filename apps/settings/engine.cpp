@@ -480,6 +480,7 @@ bool Engine::ready(const Setting &setting)
     if (from.a == "wifi") return installed("nmcli") && any_in("/sys/class/net", "wireless");
     if (from.a == "bluetooth") return installed("bluetoothctl") && any_in("/sys/class/bluetooth");
     if (from.a == "layout") return installed("nexora-customize");
+    if (from.a == "night") return installed("nexora-night");
     if (from.a == "battery-percent") {
         try { return battery_script("print('here');").rfind("here", 0) == 0; } catch (const Error &) { return false; }
     }
@@ -622,6 +623,7 @@ std::string Engine::special_get(const Setting &setting, const Source &from)
             if (starts(key, "/backdrop/") && key.size() > end.size() && key.compare(key.size() - end.size(), end.size(), end) == 0) return print(value);
         return "";
     }
+    if (what == "night") return xfconf_text("nexora-night", "/on");
     if (what == "battery-percent") return battery_script("print(String(tray.readConfig('showPercentage', false)));").rfind("true", 0) == 0 ? "true" : "false";
     if (what == "panel-place") {
         // "p=12;x=0;y=0": 1 to 4 right, 5 to 8 left, then top and bottom in turn.
@@ -941,6 +943,14 @@ void Engine::special_set(const Setting &setting, const Source &to, const std::st
                 if (const auto at = key.rfind("/last-image"); at != std::string::npos && starts(key, "/backdrop/")) keys.push_back(key.substr(0, at) + end);
         if (keys.empty()) throw Error("Le bureau n'a pas encore d'écran connu. Reconnecte-toi, puis réessaie.");
         for (const auto &key : keys) xfconf_set("xfce4-desktop", key, what == "wallpaper" ? "string" : "int", value);
+    } else if (what == "night") {
+        xfconf_set("nexora-night", "/on", "bool", value);
+        // The one that already runs sees the change and stops by itself. A new one
+        // must outlive this program and the terminal it may come from.
+        const char *command[] = {"nexora-night", nullptr};
+        if (value == "true")
+            g_spawn_async("/", const_cast<char **>(command), nullptr, static_cast<GSpawnFlags>(G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL),
+                +[](gpointer) { setsid(); }, nullptr, nullptr, nullptr);
     } else if (what == "battery-percent") {
         battery_script("tray.writeConfig('showPercentage', " + std::string(value == "true" ? "true" : "false") + ");");
         // The battery reads its settings once, when it starts. The tray takes it
