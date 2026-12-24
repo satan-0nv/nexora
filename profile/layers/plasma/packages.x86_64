@@ -94,6 +94,7 @@ qbittorrent
 
 # Spelling (the installer adds the language of the system), and the letters of
 # Chinese, Japanese and Korean
+hunspell
 hunspell-fr-comprehensive
 hunspell-en_us
 noto-fonts-cjk

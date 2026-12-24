@@ -142,7 +142,7 @@ jobs:
           docker run --privileged --name printer nexora-target /usr/bin/pacman -S --noconfirm --needed socat >/dev/null
           docker commit printer nexora-print >/dev/null
           docker rm printer >/dev/null
-          docker run --rm -v "$PWD:/src:ro" nexora-print /usr/bin/bash /src/tests/integration/printing.sh
+          docker run --rm -v "$PWD:/src:ro" nexora-print /usr/bin/bash /src/tests/integration/printing.sh "${{ matrix.edition }}"
 
       # XFCE editions: open the installed desktop, measure it, photograph it.
       - name: Open the desktop

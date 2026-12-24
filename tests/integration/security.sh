@@ -45,10 +45,14 @@ check 'open port: named with its program' '[[ "$(level firewall)" == info && "$(
 nft delete table inet nexora
 check 'rules removed behind its back: seen' '[[ "$(level firewall)" == critical ]]'
 rm /etc/nexora/firewall.ports; firewall apply
+# Only the applications are installed here: the security tool needs the other half.
+{ echo '#!/usr/bin/env bash'; cat "$src/profile/airootfs/usr/local/bin/nexora-firewall"; } >/usr/local/bin/nexora-firewall
+chmod 755 /usr/local/bin/nexora-firewall
 nexora-security firewall allow kdeconnect
 check 'phone: both ranges are open for real' '[[ "$(nft list table inet nexora | grep -c "dport 1714-1764 accept")" == 2 ]]'
 nexora-security firewall deny kdeconnect
 check 'phone: both are closed again' '! nft list table inet nexora | grep 1714 >/dev/null'
+rm /usr/local/bin/nexora-firewall /etc/nexora/firewall.ports; firewall apply
 
 check 'packages are signed' '[[ "$(level packages)" != critical ]]'
 cp /etc/pacman.conf saved.conf; sed -i 's/^SigLevel.*/SigLevel = Never/' /etc/pacman.conf

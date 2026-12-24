@@ -48,7 +48,7 @@ if wait_for 90 session; then
     if [[ -d /sys/class/power_supply/BAT0 ]]; then
         say "battery $(cat /sys/class/power_supply/BAT0/{capacity,status} | tr '\n' ' ')"
         say "battery-desktop $(upower -i "$(upower -e | grep -m1 battery_BAT0)" | awk '$1 == "percentage:" { print $2 }')"
-        say "battery-nexora $(nexora hardware | grep -m1 'Battery:')"
+        say "battery-nexora $(nexora hardware | grep -m1 'BAT0:')"
         label=battery.label; kind=XFCE
         if pgrep -x plasmashell >/dev/null; then label=battery.percent; kind=KDE; fi
         say "battery-label $(timeout 30 systemd-run --user -M sam@.host --quiet --pipe --wait --setenv=XDG_CURRENT_DESKTOP="$kind" nexora-settings get "$label" 2>&1)"

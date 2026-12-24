@@ -28,7 +28,10 @@ declare -A drivers=(
     [laserjet]="$(driver '^foomatic.*LaserJet_?4[^0-9].*ljet4')"
 )
 printf 'models: %s gutenprint, %s foomatic\n' "$(grep -c ^gutenprint "$work/models")" "$(grep -c ^foomatic "$work/models")"
-for job in generic:txt generic:pdf deskjet:txt deskjet:pdf epson:pdf canon:pdf laserjet:pdf; do
+jobs=(generic:txt generic:pdf deskjet:txt deskjet:pdf)
+# Lite only has the drivers of CUPS itself.
+[[ "${1:-}" == lite ]] || jobs+=(epson:pdf canon:pdf laserjet:pdf)
+for job in "${jobs[@]}"; do
     model="${job%:*}" document="$work/document.${job#*:}"
     echo "driver $model: ${drivers[$model]:-none}"
     out="$work/$model.${job#*:}.out"

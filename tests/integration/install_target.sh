@@ -118,7 +118,7 @@ if [[ "$edition" != lite ]]; then
     check 'English spelling' '[[ "$(printf "This is wrng\n" | in_target env LANG=C.UTF-8 hunspell -d en_US -l)" == wrng ]]'
     for letters in zh-cn ja ko; do check "letters: $letters" "in_target fc-list :lang=$letters family | grep Noto >/dev/null"; done
     check 'the text of the system keeps its font' '[[ "$(in_target fc-match sans-serif)" != *CJK* ]]'
-    check 'drivers for older printers' '[[ -x /target/usr/lib/cups/driver/foomatic && -n "$(find /target/usr/lib/cups/driver -name "gutenprint*")" ]]'
+    check 'drivers for older printers' 'in_target test -x /usr/lib/cups/driver/foomatic && [[ -n "$(find /target/usr/lib/cups/driver -name "gutenprint*")" ]]'
     check 'driverless scanners are supported' 'in_target scanimage --version >/dev/null && grep -qx airscan /target/etc/sane.d/dll.d/airscan'
 fi
 if [[ "$edition" == standard ]]; then
