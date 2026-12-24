@@ -84,13 +84,13 @@ NEXORA vise les PC vendus depuis 2018. Sur 706 puces de cette période comparée
 ## Images ISO et sommes SHA-256
 
 <!-- iso:start -->
-Version 2.0.0, images construites le 23 décembre 2026.
+Version 2.0.0, images construites le 24 décembre 2026.
 
 | Édition | Fichier | Taille | SHA-256 |
 |---|---|---|---|
-| **Lite** | `nexora-lite-2.0.0-x86_64.iso` | 2.02 Go | `e0287bec60edf6a5d5978cf4e5c3538a1e2407d6d6c23dea70e7858c0bd2d7a6` |
-| **Standard** | `nexora-2.0.0-x86_64.iso` | 2.05 Go | `985d64c288246a9879ed3b5964b7cc8b5e0cf152b26b789bdeef0d3c7221448c` |
-| **Full** | `nexora-full-2.0.0-x86_64.iso` | 3.48 Go | `160ba4314c8f0ed2377ae377f8e851dfaa26fdc04d1f3d8dba08703e2942959a` |
+| **Lite** | `nexora-lite-2.0.0-x86_64.iso` | 2.02 Go | `de213ad94e8a548fb8169dbb4cb23a6afcfb4179122e73256f26a4eca5153e59` |
+| **Standard** | `nexora-2.0.0-x86_64.iso` | 2.29 Go | `b31cc97913694dcff0dd389de4e887230af7b3bd594ff6ad7b799459bdf83c2b` |
+| **Full** | `nexora-full-2.0.0-x86_64.iso` | 3.72 Go | `be5239c5ae3bd10f83d2ef1b35810bfa3554d8bcd5db89e2831c082588292afc` |
 <!-- iso:end -->
 
 Les ISO ne sont pas encore proposées en téléchargement public. Avant d'utiliser une image, compare sa somme avec le tableau. Si elle est différente, **n'utilise pas le fichier** : il est incomplet ou modifié.
