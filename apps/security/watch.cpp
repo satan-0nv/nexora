@@ -25,7 +25,7 @@ struct Watch {
     Watcher watcher;
     std::set<guint32> shown;
     std::map<guint32, std::string> about;
-    std::deque<gint64> recent;
+    std::map<std::string, std::deque<gint64>> recent;
 };
 
 Watch state;
@@ -33,12 +33,13 @@ Watch state;
 void notify(const Alert &alert)
 {
     if (!alerts_enabled()) return;
-    // A device that connects a hundred times must not cover the screen. The
-    // history still has everything.
+    // A device that connects a hundred times must not cover the screen, nor hide
+    // an alert of another kind. The history still has everything.
     const gint64 now = g_get_monotonic_time();
-    while (!state.recent.empty() && now - state.recent.front() > 60 * G_USEC_PER_SEC) state.recent.pop_front();
-    if (state.recent.size() >= 5) return;
-    state.recent.push_back(now);
+    auto &recent = state.recent[alert.id];
+    while (!recent.empty() && now - recent.front() > 60 * G_USEC_PER_SEC) recent.pop_front();
+    if (recent.size() >= 3) return;
+    recent.push_back(now);
 
     char *body = g_markup_escape_text(alert.text.c_str(), -1);
     GVariantBuilder actions, hints;

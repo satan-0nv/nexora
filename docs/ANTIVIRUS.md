@@ -4,7 +4,7 @@ NEXORA Antivirus cherche les virus connus, montre où ils sont et les met de cô
 
 Le moteur et les signatures viennent de [ClamAV](https://www.clamav.net), un antivirus libre. NEXORA ajoute la fenêtre, l'analyse rapide, la quarantaine, la surveillance des téléchargements et la recherche de programmes suspects au démarrage. Les antivirus du commerce (Avira, etc.) ne sont pas libres : rien ici ne vient d'eux.
 
-![NEXORA Antivirus : deux fichiers suspects, puis la quarantaine](images/antivirus.png)
+![NEXORA Antivirus : deux fichiers suspects, puis mis en quarantaine](images/antivirus.png)
 
 ## Installation
 

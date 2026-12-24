@@ -5,23 +5,6 @@
 // Plasma runs this once, when a user has no panel configuration yet. The layout
 // with a top bar and a dock is the "NEXORA Dock" global theme.
 
-// The tray keeps its applets in its own settings, and the battery hides its
-// percentage until it is told otherwise.
-function showBatteryCharge(tray) {
-    try {
-        tray.currentConfigGroup = ["Applets"];
-        var ids = tray.configGroups;
-        for (var i = 0; i < ids.length; i++) {
-            tray.currentConfigGroup = ["Applets", String(ids[i])];
-            if (String(tray.readConfig("plugin")) !== "org.kde.plasma.battery") continue;
-            tray.currentConfigGroup = ["Applets", String(ids[i]), "Configuration", "General"];
-            tray.writeConfig("showPercentage", true);
-        }
-    } catch (error) {
-        print("NEXORA: no battery percentage: " + error);
-    }
-}
-
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
     var desktop = desktopsArray[j];
@@ -53,7 +36,7 @@ tasks.writeConfig("launchers", [
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemmonitor.cpu");
 bar.addWidget("org.kde.plasma.systemmonitor.memory");
-showBatteryCharge(bar.addWidget("org.kde.plasma.systemtray"));
+bar.addWidget("org.kde.plasma.systemtray");
 var clock = bar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("showDate", true);

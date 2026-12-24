@@ -450,14 +450,15 @@ std::string Engine::plasma_script(const std::string &script)
 }
 
 // The battery is an applet of the tray, which keeps it in its own settings.
-// "then" sees the tray and the place of the battery in it.
+// "then" is run at that place. The list of applets has to be copied: Plasma reads
+// it again each time it is used, and it is another list once we moved.
 std::string Engine::battery_script(const std::string &then)
 {
     return plasma_script("panels().forEach(function(bar) { bar.widgets('org.kde.plasma.systemtray').forEach(function(tray) {"
-                         "tray.currentConfigGroup = ['Applets']; var ids = tray.configGroups;"
-                         "for (var i = 0; i < ids.length; i++) { var id = String(ids[i]); tray.currentConfigGroup = ['Applets', id];"
-                         "if (String(tray.readConfig('plugin')) !== 'org.kde.plasma.battery') continue;"
-                         "var place = ['Applets', id, 'Configuration', 'General']; tray.currentConfigGroup = place; " + then + " return; } }); });");
+                         "tray.currentConfigGroup = ['Applets'];"
+                         "tray.configGroups.join(',').split(',').forEach(function(id) { tray.currentConfigGroup = ['Applets', id];"
+                         "if (String(tray.readConfig('plugin')) !== 'org.kde.plasma.battery') return;"
+                         "tray.currentConfigGroup = ['Applets', id, 'Configuration', 'General']; " + then + " }); }); });");
 }
 
 // --- What exists here
@@ -883,7 +884,14 @@ void Engine::apply_style(const std::string &name)
         const auto known = layout_list();
         if (installed("nexora-customize") && std::any_of(known.begin(), known.end(), [&](const Option &option) { return option.value == style.layout; })) must({"nexora-customize", "--layout", style.layout});
         forget_cache();
-    } else must({"plasma-apply-lookandfeel", "--apply", style.look, "--resetLayout"});
+    } else {
+        const auto charge = [&] { try { return battery_script("print(String(tray.readConfig('showPercentage', false)));"); } catch (const Error &) { return std::string(); } };
+        const bool percent = starts(charge(), "true");
+        must({"plasma-apply-lookandfeel", "--apply", style.look, "--resetLayout"});
+        // This makes new bars, where the battery arrives a little later.
+        for (int i = 0; percent && i < 20 && charge().empty(); i++) g_usleep(G_USEC_PER_SEC / 4);
+        if (percent && !charge().empty()) set("battery.percent", "true");
+    }
     files_.clear();
     set("look.dark", style.dark);
     set("look.accent", style.accent);
@@ -934,13 +942,11 @@ void Engine::special_set(const Setting &setting, const Source &to, const std::st
         if (keys.empty()) throw Error("Le bureau n'a pas encore d'écran connu. Reconnecte-toi, puis réessaie.");
         for (const auto &key : keys) xfconf_set("xfce4-desktop", key, what == "wallpaper" ? "string" : "int", value);
     } else if (what == "battery-percent") {
-        // The battery reads its settings once, when it starts: it leaves the tray
-        // and comes back, which also makes the tray forget what it had.
-        battery_script("tray.currentConfigGroup = ['General']; var all = String(tray.readConfig('extraItems')).split(',');"
-                       "var others = all.filter(function(name) { return name !== 'org.kde.plasma.battery'; });"
-                       "var again = others.length !== all.length; if (again) tray.writeConfig('extraItems', others);"
-                       "tray.currentConfigGroup = place; tray.writeConfig('showPercentage', " + std::string(value == "true" ? "true" : "false") + ");"
-                       "if (again) { tray.currentConfigGroup = ['General']; tray.writeConfig('extraItems', all); }");
+        battery_script("tray.writeConfig('showPercentage', " + std::string(value == "true" ? "true" : "false") + ");");
+        // The battery reads its settings once, when it starts. The tray takes it
+        // away and brings it back with the power service of Plasma. If that fails,
+        // the change shows at the next login.
+        run({"systemctl", "--user", "try-restart", "plasma-powerdevil.service"});
     } else if (what == "panel-place") {
         const std::string panel = "@panel" + to.b;
         long length = 100;

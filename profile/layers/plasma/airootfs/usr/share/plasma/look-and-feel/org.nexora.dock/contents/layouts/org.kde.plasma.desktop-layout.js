@@ -3,23 +3,6 @@
 //   bottom  floating dock, sized to its content and centered
 // Chosen in System Settings > Global Theme, with "Desktop layout" ticked.
 
-// The tray keeps its applets in its own settings, and the battery hides its
-// percentage until it is told otherwise.
-function showBatteryCharge(tray) {
-    try {
-        tray.currentConfigGroup = ["Applets"];
-        var ids = tray.configGroups;
-        for (var i = 0; i < ids.length; i++) {
-            tray.currentConfigGroup = ["Applets", String(ids[i])];
-            if (String(tray.readConfig("plugin")) !== "org.kde.plasma.battery") continue;
-            tray.currentConfigGroup = ["Applets", String(ids[i]), "Configuration", "General"];
-            tray.writeConfig("showPercentage", true);
-        }
-    } catch (error) {
-        print("NEXORA: no battery percentage: " + error);
-    }
-}
-
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
     var desktop = desktopsArray[j];
@@ -48,7 +31,7 @@ clock.writeConfig("dateDisplayFormat", "BesideTime");
 topBar.addWidget("org.kde.plasma.panelspacer");
 topBar.addWidget("org.kde.plasma.systemmonitor.cpu");
 topBar.addWidget("org.kde.plasma.systemmonitor.memory");
-showBatteryCharge(topBar.addWidget("org.kde.plasma.systemtray"));
+topBar.addWidget("org.kde.plasma.systemtray");
 
 // Floating dock
 var dock = new Panel;

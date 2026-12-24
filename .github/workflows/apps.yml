@@ -2,7 +2,7 @@ name: Applications
 
 on:
   push:
-    paths: [apps/**, packaging/apps/**, tests/integration/vpn.sh, tests/integration/terminal.sh, tests/integration/security.sh, tests/integration/antivirus.sh, tests/fixtures/notifications.py, .github/workflows/apps.yml]
+    paths: [apps/**, packaging/apps/**, tests/integration/vpn.sh, tests/integration/terminal.sh, tests/integration/plasma.sh, profile/layers/plasma/airootfs/usr/share/plasma/**, tests/integration/security.sh, tests/integration/antivirus.sh, tests/fixtures/notifications.py, .github/workflows/apps.yml]
 
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [security, antivirus, vpn-wireguard, vpn-openvpn, terminal]
+        app: [security, antivirus, vpn-wireguard, vpn-openvpn, terminal, plasma]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Test in an isolated network
