@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA download guard
+Name[fr]=Surveillance des téléchargements NEXORA
+Comment=Reads new downloads, when it is turned on
+Comment[fr]=Analyse les nouveaux téléchargements, si elle est allumée
+Exec=/usr/bin/nexora-antivirus guard watch
+Icon=org.nexora.antivirus
+NoDisplay=true

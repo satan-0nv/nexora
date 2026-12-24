@@ -449,13 +449,15 @@ std::string Engine::plasma_script(const std::string &script)
     return result;
 }
 
-// The battery lives in the tray, which is a small desktop of its own.
+// The battery is an applet of the tray, which keeps it in its own settings.
+// "then" sees the tray and the place of the battery in it.
 std::string Engine::battery_script(const std::string &then)
 {
-    return plasma_script("var battery = null; panels().forEach(function(bar) { bar.widgets('org.kde.plasma.systemtray').forEach(function(widget) {"
-                         "var tray = desktopById(widget.readConfig('SystrayContainmentId')); if (!tray) return;"
-                         "var found = tray.widgets('org.kde.plasma.battery'); if (found.length) battery = found[0]; }); });"
-                         "if (battery) { battery.currentConfigGroup = ['General']; " + then + " }");
+    return plasma_script("panels().forEach(function(bar) { bar.widgets('org.kde.plasma.systemtray').forEach(function(tray) {"
+                         "tray.currentConfigGroup = ['Applets']; var ids = tray.configGroups;"
+                         "for (var i = 0; i < ids.length; i++) { var id = String(ids[i]); tray.currentConfigGroup = ['Applets', id];"
+                         "if (String(tray.readConfig('plugin')) !== 'org.kde.plasma.battery') continue;"
+                         "var place = ['Applets', id, 'Configuration', 'General']; tray.currentConfigGroup = place; " + then + " return; } }); });");
 }
 
 // --- What exists here
@@ -478,7 +480,7 @@ bool Engine::ready(const Setting &setting)
     if (from.a == "bluetooth") return installed("bluetoothctl") && any_in("/sys/class/bluetooth");
     if (from.a == "layout") return installed("nexora-customize");
     if (from.a == "battery-percent") {
-        try { return battery_script("print('here');") == "here"; } catch (const Error &) { return false; }
+        try { return battery_script("print('here');").rfind("here", 0) == 0; } catch (const Error &) { return false; }
     }
     if (from.a == "command") return installed(from.b);
     if (from.a == "login") return installed("nexora-login") && installed("pkexec") && run({"nexora-login", "get", from.b}).ok();
@@ -619,7 +621,7 @@ std::string Engine::special_get(const Setting &setting, const Source &from)
             if (starts(key, "/backdrop/") && key.size() > end.size() && key.compare(key.size() - end.size(), end.size(), end) == 0) return print(value);
         return "";
     }
-    if (what == "battery-percent") return battery_script("print(String(battery.readConfig('showPercentage', false)));");
+    if (what == "battery-percent") return battery_script("print(String(tray.readConfig('showPercentage', false)));").rfind("true", 0) == 0 ? "true" : "false";
     if (what == "panel-place") {
         // "p=12;x=0;y=0": 1 to 4 right, 5 to 8 left, then top and bottom in turn.
         const std::string text = xfconf_text("xfce4-panel", "@panel" + from.b + "/position");
@@ -932,7 +934,13 @@ void Engine::special_set(const Setting &setting, const Source &to, const std::st
         if (keys.empty()) throw Error("Le bureau n'a pas encore d'écran connu. Reconnecte-toi, puis réessaie.");
         for (const auto &key : keys) xfconf_set("xfce4-desktop", key, what == "wallpaper" ? "string" : "int", value);
     } else if (what == "battery-percent") {
-        battery_script("battery.writeConfig('showPercentage', " + std::string(value == "true" ? "true" : "false") + ");");
+        // The battery reads its settings once, when it starts: it leaves the tray
+        // and comes back, which also makes the tray forget what it had.
+        battery_script("tray.currentConfigGroup = ['General']; var all = String(tray.readConfig('extraItems')).split(',');"
+                       "var others = all.filter(function(name) { return name !== 'org.kde.plasma.battery'; });"
+                       "var again = others.length !== all.length; if (again) tray.writeConfig('extraItems', others);"
+                       "tray.currentConfigGroup = place; tray.writeConfig('showPercentage', " + std::string(value == "true" ? "true" : "false") + ");"
+                       "if (again) { tray.currentConfigGroup = ['General']; tray.writeConfig('extraItems', all); }");
     } else if (what == "panel-place") {
         const std::string panel = "@panel" + to.b;
         long length = 100;

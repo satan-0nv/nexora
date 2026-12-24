@@ -93,16 +93,15 @@ bool confirm(const char *question, const char *detail, const char *action)
 
 // "result" is the title of the window for a long answer. Without it, the answer
 // goes in the bar and the checks are done again, since something has changed.
-void act(std::vector<std::string> command, bool administrator, const char *result = nullptr, std::function<void()> missing = {})
+void act(std::vector<std::string> command, bool administrator, const char *result = nullptr)
 {
     if (app.busy) return;
     command.insert(command.begin(), "/usr/bin/nexora-security");
     if (administrator) command.insert(command.begin(), "pkexec");
     say("", GTK_MESSAGE_INFO);
     set_busy(true);
-    nexora::start(command, "", [administrator, result, missing](int code, const std::string &out, const std::string &err) {
+    nexora::start(command, "", [administrator, result](int code, const std::string &out, const std::string &err) {
         set_busy(false);
-        if (code == 3 && missing) return missing();
         if (result && (code == 0 || code == 6)) return show_result(result, out);
         // pkexec gives 126 or 127 when the password dialog is closed.
         if (administrator && (code == 126 || code == 127)) return say("Action annulée : l'identification n'a pas été faite.", GTK_MESSAGE_WARNING);
@@ -313,26 +312,6 @@ void refresh()
     });
 }
 
-void install_antivirus()
-{
-    if (confirm("Installer l'antivirus ?", "ClamAV et ses signatures prennent environ 400 Mo. Il n'analyse que ce que tu lui demandes, et ne remplace pas la prudence.", "Installer")) act({"antivirus", "install"}, true);
-}
-
-void scan(GtkFileChooserAction kind)
-{
-    GtkWidget *dialog = gtk_file_chooser_dialog_new("Que faut-il analyser ?", GTK_WINDOW(app.window), kind, "Annuler", GTK_RESPONSE_CANCEL, "Analyser", GTK_RESPONSE_ACCEPT, nullptr);
-    const char *downloads = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
-    if (downloads) gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), downloads);
-    std::string path;
-    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-        char *name = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
-        if (name) path = name;
-        g_free(name);
-    }
-    gtk_widget_destroy(dialog);
-    if (!path.empty()) act({"scan", path}, false, "Résultat de l'analyse", install_antivirus);
-}
-
 void open_ports(GtkButton *, gpointer)
 {
     GtkWidget *dialog = gtk_dialog_new_with_buttons("Ports du pare-feu", GTK_WINDOW(app.window), GTK_DIALOG_MODAL, "Annuler", GTK_RESPONSE_CANCEL, "Fermer le port", 1, "Ouvrir le port", 2, nullptr);
@@ -368,11 +347,10 @@ void save_report(GtkButton *, gpointer)
     gtk_widget_destroy(dialog);
 }
 
-void open_vpn(GtkButton *, gpointer)
+void open_window(const char *name)
 {
-    char program[] = "nexora-vpn-center";
-    char *command[] = {program, nullptr};
-    if (!g_spawn_async(nullptr, command, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, nullptr)) say("La fenêtre du VPN n'a pas pu s'ouvrir.", GTK_MESSAGE_ERROR);
+    char *command[] = {const_cast<char *>(name), nullptr};
+    if (!g_spawn_async(nullptr, command, nullptr, G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, nullptr)) say("La fenêtre n'a pas pu s'ouvrir.", GTK_MESSAGE_ERROR);
 }
 
 void tool(int column, int line, const char *text, const char *tip, GCallback action, int width = 1)
@@ -436,17 +414,15 @@ void activate(GtkApplication *application, gpointer)
     gtk_grid_set_row_spacing(GTK_GRID(app.tools), 8);
     gtk_grid_set_column_spacing(GTK_GRID(app.tools), 8);
     gtk_grid_set_column_homogeneous(GTK_GRID(app.tools), TRUE);
-    tool(0, 0, "Analyser un fichier", "Cherche des virus connus. Ne supprime rien.", G_CALLBACK(+[](GtkButton *, gpointer) { scan(GTK_FILE_CHOOSER_ACTION_OPEN); }));
-    tool(1, 0, "Analyser un dossier ou une clé", "Cherche des virus connus. Ne supprime rien.", G_CALLBACK(+[](GtkButton *, gpointer) { scan(GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER); }));
+    tool(0, 0, "Ouvrir l'antivirus", "Analyse rapide, complète ou choisie, quarantaine et téléchargements", G_CALLBACK(+[](GtkButton *, gpointer) { open_window("nexora-antivirus-center"); }), 2);
     tool(0, 1, "Chercher les failles connues", "Compare tes logiciels à la liste d'Arch Linux, sur Internet", G_CALLBACK(+[](GtkButton *, gpointer) { act({"updates"}, false, "Mises à jour et failles connues"); }));
     tool(1, 1, "Vérifier les fichiers du système", "Cherche les fichiers modifiés depuis l'installation. Peut prendre quelques minutes.", G_CALLBACK(+[](GtkButton *, gpointer) { act({"integrity"}, true, "Fichiers du système"); }));
     tool(0, 2, "Ports du pare-feu", "Ouvrir ou fermer un port", G_CALLBACK(open_ports));
-    tool(1, 2, "Mettre à jour l'antivirus", "Télécharge les dernières signatures", G_CALLBACK(+[](GtkButton *, gpointer) { act({"antivirus", "update"}, true, nullptr, install_antivirus); }));
-    tool(0, 3, "Clés USB", "Bloquer les clés inconnues, choisir celles qui passent", G_CALLBACK(show_usb));
-    tool(1, 3, "Alertes", "Alertes en direct et historique", G_CALLBACK(show_alerts));
+    tool(1, 2, "Clés USB", "Bloquer les clés inconnues, choisir celles qui passent", G_CALLBACK(show_usb));
+    tool(0, 3, "Alertes", "Alertes en direct et historique", G_CALLBACK(show_alerts), 2);
     const bool phone = access("/usr/bin/kdeconnect-cli", X_OK) == 0;
     if (phone) tool(0, 4, "Téléphone (KDE Connect)", "Autoriser ou bloquer la connexion avec ton téléphone", G_CALLBACK(show_phone), 2);
-    tool(0, phone ? 5 : 4, "Ouvrir le VPN", "Importer, connecter et protéger une connexion VPN", G_CALLBACK(open_vpn), 2);
+    tool(0, phone ? 5 : 4, "Ouvrir le VPN", "Importer, connecter et protéger une connexion VPN", G_CALLBACK(+[](GtkButton *, gpointer) { open_window("nexora-vpn-center"); }), 2);
 
     GtkWidget *scroll = gtk_scrolled_window_new(nullptr, nullptr), *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);

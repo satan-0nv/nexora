@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open Terminal Here</name>
+	<name xml:lang="fr">Ouvrir un terminal ici</name>
+	<unique-id>nexora-terminal</unique-id>
+	<command>exo-open --working-directory %f --launch TerminalEmulator</command>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>org.nexora.antivirus</icon>
+	<name>Scan for viruses</name>
+	<name xml:lang="fr">Chercher des virus</name>
+	<unique-id>nexora-antivirus</unique-id>
+	<command>nexora-antivirus-center %F</command>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+</actions>

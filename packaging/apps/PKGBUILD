@@ -1,7 +1,7 @@
 pkgname=nexora-apps
 pkgver=2.0.0
 pkgrel="${NEXORA_PKGREL:-1}"
-pkgdesc='NEXORA Linux applications: settings, security center, VPN manager and terminal'
+pkgdesc='NEXORA Linux applications: settings, security center, antivirus, VPN manager and terminal'
 arch=('x86_64')
 url='https://github.com/satanbruleur2juif/nexora'
 license=('MIT')
@@ -9,7 +9,7 @@ options=('!debug')
 depends=('gtk3' 'vte3' 'pcre2' 'glib2' 'networkmanager' 'networkmanager-openvpn' 'nftables' 'iproute2' 'polkit' 'curl' 'systemd' 'sudo')
 optdepends=('arch-audit: known security problems of the installed packages'
             'apparmor: limits what programs can touch'
-            'clamav: antivirus, on request'
+            'clamav: the engine and the signatures of NEXORA Antivirus'
             'pacman-contrib: waiting updates')
 makedepends=('meson' 'gcc' 'pkgconf')
 

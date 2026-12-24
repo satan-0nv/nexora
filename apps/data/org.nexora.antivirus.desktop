@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Antivirus
+Comment=Find known viruses and put them aside
+Comment[fr]=Chercher les virus connus et les mettre de côté
+Exec=nexora-antivirus-center
+Icon=org.nexora.antivirus
+Terminal=false
+StartupWMClass=nexora-antivirus-center
+Categories=System;Security;
+Keywords=virus;malware;scan;quarantine;clamav;analyse;quarantaine;

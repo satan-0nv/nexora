@@ -75,7 +75,7 @@ home=/target/home/tester
 check 'the NEXORA packages are installed' 'in_target pacman -Q nexora nexora-apps "nexora-desktop-$edition"'
 check 'the VPN tool runs' '[[ "$(in_target nexora-vpn status --machine)" == *state=off* ]]'
 check 'the VPN lock is off until asked' '[[ ! -e /target/etc/nexora/vpn-lock.conf ]] && ! in_target systemctl is-enabled nexora-vpn-lock.service >/dev/null'
-check 'the NEXORA icons are in the icon index' '(for icon in nexora-logo org.nexora.security org.nexora.vpn org.nexora.terminal; do grep -aqF "$icon" /target/usr/share/icons/hicolor/icon-theme.cache || { echo "missing: $icon"; exit 1; }; done)'
+check 'the NEXORA icons are in the icon index' '(for icon in nexora-logo org.nexora.security org.nexora.antivirus org.nexora.vpn org.nexora.terminal; do grep -aqF "$icon" /target/usr/share/icons/hicolor/icon-theme.cache || { echo "missing: $icon"; exit 1; }; done)'
 check 'every installed script says that bash runs it' '[[ -z "$(find /target/usr/local/bin /target/usr/local/lib/nexora -type f -exec sh -c "[ \"\$(head -c 2 \"\$1\")\" = \"#!\" ] || echo \"\$1\"" _ {} \;)" ]]'
 check 'the security tool runs' 'in_target nexora-security status | tee /dev/stderr | grep "Chaque paquet doit être signé"'
 check 'a new system has only its original files' 'in_target nexora-security integrity | tee /dev/stderr | grep "tous comme" || { stat -c "%n %a %U:%G" /target/usr/lib/utempter/utempter; in_target pacman -Qkk 2>&1 | grep "^warning" | grep -v "Modification time" | head -n 20; false; }'

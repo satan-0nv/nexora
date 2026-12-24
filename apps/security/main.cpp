@@ -4,7 +4,6 @@
 #include "security/checks.hpp"
 #include "security/usb.hpp"
 
-#include <chrono>
 #include <csignal>
 #include <cstdlib>
 #include <ctime>
@@ -42,7 +41,6 @@ const char *const help =
     "  nexora-security alerts                 alertes des 7 derniers jours\n"
     "  nexora-security alerts on|off          alertes en direct sur le bureau\n";
 
-const fs::path signatures = "/var/lib/clamav";
 
 std::string read(const fs::path &path)
 {
@@ -236,67 +234,15 @@ int show_integrity()
     return clean ? 0 : 6;
 }
 
-// The most recent signature file, or nothing.
-fs::file_time_type newest(bool &found)
+// NEXORA Antivirus does the work: one engine, whichever window asked for it.
+[[noreturn]] void antivirus(std::vector<std::string> words)
 {
-    fs::file_time_type result {};
-    std::error_code problem;
-    found = false;
-    for (const auto &item : fs::directory_iterator(signatures, problem)) {
-        const std::string kind = item.path().extension().string();
-        if (kind != ".cvd" && kind != ".cld" && kind != ".ndb") continue;
-        result = found ? std::max(result, item.last_write_time()) : item.last_write_time();
-        found = true;
-    }
-    return result;
-}
-
-int scan(const std::vector<std::string> &targets)
-{
-    std::vector<std::string> command = {"clamscan", "--recursive", "--infected", "--no-summary"};
-    for (const auto &target : targets) {
-        std::error_code problem;
-        const fs::path path = fs::absolute(target, problem);
-        if (problem || !fs::exists(path, problem)) throw Error("Introuvable : " + target);
-        command.push_back(path.string());
-    }
-    if (access("/usr/bin/clamscan", X_OK) != 0) throw Error("L'antivirus n'est pas installé : sudo nexora-security antivirus install", 3);
-    bool found = false;
-    const auto age = std::chrono::duration_cast<std::chrono::hours>(fs::file_time_type::clock::now() - newest(found)).count() / 24;
-    if (!found) throw Error("Les signatures de virus manquent : sudo nexora-security antivirus update", 3);
-    // The signatures take more than 1 GB once loaded. Better to say no than to
-    // freeze a small PC.
-    long free = 0;
-    for (const auto &line : lines(read("/proc/meminfo")))
-        if (line.rfind("MemAvailable:", 0) == 0) number(split(line, ' ').at(1), 0, 1L << 40, free);
-    if (free < 1300000) throw Error("Pas assez de mémoire libre : l'analyse demande environ 1,3 Go. Ferme des programmes, puis réessaie.");
-
-    const auto result = run(command);
-    std::vector<std::string> suspects;
-    for (const auto &line : lines(result.out))
-        if (line.size() > 6 && line.compare(line.size() - 6, 6, " FOUND") == 0) suspects.push_back(line.substr(0, line.size() - 6));
-    if (result.code != 0 && result.code != 1 && suspects.empty()) {
-        std::cerr << result.err;
-        throw Error("L'analyse n'a pas pu aller au bout. Le résultat n'est pas fiable.");
-    }
-    if (!suspects.empty()) {
-        show("Fichiers suspects", suspects);
-        std::cout << "Rien n'a été supprimé. N'ouvre pas ces fichiers. Un antivirus peut aussi se tromper : si le fichier vient d'une source sûre, vérifie avant de l'effacer.\n";
-    } else std::cout << "Aucun virus connu trouvé. Un virus récent ou caché peut échapper à l'analyse.\n";
-    if (result.code == 2) std::cout << "\nAttention : certains fichiers n'ont pas pu être lus, donc pas analysés.\n";
-    if (age > 7) std::cout << "\nAttention : les signatures ont " << age << " jours. Mets-les à jour : sudo nexora-security antivirus update\n";
-    return suspects.empty() ? 0 : 6;
-}
-
-int antivirus(const std::string &action)
-{
-    if (action == "install" && access("/usr/bin/clamscan", X_OK) != 0
-        && !run({"pacman", "-S", "--needed", "--noconfirm", "clamav"}).ok())
-        throw Error("ClamAV n'a pas pu être installé. Mets d'abord le système à jour (nexora-update), puis réessaie.");
-    if (access("/usr/bin/freshclam", X_OK) != 0) throw Error("L'antivirus n'est pas installé : sudo nexora-security antivirus install", 3);
-    if (!run({"freshclam", "--quiet"}).ok()) throw Error("Les signatures n'ont pas pu être téléchargées. Es-tu connecté à Internet ? Le site limite aussi le nombre d'essais par jour.");
-    std::cout << "L'antivirus est prêt et ses signatures sont à jour. Il n'analyse que ce que tu lui demandes.\n";
-    return 0;
+    words.insert(words.begin(), "/usr/bin/nexora-antivirus");
+    std::vector<char *> command;
+    for (auto &word : words) command.push_back(word.data());
+    command.push_back(nullptr);
+    execv(command[0], command.data());
+    throw Error("NEXORA Antivirus n'a pas pu être lancé.");
 }
 
 // Hands over to the NEXORA tools, which already check what they are given.
@@ -398,8 +344,8 @@ int main_command(int argc, char **argv)
     if (command == "status" && arguments.size() == 1 && first == "--machine") return show_status(true);
     if (command == "updates" && arguments.empty()) return show_updates();
     if (command == "integrity" && arguments.empty()) return need_root(argv), show_integrity();
-    if (command == "scan" && !arguments.empty()) return scan(arguments);
-    if (command == "antivirus" && arguments.size() == 1 && (first == "install" || first == "update")) return need_root(argv), antivirus(first);
+    if (command == "scan" && !arguments.empty()) return arguments.insert(arguments.begin(), command), antivirus(arguments), 1;
+    if (command == "antivirus" && arguments.size() == 1 && (first == "install" || first == "update")) return need_root(argv), antivirus({first}), 1;
     if (command == "firewall" && ((arguments.size() == 1 && (first == "on" || first == "off")) || (arguments.size() == 2 && (first == "allow" || first == "deny"))))
         return need_root(argv), delegate("nexora-firewall", arguments);
     if (command == "apparmor" && arguments.size() == 1 && (first == "on" || first == "off")) return need_root(argv), delegate("nexora-apparmor", arguments);

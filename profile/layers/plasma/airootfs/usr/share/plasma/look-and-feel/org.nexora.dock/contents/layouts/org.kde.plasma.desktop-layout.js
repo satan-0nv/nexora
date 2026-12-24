@@ -3,15 +3,18 @@
 //   bottom  floating dock, sized to its content and centered
 // Chosen in System Settings > Global Theme, with "Desktop layout" ticked.
 
-// The charge is written on the battery icon. The tray fills itself later and
-// keeps an icon that is already there. Never worth losing the taskbar for it.
-function showBatteryCharge(widget) {
+// The tray keeps its applets in its own settings, and the battery hides its
+// percentage until it is told otherwise.
+function showBatteryCharge(tray) {
     try {
-        var tray = desktopById(widget.readConfig("SystrayContainmentId"));
-        var found = tray.widgets("org.kde.plasma.battery");
-        var battery = found.length ? found[0] : tray.addWidget("org.kde.plasma.battery");
-        battery.currentConfigGroup = ["General"];
-        battery.writeConfig("showPercentage", true);
+        tray.currentConfigGroup = ["Applets"];
+        var ids = tray.configGroups;
+        for (var i = 0; i < ids.length; i++) {
+            tray.currentConfigGroup = ["Applets", String(ids[i])];
+            if (String(tray.readConfig("plugin")) !== "org.kde.plasma.battery") continue;
+            tray.currentConfigGroup = ["Applets", String(ids[i]), "Configuration", "General"];
+            tray.writeConfig("showPercentage", true);
+        }
     } catch (error) {
         print("NEXORA: no battery percentage: " + error);
     }

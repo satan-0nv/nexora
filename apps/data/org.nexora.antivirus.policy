@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>NEXORA Linux</vendor>
+  <!-- Only what changes the system. A scan and the quarantine run as the person,
+       with no more rights than the person has. -->
+  <action id="org.nexora.antivirus.install">
+    <description>Install the antivirus</description>
+    <description xml:lang="fr">Installer l'antivirus</description>
+    <message>Authentication is required: install the antivirus</message>
+    <message xml:lang="fr">Il faut s'identifier pour installer l'antivirus</message>
+    <icon_name>org.nexora.antivirus</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-antivirus</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install</annotate>
+  </action>
+  <action id="org.nexora.antivirus.update">
+    <description>Update the virus signatures</description>
+    <description xml:lang="fr">Mettre à jour les signatures de virus</description>
+    <message>Authentication is required: update the virus signatures</message>
+    <message xml:lang="fr">Il faut s'identifier pour mettre à jour les signatures de virus</message>
+    <icon_name>org.nexora.antivirus</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-antivirus</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">update</annotate>
+  </action>
+  <action id="org.nexora.antivirus.daily">
+    <description>Change the daily update of the signatures</description>
+    <description xml:lang="fr">Changer la mise à jour des signatures de chaque jour</description>
+    <message>Authentication is required: change the daily update of the signatures</message>
+    <message xml:lang="fr">Il faut s'identifier pour changer la mise à jour des signatures</message>
+    <icon_name>org.nexora.antivirus</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-antivirus</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">daily</annotate>
+  </action>
+</policyconfig>

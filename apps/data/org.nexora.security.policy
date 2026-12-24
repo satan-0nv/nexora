@@ -46,20 +46,6 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-security</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">apparmor</annotate>
   </action>
-  <action id="org.nexora.security.antivirus">
-    <description>Install or update the antivirus</description>
-    <description xml:lang="fr">Installer ou mettre à jour l'antivirus</description>
-    <message>Authentication is required: install or update the antivirus</message>
-    <message xml:lang="fr">Il faut s'identifier pour installer ou mettre à jour l'antivirus</message>
-    <icon_name>org.nexora.security</icon_name>
-    <defaults>
-      <allow_any>auth_admin</allow_any>
-      <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
-    </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-security</annotate>
-    <annotate key="org.freedesktop.policykit.exec.argv1">antivirus</annotate>
-  </action>
   <action id="org.nexora.security.integrity">
     <description>Check the system files</description>
     <description xml:lang="fr">Vérifier les fichiers du système</description>
