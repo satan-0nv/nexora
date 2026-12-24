@@ -78,7 +78,9 @@ done < <(nexora_edition_required_packages "$EDITION")
 grep -Fxq wpa_supplicant "$profile/packages.x86_64"
 
 data="$profile/airootfs/usr/share/nexora"
-[[ "$(ls "$data/packages" | wc -l)" -eq 3 && -f "$data/packages/nexora-desktop-$EDITION-2.0.0-1-any.pkg.tar.zst" ]]
+# Lite does without the larger window of the antivirus.
+expected=4; [[ "$EDITION" != lite ]] || expected=3
+[[ "$(ls "$data/packages" | wc -l)" -eq "$expected" && -f "$data/packages/nexora-desktop-$EDITION-2.0.0-1-any.pkg.tar.zst" ]]
 grep -Fxq firefox "$data/lists/$EDITION.list"
 ! grep -Fxq archinstall "$data/lists/$EDITION.list"
 [[ -f "$profile/airootfs/usr/bin/nexora" ]]
