@@ -1,0 +1,14 @@
+# Same plugin as in /usr/share, inside the panel instead of in a program of its own:
+# less memory. The link in /usr/local/lib leads to the real plugin.
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Encoding=UTF-8
+Name=Docklike Taskbar
+Comment=A modern, minimalist taskbar for Xfce
+Icon=preferences-system
+X-XFCE-Module=docklike
+X-XFCE-Internal=TRUE
+X-XFCE-Unique=false
+X-XFCE-API=2.0
+Name[fr]=Barre des tâches Docklike
+Comment[fr]=Une barre des tâches moderne et minimaliste pour Xfce

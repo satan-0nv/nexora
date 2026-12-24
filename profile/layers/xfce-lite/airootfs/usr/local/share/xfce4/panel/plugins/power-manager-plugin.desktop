@@ -1,0 +1,13 @@
+# Same plugin as in /usr/share, inside the panel instead of in a program of its own:
+# less memory. The link in /usr/local/lib leads to the real plugin.
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Name=Power Manager Plugin
+Comment=Display the battery levels of your devices and control the brightness of your display
+Icon=org.xfce.powermanager
+X-XFCE-Module=xfce4powermanager
+X-XFCE-Unique=TRUE
+X-XFCE-Internal=TRUE
+X-XFCE-API=2.0
+Name[fr]=Greffon du gestionnaire d’alimentation
+Comment[fr]=Afficher les niveaux de batterie de vos périphériques et contrôler la luminosité de votre écran.

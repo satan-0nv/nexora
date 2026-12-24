@@ -42,6 +42,13 @@ check 'the wallpaper is applied' 'as_user xfconf-query -c xfce4-desktop -lv | gr
 check 'the folders are green' '[[ "$(as_user xfconf-query -c xsettings -p /Net/IconThemeName)" == NEXORA-Dark ]]'
 check 'the theme is applied' '[[ "$(as_user xfconf-query -c xsettings -p /Net/ThemeName)" == Orchis-Dark ]]'
 check 'the dock is running' 'pgrep -u tester -f docklike >/dev/null || grep -q docklike /proc/"$(pgrep -u tester -x xfce4-panel | head -n1)"/maps'
+if [[ "$edition" == lite ]]; then
+    check 'the plugins are inside the taskbar, except the tray' '[[ "$(pgrep -u tester -fc panel/wrapper)" == 1 ]]'
+    maps="$(cat /proc/"$(pgrep -u tester -x xfce4-panel | head -n1)"/maps)"
+    for plugin in whiskermenu docklike pulseaudio-plugin notification-plugin xfce4powermanager; do
+        check "taskbar plugin loaded: $plugin" 'grep -q "lib$plugin.so" <<<"$maps"'
+    done
+fi
 used="$(memory)"
 echo "MEMORY $edition: $used MB for the idle desktop (limit $max MB)"
 # Own share of each program, in MB, biggest first.

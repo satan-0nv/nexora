@@ -37,6 +37,14 @@ if wait_for 90 session; then
     sleep 60
     say "desktop $(pgrep -x 'xfce4-panel|plasmashell' | wc -l)"
     say "memory-used $(awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { print int((t - a) / 1024) }' /proc/meminfo) MB, huge pages $(awk '/^AnonHugePages/ { print int($2 / 1024) }' /proc/meminfo) MB"
+    # What runs once everybody is calm: own share of memory in MB, user, program.
+    for dir in /proc/[0-9]*; do
+        mb="$(awk '/^Pss:/ { print int($2 / 1024) }' "$dir/smaps_rollup" 2>/dev/null)"
+        [[ "${mb:-0}" -lt 2 ]] || echo "RUNS $mb $(stat -c %U "$dir") $(tr '\0' ' ' <"$dir/cmdline" 2>/dev/null | cut -c1-90)"
+    done | sort -k2nr
+    systemctl list-units --type=service --state=running --plain --no-legend | awk '{ print "SERVICE", $1 }'
+    systemd-analyze blame --no-pager | head -n 14 | sed 's/^ */BLAME /'
+    grep -E '^(Slab|SUnreclaim|KernelStack|PageTables|Percpu|Shmem|AnonPages|Mapped|VmallocUsed):' /proc/meminfo | sed 's/^/MEMINFO /'
     say "failed-user $(systemctl --user -M sam@ --failed --plain --no-legend 2>/dev/null | awk '{ print $1 }' | tr '\n' ' ')"
 else
     say "desktop 0"

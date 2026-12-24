@@ -1,0 +1,14 @@
+# Same plugin as in /usr/share, inside the panel instead of in a program of its own:
+# less memory. The link in /usr/local/lib leads to the real plugin.
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Encoding=UTF-8
+Name=Notification Plugin
+Comment=Notification plugin for the Xfce panel
+Icon=org.xfce.notification
+X-XFCE-Module=notification-plugin
+X-XFCE-Internal=TRUE
+X-XFCE-Unique=false
+X-XFCE-API=2.0
+Name[fr]=Greffon de notification
+Comment[fr]=Greffon de notification pour le tableau de bord Xfce
