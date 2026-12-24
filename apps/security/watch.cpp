@@ -6,7 +6,10 @@
 #include <deque>
 #include <gio/gio.h>
 #include <iostream>
+#include <map>
+#include <memory>
 #include <set>
+#include <string>
 #include <sys/prctl.h>
 #include <utility>
 
@@ -20,7 +23,8 @@ struct Watch {
     GSubprocess *journal = nullptr;
     GDataInputStream *input = nullptr;
     Watcher watcher;
-    std::set<guint32> shown, usb;
+    std::set<guint32> shown;
+    std::map<guint32, std::string> about;
     std::deque<gint64> recent;
 };
 
@@ -44,11 +48,11 @@ void notify(const Alert &alert)
     g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
     g_variant_builder_add(&hints, "{sv}", "urgency", g_variant_new_byte(alert.level == Level::critical ? 2 : 1));
     g_variant_builder_add(&hints, "{sv}", "desktop-entry", g_variant_new_string("org.nexora.security"));
-    const bool usb = alert.id == "usb";
     g_dbus_connection_call(state.bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
         g_variant_new("(susssasa{sv}i)", "NEXORA Security", 0u, "org.nexora.security", alert.title.c_str(), body, &actions, &hints, -1),
         G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, nullptr,
-        +[](GObject *source, GAsyncResult *result, gpointer about_usb) {
+        +[](GObject *source, GAsyncResult *result, gpointer data) {
+            const std::unique_ptr<std::string> what(static_cast<std::string *>(data));
             GError *error = nullptr;
             GVariant *answer = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), result, &error);
             if (!answer) {
@@ -60,8 +64,8 @@ void notify(const Alert &alert)
             g_variant_get(answer, "(u)", &id);
             g_variant_unref(answer);
             state.shown.insert(id);
-            if (about_usb) state.usb.insert(id);
-        }, usb ? GINT_TO_POINTER(1) : nullptr);
+            state.about[id] = *what;
+        }, new std::string(alert.id));
     g_free(body);
 }
 
@@ -71,7 +75,8 @@ void clicked(GDBusConnection *, const char *, const char *, const char *, const 
     guint32 id = 0;
     g_variant_get(values, "(u&s)", &id, nullptr);
     if (!state.shown.count(id)) return;
-    GSubprocess *window = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, nullptr, "/usr/bin/nexora-security-center", state.usb.count(id) ? "--usb" : nullptr, nullptr);
+    const std::string what = state.about[id];
+    GSubprocess *window = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, nullptr, what == "vpn" ? "/usr/bin/nexora-vpn-center" : "/usr/bin/nexora-security-center", what == "usb" ? "--usb" : nullptr, nullptr);
     if (window) g_object_unref(window);
 }
 
@@ -81,7 +86,7 @@ void closed(GDBusConnection *, const char *, const char *, const char *, const c
     guint32 id = 0;
     g_variant_get(values, "(uu)", &id, nullptr);
     state.shown.erase(id);
-    state.usb.erase(id);
+    state.about.erase(id);
 }
 
 void begin();
@@ -104,6 +109,18 @@ void next_line()
             // Restarting the firewall stops it for an instant.
             g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, 3, +[](gpointer data) -> gboolean {
                 if (!run({"systemctl", "is-active", "--quiet", "nexora-firewall.service"}).ok()) notify(*static_cast<Alert *>(data));
+                return G_SOURCE_REMOVE;
+            }, new Alert(*alert), +[](gpointer data) { delete static_cast<Alert *>(data); });
+        } else if (alert && alert->id == "vpn") {
+            // Changing from one Wi-Fi to another stops it for a few seconds. After
+            // that, what matters is where the traffic goes now.
+            g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, 8, +[](gpointer data) -> gboolean {
+                Alert now = *static_cast<Alert *>(data);
+                const auto result = run({"/usr/bin/nexora-vpn", "check"});
+                if (result.code == 6) now.text += " Internet passe maintenant sans protection.";
+                else if (result.out.find("bloqué") != std::string::npos) now.text += " Internet reste bloqué jusqu'à son retour.";
+                else return G_SOURCE_REMOVE;
+                notify(now);
                 return G_SOURCE_REMOVE;
             }, new Alert(*alert), +[](gpointer data) { delete static_cast<Alert *>(data); });
         } else if (alert) notify(*alert);

@@ -64,9 +64,11 @@ std::string when(long long time)
     return result;
 }
 
-// For the screen: a file name may hide orders for the terminal.
+// For the screen: a file name may hide orders for the terminal. A script gets the
+// real name, whatever its encoding.
 std::string shown(const std::string &path)
 {
+    if (!isatty(STDOUT_FILENO)) return path;
     char *valid = g_filename_display_name(path.c_str());
     std::string result = valid;
     g_free(valid);
@@ -135,7 +137,7 @@ int look(std::vector<std::string> arguments)
         return report.found.empty() ? 0 : suspicious;
     }
     if (!report.found.empty()) {
-        std::cout << "Fichiers suspects :\n";
+        std::cout << "Fichiers suspects (" << report.found.size() << ") :\n";
         for (const auto &item : report.found) std::cout << "  " << shown(item.path) << ": " << item.name << '\n';
         std::cout << "Rien n'a été supprimé. N'ouvre pas ces fichiers. Pour en mettre un de côté : nexora-antivirus keep FICHIER\n"
                      "Un antivirus peut aussi se tromper : si le fichier vient d'une source sûre, vérifie avant de l'effacer.\n";

@@ -1,5 +1,6 @@
 #include "common/text.hpp"
 #include "vpn/killswitch.hpp"
+#include "vpn/manager.hpp"
 #include "vpn/profile.hpp"
 #include "vpn/store.hpp"
 
@@ -79,6 +80,9 @@ int main()
     check("lock: servers by address", rules.find("ip daddr 192.0.2.7 udp dport 51820 accept") != std::string::npos && rules.find("ip6 daddr 2001:db8::1 tcp dport 443 accept") != std::string::npos && rules.find("example") == std::string::npos);
     check("lock: no local DNS", open_rules.find("dport { 53, 853 } reject") < open_rules.find("192.168.0.0"));
     check("lock: a name opens nothing", lock_rules({{"vpn.example.org", 1, "udp", ""}}, false).find("dport 1 ") == std::string::npos);
+    check("speed: the average of ping", read_ping("3 packets transmitted, 3 received\nrtt min/avg/max/mdev = 11.241/12.503/14.007/0.921 ms\n") == 12.503);
+    check("speed: no answer", read_ping("3 packets transmitted, 0 received, 100% packet loss, time 408ms\n") == -1 && read_ping("") == -1 && read_ping("rtt min/avg/max/mdev = x") == -1);
+    check("duration: easy to read", duration(20) == "moins d'une minute" && duration(300) == "5 min" && duration(3900) == "1 h 5 min" && duration(90000) == "1 jour 1 h");
     std::cout << failed << " failed\n";
     return failed != 0;
 }

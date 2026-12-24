@@ -56,6 +56,17 @@ std::optional<Alert> Watcher::see(const std::string &line)
     if (sender == "nexora-firewall" && message == "firewall-off")
         return alert("firewall", Level::critical, "Pare-feu éteint", "Les autres appareils du réseau peuvent joindre ce PC. Si ce n'est pas toi, rallume-le dans NEXORA Security.");
 
+    // Somebody pressed "disconnect" just before: nothing to say.
+    if (sender == "nexora-vpn" && message == "vpn-asked") {
+        last_["vpn asked"] = now;
+        return {};
+    }
+    if (sender == "nexora-vpn" && starts(message, "vpn-down: ")) {
+        const auto asked = last_.find("vpn asked");
+        if (asked != last_.end() && now - asked->second <= 20) return {};
+        return alert("vpn", Level::attention, "Le VPN s'est coupé", "« " + harmless(message.substr(10), 64) + " » n'est plus connecté.");
+    }
+
     if (has(message, "apparmor=\"DENIED\"")) {
         // A program that is refused once usually tries again a hundred times.
         const std::string profile = harmless(between(message, "profile=\"", "\""), 80), file = harmless(between(message, " name=\"", "\""), 80);
@@ -106,7 +117,7 @@ std::string alerts_to_text(const std::vector<Alert> &alerts)
 std::vector<std::string> journal_command()
 {
     return {"journalctl", "--quiet", "--no-pager", "--output=short-unix",
-            "--grep=pam_unix\\(.*authentication failure|account temporarily locked|apparmor=\"DENIED\"|^usb-(blocked|failed): |^firewall-off$|^new user: name=|to group '?wheel",
+            "--grep=pam_unix\\(.*authentication failure|account temporarily locked|apparmor=\"DENIED\"|^usb-(blocked|failed): |^firewall-off$|^vpn-(asked$|down: )|^new user: name=|to group '?wheel",
             "SYSLOG_FACILITY=4", "SYSLOG_FACILITY=10", "+", "_TRANSPORT=kernel", "+", "_TRANSPORT=audit"};
 }
 

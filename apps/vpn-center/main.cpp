@@ -25,11 +25,13 @@ const char *const style =
 // ourselves, so that we do not take it for a click.
 struct App {
     GtkWidget *window = nullptr, *card = nullptr, *title = nullptr, *detail = nullptr, *traffic = nullptr, *connect = nullptr;
-    GtkWidget *list = nullptr, *lock = nullptr, *lan = nullptr, *spinner = nullptr, *bar = nullptr, *message = nullptr, *settings = nullptr;
+    GtkWidget *fastest = nullptr;
+    GtkWidget *list = nullptr, *lock = nullptr, *lan = nullptr, *trust = nullptr, *trust_help = nullptr, *spinner = nullptr, *bar = nullptr, *message = nullptr, *settings = nullptr;
     std::string selected, active, known;
     bool on = false, busy = false, updating = false, polling = false;
     unsigned long long sent = 0, received = 0;
-    int silent = 0;
+    int silent = 0, count = 0;
+    unsigned round = 0;
 };
 
 App app;
@@ -53,6 +55,7 @@ void set_busy(bool busy)
 {
     app.busy = busy;
     gtk_widget_set_sensitive(app.connect, !busy && (app.on || !app.selected.empty()));
+    gtk_widget_set_sensitive(app.fastest, !busy);
     gtk_widget_set_sensitive(app.list, !busy);
     gtk_widget_set_sensitive(app.settings, !busy);
     busy ? gtk_spinner_start(GTK_SPINNER(app.spinner)) : gtk_spinner_stop(GTK_SPINNER(app.spinner));
@@ -76,6 +79,7 @@ void act(std::vector<std::string> command, bool administrator, const std::string
         if (!handled && administrator && (code == 126 || code == 127) && err.find("nexora") == std::string::npos) say("Action annulée : l'identification n'a pas été faite.", GTK_MESSAGE_WARNING);
         else if (!handled) say(code == 0 ? out : err.empty() ? "L'action a échoué." : err, code == 0 ? GTK_MESSAGE_INFO : GTK_MESSAGE_ERROR);
         app.known.clear();
+        app.round = 0;
         refresh();
     });
 }
@@ -121,6 +125,24 @@ void remove_profile(GtkButton *, gpointer data)
         act({"remove", uuid}, true, "");
 }
 
+void rename_profile(GtkButton *, gpointer data)
+{
+    const Row row = *static_cast<Row *>(data);
+    GtkWidget *dialog = gtk_dialog_new_with_buttons("Nom du VPN", GTK_WINDOW(app.window), GTK_DIALOG_MODAL, "Annuler", GTK_RESPONSE_CANCEL, "Renommer", GTK_RESPONSE_OK, nullptr);
+    GtkWidget *entry = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(entry), row.name.c_str());
+    gtk_entry_set_max_length(GTK_ENTRY(entry), 60);
+    gtk_entry_set_activates_default(GTK_ENTRY(entry), TRUE);
+    gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_OK);
+    g_object_set(entry, "margin", 16, "width-chars", 32, nullptr);
+    gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), entry);
+    gtk_widget_show_all(dialog);
+    std::string name;
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_OK) name = nexora::trim(gtk_entry_get_text(GTK_ENTRY(entry)));
+    gtk_widget_destroy(dialog);
+    if (!name.empty() && name != row.name) act({"rename", row.uuid, name}, true, "");
+}
+
 void fill(const std::string &text)
 {
     // The list is read every two seconds. Rebuilding it each time would make the
@@ -131,6 +153,7 @@ void fill(const std::string &text)
     gtk_container_foreach(GTK_CONTAINER(app.list), [](GtkWidget *child, gpointer) { gtk_widget_destroy(child); }, nullptr);
     GtkListBoxRow *chosen = nullptr;
     bool present = false;
+    app.count = 0;
     for (const auto &line : nexora::lines(text)) {
         std::vector<std::string> parts;
         std::string rest = line;
@@ -150,7 +173,13 @@ void fill(const std::string &text)
         gtk_button_set_relief(GTK_BUTTON(trash), GTK_RELIEF_NONE);
         gtk_widget_set_tooltip_text(trash, "Supprimer ce VPN");
         g_signal_connect_data(trash, "clicked", G_CALLBACK(remove_profile), new Row {parts[0], parts[1], false}, free_row, G_CONNECT_DEFAULT);
+        GtkWidget *pencil = gtk_button_new_from_icon_name("document-edit-symbolic", GTK_ICON_SIZE_BUTTON);
+        gtk_button_set_relief(GTK_BUTTON(pencil), GTK_RELIEF_NONE);
+        gtk_widget_set_tooltip_text(pencil, "Renommer ce VPN");
+        g_signal_connect_data(pencil, "clicked", G_CALLBACK(rename_profile), new Row {parts[0], parts[1], false}, free_row, G_CONNECT_DEFAULT);
+        app.count++;
         gtk_box_pack_end(GTK_BOX(box), trash, FALSE, FALSE, 0);
+        gtk_box_pack_end(GTK_BOX(box), pencil, FALSE, FALSE, 0);
         gtk_box_pack_end(GTK_BOX(box), automatic, FALSE, FALSE, 0);
         gtk_container_add(GTK_CONTAINER(row), box);
         g_object_set_data_full(G_OBJECT(row), "row", new Row {parts[0], parts[1], false}, free_row_data);
@@ -162,6 +191,25 @@ void fill(const std::string &text)
     gtk_widget_show_all(app.list);
     app.updating = false;
     if (chosen) gtk_list_box_select_row(GTK_LIST_BOX(app.list), chosen);
+}
+
+std::string time_since(const std::string &start)
+{
+    const long long begin = g_ascii_strtoll(start.c_str(), nullptr, 10), minutes = begin > 0 ? (g_get_real_time() / G_USEC_PER_SEC - begin) / 60 : 0;
+    if (minutes < 1) return "";
+    return "    depuis " + (minutes < 60 ? std::to_string(minutes) + " min" : std::to_string(minutes / 60) + " h " + std::to_string(minutes % 60) + " min");
+}
+
+void show_network(const std::string &text)
+{
+    auto values = nexora::pairs(text);
+    const std::string name = values["network"];
+    app.updating = true;
+    gtk_switch_set_active(GTK_SWITCH(app.trust), values["trusted"] == "1");
+    gtk_switch_set_state(GTK_SWITCH(app.trust), values["trusted"] == "1");
+    app.updating = false;
+    gtk_widget_set_sensitive(app.trust, !name.empty());
+    gtk_label_set_text(GTK_LABEL(app.trust_help), name.empty() ? "Ce PC n'est relié à aucun réseau." : ("À allumer chez toi : le VPN automatique ne se lance pas sur « " + name + " ».").c_str());
 }
 
 void show(const std::string &text)
@@ -200,7 +248,8 @@ void show(const std::string &text)
     }
     gtk_label_set_text(GTK_LABEL(app.title), title.c_str());
     gtk_label_set_text(GTK_LABEL(app.detail), detail.c_str());
-    gtk_label_set_text(GTK_LABEL(app.traffic), app.on ? ("↓ " + bytes(received) + "    ↑ " + bytes(sent)).c_str() : "");
+    gtk_label_set_text(GTK_LABEL(app.traffic), app.on ? ("↓ " + bytes(received) + "    ↑ " + bytes(sent) + time_since(values["since"])).c_str() : "");
+    gtk_widget_set_visible(app.fastest, !app.on && app.count > 1);
     gtk_button_set_label(GTK_BUTTON(app.connect), app.on ? "Déconnecter" : "Connecter");
     if (!app.busy) {
         gtk_widget_set_sensitive(app.connect, app.on || !app.selected.empty());
@@ -216,6 +265,9 @@ void refresh()
 {
     if (app.polling) return;
     app.polling = true;
+    // The network changes less often than the rest.
+    if (app.round++ % 5 == 0)
+        start({"/usr/bin/nexora-vpn", "trust", "--machine"}, "", [](int code, const std::string &text, const std::string &) { if (code == 0 && !app.busy) show_network(text); });
     start({"/usr/bin/nexora-vpn", "list", "--machine"}, "", [](int code, const std::string &list, const std::string &) {
         if (code == 0 && !app.busy) fill(list);
         start({"/usr/bin/nexora-vpn", "status", "--machine"}, "", [](int status, const std::string &text, const std::string &) {
@@ -262,34 +314,39 @@ bool credentials(std::string &user, std::string &password)
     return good && !user.empty() && !password.empty();
 }
 
-void import_file(const std::string &path)
+void import_files(std::vector<std::string> command)
 {
-    act({"import", path}, true, "", [path](int code, const std::string &, const std::string &) {
+    command.insert(command.begin(), "import");
+    act(command, true, "", [command](int code, const std::string &, const std::string &) {
         // 3 means that this VPN wants a user name: ask for it and try again. The password
         // goes through the input, never on the command line where others could read it.
         if (code != 3) return false;
         std::string user, password;
-        if (credentials(user, password)) act({"import", path, "--user", user}, true, password + "\n");
+        if (!credentials(user, password)) return true;
+        auto again = command;
+        again.insert(again.end(), {"--user", user});
+        act(again, true, password + "\n");
         return true;
     });
 }
 
 void choose_file(GtkButton *, gpointer)
 {
-    GtkWidget *dialog = gtk_file_chooser_dialog_new("Fichier de ton VPN", GTK_WINDOW(app.window), GTK_FILE_CHOOSER_ACTION_OPEN, "Annuler", GTK_RESPONSE_CANCEL, "Ajouter", GTK_RESPONSE_ACCEPT, nullptr);
+    GtkWidget *dialog = gtk_file_chooser_dialog_new("Fichiers de ton VPN", GTK_WINDOW(app.window), GTK_FILE_CHOOSER_ACTION_OPEN, "Annuler", GTK_RESPONSE_CANCEL, "Ajouter", GTK_RESPONSE_ACCEPT, nullptr);
     GtkFileFilter *filter = gtk_file_filter_new();
     gtk_file_filter_set_name(filter, "WireGuard (.conf) et OpenVPN (.ovpn)");
     gtk_file_filter_add_pattern(filter, "*.conf");
     gtk_file_filter_add_pattern(filter, "*.ovpn");
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
-    std::string path;
+    gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(dialog), TRUE);
+    std::vector<std::string> paths;
     if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-        char *name = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
-        if (name) path = name;
-        g_free(name);
+        GSList *names = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(dialog));
+        for (GSList *name = names; name; name = name->next) paths.push_back(static_cast<char *>(name->data));
+        g_slist_free_full(names, g_free);
     }
     gtk_widget_destroy(dialog);
-    if (!path.empty()) import_file(path);
+    if (!paths.empty()) import_files(paths);
 }
 
 gboolean change_lock(GtkSwitch *, gboolean wanted, gpointer)
@@ -312,6 +369,13 @@ gboolean change_lan(GtkSwitch *, gboolean wanted, gpointer)
     return TRUE;
 }
 
+gboolean change_trust(GtkSwitch *, gboolean wanted, gpointer)
+{
+    if (app.updating) return FALSE;
+    act({"trust", wanted ? "on" : "off"}, true, "");
+    return TRUE;
+}
+
 void look_for_leaks(GtkButton *, gpointer)
 {
     act({"check"}, false, "", [](int code, const std::string &out, const std::string &err) {
@@ -328,9 +392,10 @@ void look_for_address(GtkButton *, gpointer)
     });
 }
 
-GtkWidget *option(const char *title, const char *detail, GtkWidget *control)
+GtkWidget *option(const char *title, const char *detail, GtkWidget *control, GtkWidget **help = nullptr)
 {
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *names = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2), *small = label(detail, "dim-label");
+    if (help) *help = small;
     gtk_label_set_line_wrap(GTK_LABEL(small), TRUE);
     gtk_label_set_ellipsize(GTK_LABEL(small), PANGO_ELLIPSIZE_NONE);
     gtk_box_pack_start(GTK_BOX(names), label(title, nullptr), FALSE, FALSE, 0);
@@ -389,7 +454,14 @@ void activate(GtkApplication *application, gpointer)
     gtk_widget_set_halign(app.connect, GTK_ALIGN_START);
     gtk_style_context_add_class(gtk_widget_get_style_context(app.connect), "nx-connect");
     g_signal_connect(app.connect, "clicked", G_CALLBACK(press_connect), nullptr);
-    for (GtkWidget *widget : {app.title, app.detail, app.traffic, app.connect}) gtk_box_pack_start(GTK_BOX(app.card), widget, FALSE, FALSE, 0);
+    app.fastest = gtk_button_new_with_label("Le plus rapide");
+    gtk_style_context_add_class(gtk_widget_get_style_context(app.fastest), "nx-connect");
+    gtk_widget_set_tooltip_text(app.fastest, "Mesure tous tes serveurs, puis connecte le plus proche");
+    g_signal_connect(app.fastest, "clicked", G_CALLBACK(+[](GtkButton *, gpointer) { act({"up", "--fastest"}, false, ""); }), nullptr);
+    GtkWidget *buttons = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_box_pack_start(GTK_BOX(buttons), app.connect, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(buttons), app.fastest, FALSE, FALSE, 0);
+    for (GtkWidget *widget : {app.title, app.detail, app.traffic, buttons}) gtk_box_pack_start(GTK_BOX(app.card), widget, FALSE, FALSE, 0);
 
     app.list = gtk_list_box_new();
     gtk_style_context_add_class(gtk_widget_get_style_context(app.list), "nx-list");
@@ -405,8 +477,11 @@ void activate(GtkApplication *application, gpointer)
     app.lan = gtk_switch_new();
     g_signal_connect(app.lock, "state-set", G_CALLBACK(change_lock), nullptr);
     g_signal_connect(app.lan, "state-set", G_CALLBACK(change_lan), nullptr);
+    app.trust = gtk_switch_new();
+    g_signal_connect(app.trust, "state-set", G_CALLBACK(change_trust), nullptr);
     gtk_box_pack_start(GTK_BOX(app.settings), option("Bloquer Internet sans VPN", "Si le VPN tombe, rien ne sort vers Internet, même après un redémarrage.", app.lock), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(app.settings), option("Garder le réseau local", "Imprimante, box et autres appareils de la maison restent accessibles.", app.lan), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(app.settings), option("Réseau de confiance", "", app.trust, &app.trust_help), FALSE, FALSE, 0);
     GtkWidget *tools = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8), *leaks = gtk_button_new_with_label("Chercher les fuites"), *address = gtk_button_new_with_label("Voir mon adresse publique");
     gtk_widget_set_tooltip_text(address, "Demande ton adresse au site icanhazip.com");
     g_signal_connect(leaks, "clicked", G_CALLBACK(look_for_leaks), nullptr);
@@ -425,6 +500,7 @@ void activate(GtkApplication *application, gpointer)
     gtk_container_add(GTK_CONTAINER(app.window), scroll);
     gtk_widget_show_all(app.window);
     gtk_widget_hide(app.bar);
+    gtk_widget_hide(app.fastest);
     gtk_widget_set_sensitive(app.connect, FALSE);
     refresh();
     g_timeout_add_seconds(2, [](gpointer) -> gboolean {

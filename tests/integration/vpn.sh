@@ -174,6 +174,54 @@ cp "$(basename "$card")" "$card"; nexora-vpn protect apply
 check 'turn the lock off' 'nexora-vpn down; nexora-vpn protect off && ! nft list table inet nexora_vpn && site $four && site "$six" && ! systemctl is-enabled nexora-vpn-lock.service'
 check 'the server keeps its name in the profile' 'grep -q "endpoint=vpn.test:51820" /etc/NetworkManager/system-connections/nexora-vpn-* && ! grep "endpoint=203" /etc/NetworkManager/system-connections/nexora-vpn-*'
 nexora-vpn auto maison off >/dev/null
+
+# --- Several VPNs
+config vpn.test:51820 "" "" >un.conf; config 203.0.113.9:51820 "" "" >deux.conf; echo 'nothing useful' >abime.conf
+check 'several files at once: the good ones are added, the bad one is named' '! nexora-vpn import un.conf deux.conf abime.conf 2>several.log; cat several.log; grep "2 VPN ajoutés" several.log && grep "abime.conf :" several.log && [[ "$(nexora-vpn list | grep -cE " (un|deux) ")" == 2 ]]'
+check 'rename' 'nexora-vpn rename deux "Autre pays" && nexora-vpn list | grep "Autre pays  (WireGuard" && nmcli -g connection.id connection show | grep -x "Autre pays" && ! nexora-vpn rename "Autre pays" un'
+check 'speed: a server that is there, one that is not' 'nexora-vpn speed | tee /dev/stderr >speed.log; grep -E "^un : [0-9]+ ms" speed.log && grep "^Autre pays : ne répond pas" speed.log'
+check 'the fastest server is used, not the dead one' 'nexora-vpn up --fastest | tee /dev/stderr | grep -E "(un|maison) », à [0-9]+ ms" && is state=on && ! nexora-vpn speed && nexora-vpn down'
+nexora-vpn remove un >/dev/null; nexora-vpn remove "Autre pays" >/dev/null
+
+# --- Trusted networks. NetworkManager calls our script; nobody does in a container.
+changed() { bash /usr/lib/NetworkManager/dispatcher.d/90-nexora-vpn lan0 up; }
+starts_alone() { [[ "$(nmcli -g connection.autoconnect connection show maison)" == "$1" ]]; }
+nexora-vpn auto maison on >/dev/null
+check 'without a trusted network, NetworkManager starts the VPN alone' 'starts_alone yes'
+nexora-vpn up maison >/dev/null
+check 'trusted network: the automatic VPN stops' 'nexora-vpn trust on && is state=off && starts_alone no && site $four'
+check 'trusted network: it stays off' 'changed; sleep 2; is state=off && nexora-vpn trust --machine | grep trusted=1'
+nmcli --wait 20 connection up ailleurs >/dev/null
+check 'another network: the VPN starts' 'changed; until_true 30 "is state=on && site $four 2" && nexora-vpn trust --machine | grep trusted=0'
+nmcli --wait 20 connection up box >/dev/null
+check 'back on the trusted network: the VPN stops' 'changed; until_true 15 "is state=off" && site $four'
+nexora-vpn up maison >/dev/null; nexora-vpn protect on >/dev/null; nexora-vpn down >/dev/null
+check 'the lock wins over a trusted network' 'changed; until_true 30 "is state=on" && ! nexora-vpn speed'
+nexora-vpn protect off >/dev/null
+check 'forget the network: back to normal' 'nexora-vpn trust off && starts_alone yes && nexora-vpn trust | grep "pas dans la liste"'
+# A Wi-Fi without a password, as NetworkManager would describe it.
+mkdir -p fake; cat >fake/nmcli <<'FAKE'
+#!/bin/bash
+case "$*" in
+    *"UUID,TYPE connection show --active") echo "11111111-2222-4333-8444-555555555555:802-11-wireless" ;;
+    *"connection.id connection show uuid 1111"*) echo "Gare" ;;
+    *"key-mgmt connection show uuid 1111"*) cat "$FAKE_KEY" ;;
+    *) exec /usr/bin/nmcli "$@" ;;
+esac
+FAKE
+chmod +x fake/nmcli; : >open; echo wpa-psk >closed
+check 'a Wi-Fi without a password is never trusted' '! PATH="$PWD/fake:$PATH" FAKE_KEY=open nexora-vpn trust on 2>wifi.log; cat wifi.log; grep "Gare » est un Wi-Fi sans mot de passe" wifi.log && [[ ! -s /var/lib/nexora-vpn/trusted ]]'
+check 'a Wi-Fi with a password can be' 'PATH="$PWD/fake:$PATH" FAKE_KEY=closed nexora-vpn trust on | grep "Gare : de confiance" && nexora-vpn trust remove Gare && [[ ! -s /var/lib/nexora-vpn/trusted ]]'
+nexora-vpn auto maison off >/dev/null; nexora-vpn down >/dev/null
+
+# --- What NetworkManager reports
+uuid="$(nexora-vpn list --machine | awk -F'\t' '$2 == "maison" { print $1 }')"
+says() { CONNECTION_UUID="$uuid" bash /usr/lib/NetworkManager/dispatcher.d/90-nexora-vpn "$@"; }
+nexora-vpn up maison >/dev/null
+check 'the time of the connection is known' 'says nxv0 up && sleep 1 && is "since=$(cat /run/nexora-vpn/$uuid)" && nexora-vpn status | grep "Depuis : moins d.une minute"'
+check 'a connection that is not ours is left alone' '! CONNECTION_UUID=22222222-2222-4333-8444-555555555555 bash /usr/lib/NetworkManager/dispatcher.d/90-nexora-vpn nxv0 up || (( $(ls /run/nexora-vpn | wc -l) == 1 ))'
+check 'the end too' 'nexora-vpn down && says nxv0 down && [[ ! -e /run/nexora-vpn/$uuid ]] && is state=off'
+check 'only root can report' '! CONNECTION_UUID="$uuid" runuser -u builder -- nexora-vpn event up'
 }
 
 test_openvpn() {

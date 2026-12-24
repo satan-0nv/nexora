@@ -25,7 +25,7 @@ av() { sam nexora-antivirus "$@"; }
 home=/home/sam; down=$home/Downloads; safe=$home/.local/share/nexora/quarantine
 sam mkdir -p "$down" $home/.config/autostart
 
-check 'the menu entry, the policy and the guard are valid' 'desktop-file-validate /usr/share/applications/org.nexora.antivirus.desktop /etc/xdg/autostart/org.nexora.antivirus.guard.desktop && xmllint --nonet --noout --nodtdvalid /usr/share/polkit-1/actions/org.nexora.antivirus.policy'
+check 'the menu entry, the policy and the guard are valid' 'desktop-file-validate /usr/share/applications/org.nexora.antivirus.desktop /etc/xdg/autostart/org.nexora.antivirus.guard.desktop && xmllint --nonet --noout /usr/share/polkit-1/actions/org.nexora.antivirus.policy'
 check 'the right click of the file managers is valid' 'grep -q "^Exec=nexora-antivirus-center %F" /usr/share/kio/servicemenus/org.nexora.antivirus.desktop && xmllint --noout "$src/profile/layers/xfce/airootfs/etc/skel/.config/Thunar/uca.xml"'
 check 'bad commands are refused' '! av nothing && ! av scan && ! av scan --nothing && ! av keep && ! av guard maybe && ! av daily && ! av restore'
 check 'without signatures, no false good news' 'av scan quick; [[ $? == 3 ]] && av status | grep "signatures manquent"'
@@ -57,7 +57,7 @@ check 'quick scan: finds both files and the strange start' 'av scan quick >quick
 check 'quick scan: nothing is moved' '(( $(find "$down" -type f | wc -l) == 3 )) && [[ ! -e $safe ]]'
 check 'progress: goes up to the end' 'av scan --machine "$down" >machine.txt; cat machine.txt; [[ "$(grep ^progress machine.txt | tail -n1)" == "$(printf "progress\t3\t3")" ]] && (( $(grep -c ^found machine.txt) == 2 )) && grep "^end" machine.txt'
 chmod 000 "$down/fine.txt"
-check 'a file that cannot be read is never called clean' 'av scan "$down/fine.txt" >closed.txt 2>&1; code=$?; cat closed.txt; [[ $code == 1 ]] && grep "pas analysés" closed.txt && av scan "$down" | grep "1 fichier ou dossier n.a pas pu être lu"'
+check 'a file that cannot be read is never called clean' 'av scan "$down/fine.txt" >closed.txt 2>&1; code=$?; cat closed.txt; [[ $code == 1 ]] && grep "pas analysés" closed.txt && { av scan "$down" || true; } | grep "1 fichier ou dossier n.a pas pu être lu"'
 chmod 644 "$down/fine.txt"
 
 check 'quarantine: the file leaves, and only sam can see it' 'av keep "$down/facture: mars; é.bin" && [[ ! -e "$down/facture: mars; é.bin" && "$(stat -c %a "$safe")" == 700 ]] && ! runuser -u other -- ls "$safe" && [[ "$(stat -c %a "$safe"/*.kept)" == 400 ]]'
@@ -110,9 +110,11 @@ pkill -u sam -f nexora-antivirus-center; sleep 1
 sam nexora-antivirus-center "$down" >>gui.log 2>&1 & gui=$!
 sleep 1.2; import -window root "$shots/antivirus-scanning.png"
 sleep 7; import -window root "$shots/antivirus-found.png"
-window="$(xdotool search --onlyvisible --class nexora-antivirus-center | tail -n1)"
-eval "$(xdotool getwindowgeometry --shell "$window" | grep -E '^(X|Y|WIDTH|HEIGHT)=')"
-echo "      window at $X,$Y, $WIDTH x $HEIGHT"
+# Without a window manager, the window is always in the corner.
+xdotool mousemove 494 541 click 1; sleep 4; import -window root "$shots/antivirus-kept.png"
+check 'window: one button puts everything in quarantine' '[[ ! -e "$down/setup.exe" && ! -e "$down/étrange & <b>.bin" ]] && (( $(av quarantine --machine | grep -c "setup.exe\|%C3%A9trange") == 2 ))'
+xdotool mousemove 315 27 click 1; sleep 1; import -window root "$shots/antivirus-quarantine.png"
+xdotool mousemove 436 27 click 1; sleep 1; import -window root "$shots/antivirus-history.png"
 check 'window: no error message' 'kill -0 $gui && ! grep -iE "critical|assert|segfault|warning" gui.log'
 head -n 5 gui.log
 pkill -u sam -f nexora-antivirus-center

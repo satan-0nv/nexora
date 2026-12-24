@@ -7,13 +7,16 @@
 #include <algorithm>
 #include <arpa/inet.h>
 #include <chrono>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <glib.h>
 #include <netdb.h>
 #include <set>
 #include <sys/stat.h>
+#include <syslog.h>
 #include <thread>
 
 namespace nexora::vpn {
@@ -21,6 +24,8 @@ namespace nexora::vpn {
 namespace {
 
 const std::string secrets = "/etc/NetworkManager/nexora-vpn";
+const std::string trusted_file = "/var/lib/nexora-vpn/trusted";
+const std::string clock_folder = "/run/nexora-vpn";
 
 std::string keyfile(const Entry &entry)
 {
@@ -166,6 +171,48 @@ unsigned long long counter(const std::string &device, const char *name)
     return value;
 }
 
+void report(int level, const std::string &text)
+{
+    openlog("nexora-vpn", 0, LOG_AUTH);
+    syslog(level, "%s", text.c_str());
+    closelog();
+}
+
+// Said before we stop a VPN ourselves, so that nobody is warned about it.
+void stop(const Entry &entry)
+{
+    report(LOG_INFO, "vpn-asked");
+    run({"nmcli", "--wait", "15", "connection", "down", "uuid", entry.uuid});
+}
+
+std::string field(const std::string &name, const std::string &uuid)
+{
+    return trim(run({"nmcli", "-e", "no", "-g", name, "connection", "show", "uuid", uuid}).out);
+}
+
+// NetworkManager starts WireGuard alone, on any network. With trusted networks,
+// somebody has to look where we are first: that is "dispatch".
+bool starts_alone(const Entry &entry) { return entry.automatic && entry.wireguard() && trusted().empty(); }
+
+void write_start(const Entry &entry)
+{
+    if (!entry.wireguard()) return;
+    load(entry, edit(read_file(keyfile(entry), 1024 * 1024), [&](GKeyFile *file) {
+        g_key_file_set_string(file, "connection", "autoconnect", starts_alone(entry) ? "true" : "false");
+    }));
+}
+
+void save_trusted(const std::vector<Network> &list)
+{
+    std::string text;
+    for (const auto &network : list) text += network.uuid + "\t" + network.name + "\n";
+    std::filesystem::create_directories("/var/lib/nexora-vpn");
+    write_file(trusted_file, text, 0644);
+    for (const auto &entry : entries())
+        if (entry.automatic) write_start(entry);
+    dispatch();
+}
+
 // Asks the kernel which way a packet would go. Nothing is sent.
 // Our tunnels all have a name that starts with "nxv".
 bool inside(const std::string &target, bool &route)
@@ -277,9 +324,23 @@ Entry import_profile(const std::string &path, const std::string &name, const Cre
     return entry;
 }
 
+bool asks_password(const std::string &path)
+{
+    const std::filesystem::path file = path;
+    try {
+        const std::string text = read_file(path, 1024 * 1024);
+        if (lower(file.extension().string()) != ".ovpn" && lower(text).find("[interface]") != std::string::npos) return false;
+        return parse_openvpn(text, file.has_parent_path() ? file.parent_path().string() : ".").asks_password;
+    } catch (const Error &) {
+        // The import says what is wrong with the file.
+        return false;
+    }
+}
+
 void disconnect()
 {
     const auto running = active("any");
+    if (!running.empty()) report(LOG_INFO, "vpn-asked");
     for (const auto &entry : entries())
         if (running.count(entry.uuid) && !run({"nmcli", "--wait", "15", "connection", "down", "uuid", entry.uuid}).ok())
             throw Error("« " + entry.name + " » n'a pas pu être déconnecté.");
@@ -289,7 +350,7 @@ void connect(const Entry &entry)
 {
     const auto running = active("any");
     for (const auto &other : entries())
-        if (running.count(other.uuid)) run({"nmcli", "--wait", "15", "connection", "down", "uuid", other.uuid});
+        if (running.count(other.uuid)) stop(other);
 
     const auto result = run({"nmcli", "--wait", "45", "connection", "up", "uuid", entry.uuid});
     if (!result.ok()) {
@@ -306,13 +367,13 @@ void connect(const Entry &entry)
         if (counter(entry.device, "rx_bytes") > 0) return;
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
-    run({"nmcli", "--wait", "15", "connection", "down", "uuid", entry.uuid});
+    stop(entry);
     throw Error("Le serveur de « " + entry.name + " » ne répond pas. La connexion est arrêtée.", 4);
 }
 
 void remove(const Entry &entry)
 {
-    run({"nmcli", "--wait", "15", "connection", "down", "uuid", entry.uuid});
+    stop(entry);
     run({"nmcli", "connection", "delete", "uuid", entry.uuid});
     std::error_code problem;
     std::filesystem::remove(keyfile(entry), problem);
@@ -327,12 +388,160 @@ void set_automatic(const Entry &chosen, bool automatic)
         const bool wanted = automatic && entry.uuid == chosen.uuid;
         if (entry.automatic == wanted || (!automatic && entry.uuid != chosen.uuid)) continue;
         entry.automatic = wanted;
-        if (entry.wireguard())
-            load(entry, edit(read_file(keyfile(entry), 1024 * 1024), [&](GKeyFile *file) {
-                g_key_file_set_string(file, "connection", "autoconnect", wanted ? "true" : "false");
-            }));
+        write_start(entry);
         save(entry);
     }
+}
+
+void rename(const Entry &chosen, const std::string &name)
+{
+    Entry entry = chosen;
+    entry.name = clean_name(name);
+    for (const auto &other : entries())
+        if (other.name == entry.name && other.uuid != entry.uuid) throw Error("Un autre VPN s'appelle déjà « " + entry.name + " ».");
+    load(entry, edit(read_file(keyfile(entry), 1024 * 1024), [&](GKeyFile *file) { g_key_file_set_string(file, "connection", "id", entry.name.c_str()); }));
+    save(entry);
+}
+
+std::vector<Network> networks()
+{
+    std::vector<Network> result;
+    for (const auto &line : lines(run({"nmcli", "-t", "-f", "UUID,TYPE", "connection", "show", "--active"}).out)) {
+        const auto parts = split(line, ':');
+        if (parts.size() != 2) continue;
+        const bool wireless = parts[1] == "802-11-wireless";
+        if (!wireless && parts[1] != "802-3-ethernet" && parts[1] != "gsm" && parts[1] != "cdma" && parts[1] != "bluetooth") continue;
+        Network network {parts[0], clean_name(field("connection.id", parts[0])), wireless, true};
+        if (wireless) {
+            const std::string key = field("802-11-wireless-security.key-mgmt", parts[0]);
+            network.secure = key == "sae" || key.rfind("wpa-", 0) == 0;
+        }
+        result.push_back(network);
+    }
+    return result;
+}
+
+std::vector<Network> trusted()
+{
+    std::vector<Network> result;
+    std::ifstream file(trusted_file);
+    for (std::string line; std::getline(file, line);) {
+        const auto parts = split(line, '\t');
+        if (parts.size() == 2 && g_uuid_string_is_valid(parts[0].c_str())) result.push_back({parts[0], parts[1], false, true});
+    }
+    return result;
+}
+
+// With two networks at once, both have to be trusted. The lock wins over all of
+// this: it promised that nothing goes out without a VPN.
+bool on_trusted_network()
+{
+    const auto list = trusted(), now = networks();
+    if (list.empty() || now.empty() || read_lock().enabled) return false;
+    return std::all_of(now.begin(), now.end(), [&](const Network &network) {
+        return network.secure && std::any_of(list.begin(), list.end(), [&](const Network &known) { return known.uuid == network.uuid; });
+    });
+}
+
+void trust(bool yes)
+{
+    const auto now = networks();
+    if (now.empty()) throw Error("Ce PC n'est relié à aucun réseau.");
+    auto list = trusted();
+    for (const auto &network : now) {
+        list.erase(std::remove_if(list.begin(), list.end(), [&](const Network &known) { return known.uuid == network.uuid; }), list.end());
+        if (!yes) continue;
+        // Anybody can open a Wi-Fi with the same name, and be "trusted" too.
+        if (!network.secure) throw Error("« " + network.name + " » est un Wi-Fi sans mot de passe : n'importe qui peut l'imiter. NEXORA ne lui fait pas confiance.");
+        list.push_back(network);
+    }
+    save_trusted(list);
+}
+
+void distrust(const std::string &name)
+{
+    auto list = trusted();
+    const auto before = list.size();
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const Network &known) { return known.name == name || known.uuid == name; }), list.end());
+    if (list.size() == before) throw Error("Ce réseau n'est pas dans la liste : " + name);
+    save_trusted(list);
+}
+
+double read_ping(const std::string &text)
+{
+    // "rtt min/avg/max/mdev = 11.2/12.5/14.0/0.9 ms"
+    const auto at = text.find("min/avg/max");
+    const auto equal = at == std::string::npos ? at : text.find("= ", at);
+    const auto slash = equal == std::string::npos ? equal : text.find('/', equal);
+    if (slash == std::string::npos) return -1;
+    const double value = g_ascii_strtod(text.c_str() + slash + 1, nullptr);
+    return value > 0 ? value : -1;
+}
+
+std::vector<Speed> by_speed()
+{
+    std::vector<Speed> result;
+    for (const auto &entry : entries()) result.push_back({entry, -1});
+    // The lock would stop these packets.
+    if (!read_lock().enabled) {
+        std::vector<std::future<double>> answers;
+        for (const auto &item : result)
+            answers.push_back(std::async(std::launch::async, [host = item.entry.servers.front().target()] {
+                return read_ping(run({"ping", "-n", "-q", "-c", "3", "-i", "0.2", "-W", "1", "-w", "3", "--", host}).out);
+            }));
+        for (std::size_t i = 0; i < result.size(); i++) result[i].delay = answers[i].get();
+    }
+    std::stable_sort(result.begin(), result.end(), [](const Speed &a, const Speed &b) { return a.delay >= 0 && (b.delay < 0 || a.delay < b.delay); });
+    return result;
+}
+
+Speed connect_fastest()
+{
+    if (state().active) throw Error("Déconnecte d'abord le VPN : la mesure passerait par lui.");
+    const auto list = by_speed();
+    if (list.empty()) throw Error("Aucun VPN enregistré. Importe d'abord le fichier de ton fournisseur ou de ton serveur.");
+    // A server may answer a ping and refuse us. Three tries, not a hundred.
+    for (std::size_t i = 0; i < list.size(); i++) {
+        try {
+            connect(list[i].entry);
+            return list[i];
+        } catch (const Error &error) {
+            if (error.code() != 4 || i + 1 == list.size() || i == 2) throw;
+        }
+    }
+    throw Error("Aucun serveur ne répond.", 4);
+}
+
+void event(bool up, const std::string &uuid)
+{
+    for (const auto &entry : entries()) {
+        if (entry.uuid != uuid) continue;
+        std::error_code problem;
+        const std::string file = clock_folder + "/" + uuid;
+        if (up) {
+            std::filesystem::create_directories(clock_folder, problem);
+            write_file(file, std::to_string(std::time(nullptr)) + "\n", 0644);
+        } else {
+            std::filesystem::remove(file, problem);
+            report(LOG_WARNING, "vpn-down: " + entry.name);
+        }
+    }
+}
+
+long long since(const Entry &entry)
+{
+    long long value = 0;
+    std::ifstream(clock_folder + "/" + entry.uuid) >> value;
+    return value > 0 && value <= std::time(nullptr) ? value : 0;
+}
+
+std::string duration(long long seconds)
+{
+    const long long minutes = seconds / 60, hours = minutes / 60, days = hours / 24;
+    if (minutes < 1) return "moins d'une minute";
+    if (hours < 1) return std::to_string(minutes) + " min";
+    if (days < 1) return std::to_string(hours) + " h " + std::to_string(minutes % 60) + " min";
+    return std::to_string(days) + (days > 1 ? " jours " : " jour ") + std::to_string(hours % 24) + " h";
 }
 
 // Called at each network change. OpenVPN needs a network that is already up, so
@@ -341,9 +550,14 @@ void dispatch()
 {
     const auto running = active("any");
     const auto known = entries();
+    if (on_trusted_network()) {
+        for (const auto &entry : known)
+            if (entry.automatic && running.count(entry.uuid)) stop(entry);
+        return;
+    }
     if (std::any_of(known.begin(), known.end(), [&](const Entry &entry) { return running.count(entry.uuid) > 0; })) return;
     for (const auto &entry : known)
-        if (entry.automatic && !entry.wireguard()) run({"nmcli", "--wait", "0", "connection", "up", "uuid", entry.uuid});
+        if (entry.automatic && !starts_alone(entry)) run({"nmcli", "--wait", "0", "connection", "up", "uuid", entry.uuid});
 }
 
 State state()

@@ -1,5 +1,8 @@
 #!/bin/sh
+# Called by NetworkManager at each change. OpenVPN says "vpn-up", WireGuard "up".
 case "$1:$2" in
+    *:vpn-up|nxv*:up) exec /usr/bin/nexora-vpn event up ;;
+    *:vpn-down|nxv*:down) exec /usr/bin/nexora-vpn event down ;;
     nxv*:*|lo:*|tun*:*) exit 0 ;;
     *:up) exec /usr/bin/nexora-vpn dispatch ;;
 esac

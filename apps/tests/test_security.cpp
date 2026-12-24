@@ -198,6 +198,10 @@ void live()
     const auto see = [&](const std::string &line) { const auto alert = watcher.see(line); return alert ? alert->title + "|" + alert->text : std::string(); };
     check("alerts: a blocked stick", has(see("1000.5 pc nexora-usb[9]: usb-blocked: SanDisk Ultra"), "SanDisk Ultra"));
     check("alerts: the firewall", has(see("1000.5 pc nexora-firewall[9]: firewall-off"), "Pare-feu éteint"));
+    check("alerts: a VPN that stops alone", has(see("1100.5 pc nexora-vpn[9]: vpn-down: maison"), "« maison » n'est plus connecté"));
+    check("alerts: a VPN stopped on purpose", see("1200.5 pc nexora-vpn[9]: vpn-asked").empty() && see("1203.5 pc nexora-vpn[9]: vpn-down: maison").empty()
+        && !see("1300.5 pc nexora-vpn[9]: vpn-down: maison").empty());
+    check("alerts: another program cannot speak for the VPN", see("1400.5 pc other[9]: vpn-down: maison").empty());
     const std::string wrong = " pc sudo[9]: pam_unix(sudo:auth): authentication failure; logname= uid=1000 user=motdepasse";
     check("alerts: one mistake is not an alert", see("1000.0" + wrong).empty() && see("1001.0" + wrong).empty());
     const auto many = see("1002.0 pc sudo[9]: pam_unix(sudo:auth): 3 more authentication failures; user=motdepasse");
