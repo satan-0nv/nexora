@@ -1,0 +1,23 @@
+name: Essai
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [beside, backup]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: |
+          mkdir -p shots; app="${{ matrix.app }}"; part=(); [[ "$app" != *-* ]] || part=("${app#*-}")
+          disks=(); [[ "$app" != beside && "$app" != secureboot ]] || { disks=(--ipc=host -v /dev:/dev -v /run/udev:/run/udev:ro); sudo rm -rf /usr/share/dotnet /usr/local/lib/android; }
+          docker run --rm --privileged "${disks[@]}" -v /lib/modules:/lib/modules:ro -v "$PWD:/src:ro" -v "$PWD/shots:/shots" \
+            archlinux:latest bash "/src/tests/integration/${app%%-*}.sh" "${part[@]}" /shots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: "app-${{ matrix.app }}", path: "shots/*.png\nshots/*.log\nshots/work/*.serial" }

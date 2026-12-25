@@ -7,11 +7,9 @@
 Used by boot_vm.sh and the ISO build. Pictures of the screen go to SHOTS.
 """
 import base64
-import json
 import os
 import re
 import shutil
-import socket
 import struct
 import subprocess
 import sys
@@ -20,6 +18,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "fixtures"))
+from vm import PC  # noqa: E402
+
 iso = sys.argv[1] == "--iso"
 if iso:
     image, shots, edition, firmware = sys.argv[2:6]
@@ -41,97 +42,28 @@ def check(name, good, detail=""):
     failed = failed or not good
 
 
-class Machine:
+class Machine(PC):
     def __init__(self, name, extra=(), measure=False, script="boot_probe.sh"):
-        self.name = name
-        self.serial = work / f"{name}.serial"
-        self.count = 0
         probe = (HERE / script).read_text().replace("@MEASURE@", "1" if measure else "0")
         # Plasma only runs here: the XFCE editions try their settings in a container.
         settings = base64.b64encode((HERE / "settings.sh").read_bytes()).decode() if edition == "full" and not iso else ""
         probe = probe.replace("@SETTINGS@", settings)
-        code = base64.b64encode(probe.encode()).decode()
-        unit = ("[Unit]\nDescription=Boot test\nAfter=basic.target\n[Service]\nType=exec\n"
-                f"ExecStart=/bin/bash -c \"echo {code} | base64 -d >/run/probe; exec bash /run/probe\"\n")
-        # systemd takes these from the virtual hardware: the disk that we test is not
-        # modified, it is the one people would get.
-        credentials = {
-            "systemd.extra-unit.nexora-probe.service": unit,
-            "systemd.unit-dropin.multi-user.target": "[Unit]\nWants=nexora-probe.service\n",
-        }
-        credentials.update(extra)
-        command = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "2", "-m", str(MEMORY), "-machine", "q35",
-                   "-display", "none", "-device", "virtio-vga,xres=1280,yres=800", "-serial", f"file:{self.serial}",
-                   "-nic", "user,id=net0,model=virtio-net-pci,mac=52:54:00:12:34:56",
-                   "-object", f"filter-dump,id=dump0,netdev=net0,file={work}/{name}.pcap", "-qmp", f"unix:{work}/{name}.qmp,server=on,wait=off"]
+        hardware = ["-nic", "user,id=net0,model=virtio-net-pci,mac=52:54:00:12:34:56",
+                    "-object", f"filter-dump,id=dump0,netdev=net0,file={work}/{name}.pcap"]
         if iso:
             # As people do it: the ISO copied on a USB stick.
-            command += ["-drive", f"if=none,id=stick,format=raw,readonly=on,file={image}", "-device", "qemu-xhci",
-                        "-device", "usb-storage,drive=stick,bootindex=0"]
+            hardware += ["-drive", f"if=none,id=stick,format=raw,readonly=on,file={image}", "-device", "qemu-xhci",
+                         "-device", "usb-storage,drive=stick,bootindex=0"]
         else:
-            command += ["-drive", f"file={image},format=raw,if=virtio,cache=unsafe,snapshot=on", "-device", "qemu-xhci,id=usb"]
+            # "snapshot": the disk that we test stays the one people would get.
+            hardware += ["-drive", f"file={image},format=raw,if=virtio,cache=unsafe,snapshot=on", "-device", "qemu-xhci,id=usb"]
         if firmware == "uefi":
             shutil.copy("/usr/share/edk2/x64/OVMF_VARS.4m.fd", work / f"{name}.vars")
-            command += ["-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd",
-                        "-drive", f"if=pflash,format=raw,file={work}/{name}.vars"]
+            hardware += ["-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd",
+                         "-drive", f"if=pflash,format=raw,file={work}/{name}.vars"]
         if not iso and (work / "battery.aml").exists():
-            command += ["-acpitable", f"file={work}/battery.aml"]
-        for number, (key, value) in enumerate(credentials.items()):
-            file = work / f"{name}.credential{number}"
-            file.write_text(f"io.systemd.credential.binary:{key}=" + base64.b64encode(value.encode()).decode())
-            command += ["-smbios", f"type=11,path={file}"]
-        self.process = subprocess.Popen(command)
-        for _ in range(50):
-            try:
-                self.socket = socket.socket(socket.AF_UNIX)
-                self.socket.connect(f"{work}/{name}.qmp")
-                break
-            except OSError:
-                time.sleep(0.2)
-        self.stream = self.socket.makefile("rw")
-        self.stream.readline()
-        self.send("qmp_capabilities")
-
-    def send(self, command, **arguments):
-        self.stream.write(json.dumps({"execute": command, "arguments": arguments}) + "\n")
-        self.stream.flush()
-        while True:
-            answer = json.loads(self.stream.readline())
-            if "return" in answer or "error" in answer:
-                return answer
-
-    def picture(self, label=None):
-        """Returns (width, height, pixels); keeps a PNG when it has a label."""
-        file = work / f"{self.name}.ppm"
-        self.send("screendump", filename=str(file))
-        if label:
-            self.count += 1
-            self.send("screendump", filename=str(shots / f"{self.name}-{self.count:02d}-{label}.png"), format="png")
-        _, size, _, pixels = file.read_bytes().split(b"\n", 3)
-        width, height = map(int, size.split())
-        return width, height, pixels
-
-    def log(self):
-        return self.serial.read_text(errors="replace") if self.serial.exists() else ""
-
-    def wait_for(self, text, seconds):
-        end = time.time() + seconds
-        while time.time() < end and self.process.poll() is None:
-            if text in self.log():
-                return True
-            time.sleep(1)
-        return text in self.log()
-
-    def type(self, text):
-        """Presses the keys a person presses on a French AZERTY keyboard."""
-        moved = {"a": "q", "q": "a", "z": "w", "w": "z", "m": "semicolon", " ": "spc"}
-        for letter in text:
-            keys = ["shift", letter] if letter.isdigit() else [moved.get(letter, letter)]
-            self.press(*keys)
-
-    def press(self, *keys):
-        self.send("send-key", keys=[{"type": "qcode", "data": key} for key in keys])
-        time.sleep(0.15)
+            hardware += ["-acpitable", f"file={work}/battery.aml"]
+        super().__init__(name, work, shots, MEMORY, hardware, probe, dict(extra))
 
 
 def share(picture, colour):
@@ -235,16 +167,6 @@ def check_usb(log):
         check(f"alerts: {name}", value(log, key) == wanted, value(log, key))
 
 
-def finish(machine, seconds):
-    try:
-        machine.process.wait(seconds)
-        return True
-    except subprocess.TimeoutExpired:
-        machine.picture("stuck")
-        machine.process.kill()
-        return False
-
-
 def lines(log, key):
     return [line[6 + len(key):].strip() for line in log.splitlines() if line.startswith(f"PROBE {key}")]
 
@@ -318,7 +240,7 @@ def test_lock():
     machine.wait_for("PROBE lock-after-reboot", 300)
     time.sleep(15)
     lock["end"] = (work / "lock.pcap").stat().st_size
-    lock["off"] = finish(machine, 120)
+    lock["off"] = machine.finish(120)
     lock["log"] = machine.log()
 
 
@@ -407,7 +329,7 @@ if not iso:
     if machine.wait_for("PROBE login-look-picture", 90):
         photographed = share(machine.picture("login-picture"), (0xC0, 0x30, 0x80))
     machine.wait_for("PROBE login-done", 60)
-done = finish(machine, 900 if edition == "lite" else 240)
+done = machine.finish(900 if edition == "lite" else 240)
 check("the PC powers off", done)
 print(machine.log())
 if not iso:
@@ -437,7 +359,7 @@ if not iso and not encrypt:
     beside.start()
     second, _, _ = boot("second", {"tmpfiles.extra": advice}, keep=False)
     session(second)
-    finish(second, 240)
+    second.finish(240)
     print(f"HUGEPAGES always: {value(machine.log(), 'memory-used')} | madvise: {value(second.log(), 'memory-used')} "
           f"[{value(second.log(), 'hugepages')}]")
     beside.join()
@@ -446,7 +368,7 @@ if not iso and edition != "lite" and choose_fallback():
     fallback, _, _ = boot("fallback", keep=False, script="boot_fallback.sh")
     fallback.wait_for("PROBE login-screen", 60)
     fallback.picture("login")
-    check("fallback kernel: the PC powers off", finish(fallback, 90))
+    check("fallback kernel: the PC powers off", fallback.finish(90))
     log = fallback.log()
     print("\n".join(line for line in log.splitlines() if line.startswith("PROBE fallback")))
     check("fallback kernel: it is the one running", value(log, "fallback-kernel").endswith("lts"), value(log, "fallback-kernel"))

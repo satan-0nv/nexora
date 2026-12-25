@@ -20,7 +20,11 @@
 - [ ] Secure Boot, activé d'usine sur la plupart des PC récents.
 - [x] Écran de bienvenue, langue et clavier (testés avec des programmes simulés).
 - [x] Pilotes NVIDIA selon la famille de GPU ; [ ] essai sur une vraie carte.
-- [x] Mise à jour avec sauvegarde préalable ; [ ] restauration réelle d'une sauvegarde.
+- [x] Mise à jour avec un point de retour ; retour réel après un système cassé (en VM, avec Btrfs) ; [ ] restauration Timeshift (ext4).
+- [x] Installation à côté de Windows (faux Windows, en VM) ; [ ] avec un vrai Windows.
+- [x] Choix des logiciels à l'installation.
+- [x] Copie des documents sur un disque externe, chiffrée si on le veut : voir [docs/BACKUP.md](BACKUP.md).
+- [x] Fenêtre Bluetooth et mode nuit pour Lite et Standard.
 - [x] Pare-feu nftables (règles chargées par un vrai noyau en CI).
 - [x] Mode jeu facultatif ; [ ] essai d'un jeu.
 - [x] Outils du dépôt signé ; [ ] clé de signature et hébergement public.

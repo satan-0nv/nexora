@@ -90,6 +90,7 @@ obs-studio
 vlc
 vlc-plugins-all
 thunderbird
+thunderbird-i18n-fr
 qbittorrent
 
 # Spelling (the installer adds the language of the system), and the letters of

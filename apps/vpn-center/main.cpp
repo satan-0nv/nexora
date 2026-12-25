@@ -1,5 +1,6 @@
 #include "common/async.hpp"
 #include "common/text.hpp"
+#include "common/widgets.hpp"
 
 #include <functional>
 #include <gtk/gtk.h>
@@ -468,8 +469,7 @@ void activate(GtkApplication *application, gpointer)
     gtk_style_context_add_class(gtk_widget_get_style_context(app.list), "frame");
     GtkWidget *empty = label("Aucun VPN pour l'instant.\nNEXORA ne fournit pas de VPN : utilise ton abonnement ou ton serveur.", "dim-label", 0.5F);
     g_object_set(empty, "margin", 18, "justify", GTK_JUSTIFY_CENTER, "wrap", TRUE, "ellipsize", PANGO_ELLIPSIZE_NONE, nullptr);
-    gtk_widget_show(empty);
-    gtk_list_box_set_placeholder(GTK_LIST_BOX(app.list), empty);
+    nexora::say_when_empty(app.list, empty);
     g_signal_connect(app.list, "row-selected", G_CALLBACK(select_row), nullptr);
 
     app.settings = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);

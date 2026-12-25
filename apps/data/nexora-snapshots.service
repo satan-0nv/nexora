@@ -1,0 +1,13 @@
+[Unit]
+Description=NEXORA: clean up after a trial start or a return to an older state
+After=local-fs.target
+RequiresMountsFor=/boot
+# It moves their volumes when the PC has gone back to another state.
+Before=docker.service machines.target
+# Every other day, nothing starts at all.
+ConditionPathExists=|/boot/nexora/tidy
+ConditionKernelCommandLine=|nexora.state
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nexora-snapshots tidy

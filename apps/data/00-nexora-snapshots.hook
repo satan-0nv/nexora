@@ -1,0 +1,15 @@
+# Keeps the system as it is just before pacman changes it. The number puts it before
+# the hook that takes old kernels away.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = NEXORA : point de retour...
+When = PreTransaction
+Exec = /usr/bin/nexora-snapshots before-packages
+NeedsTargets
+AbortOnFail

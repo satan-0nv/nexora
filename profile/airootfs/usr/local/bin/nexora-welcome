@@ -39,8 +39,9 @@ if (( live )); then
 fi
 rows+=(look preferences-desktop-theme "Paramètres : barres, couleurs, fond d'écran, tout le reste")
 if (( ! live )); then
-    rows+=(update system-software-update "Mettre à jour (avec sauvegarde)"
-           rollback edit-undo "Revenir à une sauvegarde"
+    rows+=(update system-software-update "Mettre à jour (avec un point de retour)"
+           rollback org.nexora.snapshots "Points de retour : revenir en arrière"
+           backup org.nexora.backup "Sauvegarde : tes documents sur un autre disque"
            drivers video-display "Pilote NVIDIA"
            printers printer "Imprimantes"
            gaming applications-games "Mode jeu : Steam et Proton")
@@ -48,7 +49,7 @@ if (( ! live )); then
 fi
 if command -v simple-scan >/dev/null 2>&1 || command -v skanlite >/dev/null 2>&1; then rows+=(scanner scanner "Scanner un document"); fi
 if [[ "$(nexora-laptop --status 2>/dev/null)" == laptop-* ]]; then rows+=(laptop battery "Ce portable : batterie, veille, écran"); fi
-if command -v bluetui >/dev/null 2>&1; then rows+=(bluetooth bluetooth "Bluetooth : souris, casque..."); fi
+if ! command -v systemsettings >/dev/null 2>&1 && command -v nexora-bluetooth-center >/dev/null 2>&1; then rows+=(bluetooth bluetooth "Bluetooth : souris, casque..."); fi
 if command -v nexora-vpn-center >/dev/null 2>&1; then rows+=(vpn org.nexora.vpn "VPN : importer, connecter, protéger"); fi
 if command -v nexora-antivirus-center >/dev/null 2>&1; then rows+=(antivirus org.nexora.antivirus "Antivirus : analyser, quarantaine"); fi
 if command -v nexora-security-center >/dev/null 2>&1; then rows+=(security org.nexora.security "Sécurité : vérifier ce PC"); else rows+=(firewall security-high "Pare-feu : voir l'état"); fi
@@ -71,7 +72,8 @@ while true; do
         install) nexora-install || true ;;
         look) customize ;;
         update) "$terminal" nexora-update ;;
-        rollback) "$terminal" nexora-update --rollback ;;
+        rollback) nexora-snapshots-center ;;
+        backup) nexora-backup-center ;;
         drivers) "$terminal" nexora-drivers ;;
         printers) printers ;;
         laptop) if command -v systemsettings >/dev/null 2>&1; then systemsettings kcm_powerdevilprofilesconfig; else xfce4-power-manager-settings; fi ;;
@@ -81,7 +83,7 @@ while true; do
         security) nexora-security-center ;;
         antivirus) nexora-antivirus-center ;;
         gaming) "$terminal" nexora-gaming ;;
-        bluetooth) "$terminal" bluetui ;;
+        bluetooth) nexora-bluetooth-center ;;
         firewall) "$terminal" nexora-firewall status ;;
         power) "$terminal" nexora-performance menu ;;
         *) break ;;

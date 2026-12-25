@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Restore Points
+Name[fr]=Points de retour
+Comment=Go back to an earlier state of the system
+Comment[fr]=Revenir à un état précédent du système
+Exec=nexora-snapshots-center
+Icon=org.nexora.snapshots
+Terminal=false
+StartupWMClass=nexora-snapshots-center
+Categories=System;Settings;
+Keywords=snapshot;restore;rollback;undo;update;retour;restaurer;annuler;mise à jour;

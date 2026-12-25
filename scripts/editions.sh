@@ -21,6 +21,7 @@ NEXORA_LIVE_ONLY=(
     /usr/local/lib/nexora/shim
     /usr/local/bin/nexora-install
     /usr/share/applications/nexora-installer.desktop
+    /usr/share/nexora/software.list
     /etc/systemd/system/nexora-live-user.service
 )
 
@@ -97,7 +98,7 @@ nexora_edition_target_packages() {
 # run the file. So it is written here, when the package or the ISO is made.
 nexora_stage_interpreter() {
     local file
-    for file in "$1"/usr/local/bin/* "$1"/usr/local/lib/nexora/*; do
+    for file in "$1"/usr/local/bin/* "$1"/usr/local/lib/nexora/* "$1"/etc/grub.d/*; do
         [[ -f "$file" && "$(head -c 2 -- "$file")" != '#!' ]] || continue
         sed -i '1i #!/usr/bin/env bash' "$file"
     done

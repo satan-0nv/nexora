@@ -1,0 +1,12 @@
+# The programs that the installer lets people choose. Sizes are for the disk, with
+# what each group needs on top of Standard; they only give an idea.
+# code|editions that have it unless told otherwise|name|what is in it|size|packages
+office|full|Bureautique|LibreOffice : textes, tableaux, présentations|700 Mo|libreoffice-fresh libreoffice-fresh-fr hyphen-fr mythes-fr
+mail|full|Messagerie|Thunderbird : courrier, agenda, contacts|350 Mo|thunderbird thunderbird-i18n-fr
+photo|full|Photo et dessin|GIMP et Krita|850 Mo|gimp krita
+video|full|Montage et direct|Kdenlive et OBS Studio|1,5 Go|kdenlive obs-studio
+vlc|full|VLC|Lit presque tous les fichiers audio et vidéo|250 Mo|vlc vlc-plugins-all
+torrent|full|Téléchargement|qBittorrent|170 Mo|qbittorrent
+code|full|Programmation|Git, compilateurs C et C++|480 Mo|git base-devel
+games||Jeux|Steam, GameMode, MangoHud, Gamescope (Steam est propriétaire)|600 Mo|
+chat||Discord|Discuter avec ses amis (propriétaire)|300 Mo|discord

@@ -1,5 +1,6 @@
 #include "common/async.hpp"
 #include "common/text.hpp"
+#include "common/widgets.hpp"
 
 #include <csignal>
 #include <cstdlib>
@@ -467,8 +468,7 @@ GtkWidget *list(const char *empty)
     gtk_style_context_add_class(gtk_widget_get_style_context(widget), "frame");
     gtk_style_context_add_class(gtk_widget_get_style_context(text), "dim-label");
     g_object_set(text, "margin", 24, "justify", GTK_JUSTIFY_CENTER, "wrap", TRUE, nullptr);
-    gtk_widget_show(text);
-    gtk_list_box_set_placeholder(GTK_LIST_BOX(widget), text);
+    nexora::say_when_empty(widget, text);
     return widget;
 }
 

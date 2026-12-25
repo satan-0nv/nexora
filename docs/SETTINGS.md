@@ -19,6 +19,8 @@ nexora-settings import mes-reglages.nexora
 - **Barre et menu** : place, taille, couleur, transparence, masquage, horloge, pourcentage de batterie, menu.
 - **Fenêtres et effets** : boutons, focus, aimants, bureaux virtuels, ombres, animations.
 - **Écran de connexion** : image ou couleur de fond, taille du texte, horloge ; avec XFCE, aussi les couleurs, la place de la fenêtre, la barre et la photo du compte.
+- **Mode nuit** : des couleurs plus chaudes le soir, aux heures choisies ou selon le soleil. Sur Lite et Standard, `nexora-night` s'arrête tout seul quand le mode est éteint.
+- **Bluetooth** : une fenêtre pour associer, connecter, faire confiance ou retirer un appareil, avec sa batterie (Lite et Standard ; Plasma a la sienne).
 - **Le reste** : énergie, son, notifications, clavier, souris, programmes par défaut, programmes au démarrage, heure, verrouillage, accessibilité.
 
 Pour ce qui demande plus de détails (plusieurs écrans, raccourcis clavier, pavé tactile), un bouton ouvre la fenêtre du bureau prévue pour ça.
@@ -34,7 +36,7 @@ Un profil enregistré ne contient ni le nom du PC, ni les mots de passe, ni le W
 - La couleur principale et certaines polices changent dans les programmes à leur prochaine ouverture.
 - L'écran de démarrage (le logo) ne se règle pas encore ici.
 - L'écran de connexion est celui de tout le PC : chaque changement demande le mot de passe d'un administrateur et se voit à la prochaine déconnexion. Il ne fait pas partie des profils enregistrés.
-- Le mode nuit n'existe que dans l'édition Full.
+- Le mode nuit de Lite et Standard dépend de la carte graphique : certaines machines virtuelles ne savent pas teinter l'écran.
 
 ## L'écran de connexion, côté sécurité
 
@@ -48,4 +50,6 @@ sudo nexora-login reset all
 
 ## Tests
 
-`tests/integration/settings.sh` ouvre un vrai bureau, change chaque réglage, le relit, puis le remet.
+- `tests/integration/settings.sh` ouvre un vrai bureau, change chaque réglage, le relit, puis le remet.
+- `tests/integration/night.sh` lit la vraie table de couleurs de l'écran avant, pendant et après la nuit.
+- `tests/integration/bluetooth.sh` pilote la fenêtre avec de faux appareils que le vrai noyau et le vrai service Bluetooth prennent pour des vrais. **Pas encore testé avec un vrai casque.**

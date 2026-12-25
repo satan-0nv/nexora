@@ -1,0 +1,52 @@
+# Adds to the boot menu what the scripts of GRUB leave out: a Windows that lives on
+# this PC, and the states of the system that nexora-snapshots keeps.
+# Run by grub-mkconfig.
+set -e
+
+# Started on an older state, "/" is not the system of every day, and this menu would
+# start the wrong one. nexora-snapshots makes the menu itself when a state is kept.
+case "$(findmnt -nro FSROOT /)" in
+    /@snapshots/*|/@nexora-*)
+        echo "Ancien état du système : le menu de démarrage ne change pas." >&2
+        exit 1 ;;
+esac
+
+# Windows starts from its own boot partition. Only partitions of that type are looked
+# at, and only to read; NEXORA has its own, in /boot.
+look="$(mktemp -d)"
+trap 'umount "$look" 2>/dev/null || true; rmdir "$look"' EXIT
+ours="$(findmnt -nro UUID /boot || true)"
+number=0
+while read -r uuid device; do
+    [[ "$uuid" != "$ours" ]] || continue
+    place="$(findmnt -nro TARGET --source "$device" | head -n 1 || true)"
+    if [[ -z "$place" ]]; then
+        mount -t vfat -o ro "$device" "$look" 2>/dev/null || continue
+        place="$look"
+    fi
+    if [[ -f "$place/EFI/Microsoft/Boot/bootmgfw.efi" ]]; then
+        number=$((number + 1)) name=Windows
+        (( number == 1 )) || name="Windows ($number)"
+        echo "Found Windows on $device" >&2
+        cat <<MENU
+if [ "\$grub_platform" = efi ]; then
+menuentry '$name' --class windows --id 'nexora-windows-$number' {
+	insmod part_gpt
+	insmod fat
+	insmod chain
+	search --no-floppy --fs-uuid --set=root $uuid
+	chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+fi
+MENU
+    fi
+    umount "$look" 2>/dev/null || true
+done < <(lsblk -nro PARTTYPE,FSTYPE,UUID,PATH | awk 'tolower($1) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" && $2 == "vfat" { print $3, $4 }')
+
+# nexora-snapshots writes this file whenever a state is added or removed: the menu
+# itself does not have to be made again.
+cat <<'MENU'
+if [ -s "${config_directory}/nexora-snapshots.cfg" ]; then
+	source "${config_directory}/nexora-snapshots.cfg"
+fi
+MENU

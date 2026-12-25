@@ -1,5 +1,5 @@
-# Erases one disk and installs NEXORA on it. Called by nexora-install, which
-# asks the questions and the confirmation.
+# Installs NEXORA on one disk: all of it, or only its free space, next to Windows.
+# Called by nexora-install, which asks the questions and the confirmation.
 #   install-disk --list              disks that can be used (tab separated)
 #   install-disk --reserved NAME     succeeds when an account cannot have this name
 #   install-disk --check CONFIG      only verifies the answers
@@ -16,6 +16,7 @@ language_tool="${NEXORA_LANGUAGE_TOOL:-/usr/local/bin/nexora-language}"
 target="${NEXORA_TARGET:-/mnt}"
 mapper=nexora-root
 minimum=$((20 * 1024 * 1024 * 1024))
+mib=$((1024 * 1024))
 # Loop devices are only accepted by the tests.
 types=disk; [[ "${NEXORA_TEST:-0}" != 1 ]] || types='disk|loop'
 
@@ -55,6 +56,29 @@ disk_problem() {
     fi
 }
 
+# Next to another system, NEXORA adds its own boot partition: that needs UEFI.
+uefi() { [[ -d /sys/firmware/efi || ( "${NEXORA_TEST:-0}" == 1 && "${NEXORA_TEST_UEFI:-0}" == 1 ) ]]; }
+# The biggest hole between the partitions, when NEXORA fits in it: "START SIZE", in
+# sectors and aligned like every partition of today. Prints nothing otherwise.
+free_space() {
+    local disk="$1" sector unit start size first best=0 from=0
+    [[ "$(blkid -p -s PTTYPE -o value "$disk" 2>/dev/null || true)" == gpt ]] || return 0
+    sector="$(blockdev --getss "$disk")"; unit=$((mib / sector))
+    while read -r start size; do
+        first=$(( (start + unit - 1) / unit * unit )) size=$(( start + size ))
+        size=$(( (size - first) / unit * unit ))
+        if (( size > best )); then best=$size from=$first; fi
+    done < <(sfdisk --list-free --quiet --output Start,Sectors "$disk" 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $1, $2 }')
+    (( best * sector < minimum + 2 * 1024 * mib )) || echo "$from $best"
+}
+# What else lives on the disk, for the questions: "windows", "bitlocker".
+others() {
+    lsblk -nro FSTYPE,PARTTYPE "$1" | awk '
+        tolower($0) ~ /e3c9e316-0b5c-4db8-817d-f92df00215ae/ { windows = 1 }
+        /^BitLocker/ { bitlocker = 1 }
+        END { printf "%s%s", (windows || bitlocker) ? "windows" : "", bitlocker ? ",bitlocker" : "" }'
+}
+
 # Changes when another disk gets the same name (USB disks plugged again).
 disk_id() { lsblk -bdnro SIZE,SERIAL,WWN "$1" | sha256sum | cut -c1-16; }
 
@@ -64,7 +88,11 @@ if [[ "${1:-}" == --list ]]; then
         size="$(lsblk -dnro SIZE "$disk")"
         model="$(lsblk -dno MODEL "$disk" | tr '\t' ' ' | sed 's/^ *//; s/ *$//')"
         content="$(lsblk -nro TYPE,FSTYPE "$disk" | awk '$1 == "part" { printf "%s%s", sep, ($2 == "" ? "?" : $2); sep = ", " }')"
-        printf '%s\t%s\t%s\t%s\t%s\n' "$disk" "$size" "${model:-Disque}" "${content:-vide}" "$(disk_id "$disk")"
+        # Then: how much is free for a second system, in GiB, and what is there already.
+        free="$(free_space "$disk")"
+        [[ -z "$free" ]] || free=$(( ${free#* } * $(blockdev --getss "$disk") / 1024 / mib ))
+        uefi || free="${free:+bios}"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$disk" "$size" "${model:-Disque}" "${content:-vide}" "$(disk_id "$disk")" "${free:-0}" "$(others "$disk")"
     done < <(lsblk -dnro PATH,TYPE)
     exit 0
 fi
@@ -84,18 +112,39 @@ close_target() {
     if [[ -e "/dev/mapper/$mapper" ]]; then cryptsetup close "$mapper"; fi
     rm -f -- "$active"
 }
+# Next to another system, a failure gives the space back: the two partitions that this
+# installation has added go away, found by their own identifiers, and nothing else.
+give_back() {
+    local disk="$1" id name entry; shift
+    for id in "$@"; do
+        name="$(sfdisk --dump "$disk" | awk -v id="uuid=$id" 'index($0, id) { print $1 }')"
+        [[ "$name" == "$disk"* ]] || continue
+        name="${name#"$disk"}"
+        sfdisk --quiet --wipe never --delete "$disk" "${name#p}"
+        # The firmware would look for it at every start.
+        while read -r entry; do efibootmgr -q -b "$entry" -B; done \
+            < <(efibootmgr 2>/dev/null | sed -nE "s/^Boot([0-9A-F]{4})\*? .*$id.*/\1/Ip")
+    done
+}
+give_up() {
+    local added=()
+    [[ ! -s "$active" ]] || read -ra added <"$active"
+    close_target || return 1
+    (( ${#added[@]} < 2 )) || give_back "${added[@]}"
+}
 # One installation at a time.
 lock() {
     exec 9>/run/nexora-install.lock
     flock -n 9 || die "une installation est déjà en cours"
 }
-# Exists while the target belongs to this program.
+# Exists while the target belongs to this program. Next to another system, it names the
+# disk and the two partitions that are ours.
 active=/run/nexora-install.active
 
 if [[ "${1:-}" == --close ]]; then
     (( EUID == 0 )) || die "les droits administrateur sont nécessaires"
     lock
-    [[ ! -e "$active" ]] || close_target
+    [[ ! -e "$active" ]] || give_up
     exit 0
 fi
 
@@ -115,7 +164,7 @@ config="${1:?configuration}"
 declare -A answer=()
 while IFS='=' read -r key value || [[ -n "$key" ]]; do
     case "$key" in
-        DISK|DISK_ID|ENCRYPT|HOSTNAME|USERNAME|LANGUAGE|KEYBOARD|TIMEZONE|EDITION|NVIDIA) answer["$key"]="$value" ;;
+        DISK|DISK_ID|MODE|FILESYSTEM|SOFTWARE|ENCRYPT|HOSTNAME|USERNAME|LANGUAGE|KEYBOARD|TIMEZONE|EDITION|NVIDIA) answer["$key"]="$value" ;;
         '') ;;
         *) die "réglage inconnu : $key" ;;
     esac
@@ -123,9 +172,12 @@ done <"$config"
 disk="${answer[DISK]:-}" encrypt="${answer[ENCRYPT]:-}" hostname="${answer[HOSTNAME]:-}"
 username="${answer[USERNAME]:-}" timezone="${answer[TIMEZONE]:-}" edition="${answer[EDITION]:-}"
 language="${answer[LANGUAGE]:-}" keyboard="${answer[KEYBOARD]:-}" nvidia="${answer[NVIDIA]:-0}"
+# "beside" only uses free space. Without a list of software, the edition decides.
+place="${answer[MODE]:-erase}" filesystem="${answer[FILESYSTEM]:-ext4}" software="${answer[SOFTWARE]-default}"
 
 [[ "$disk" =~ ^/dev/[A-Za-z0-9_-]+$ ]] || die "disque invalide"
-[[ "$encrypt" =~ ^[01]$ && "$nvidia" =~ ^[01]$ ]] || die "réglage invalide"
+[[ "$encrypt" =~ ^[01]$ && "$nvidia" =~ ^[01]$ && "$place" =~ ^(erase|beside)$ && "$filesystem" =~ ^(ext4|btrfs)$ ]] || die "réglage invalide"
+[[ "$software" =~ ^[a-z,]*$ ]] || die "liste de logiciels invalide"
 [[ "$hostname" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || die "nom d'ordinateur invalide"
 [[ "$username" =~ ^[a-z][a-z0-9_-]{0,30}$ ]] || die "nom d'utilisateur invalide"
 ! reserved "$username" || die "ce nom d'utilisateur est réservé au système"
@@ -140,6 +192,10 @@ if [[ "$mode" != desktop ]]; then
     problem="$(disk_problem "$disk")"
     [[ -z "$problem" ]] || die "$disk : $problem"
     [[ "${answer[DISK_ID]:-}" == "$(disk_id "$disk")" ]] || die "$disk n'est plus le même disque : choisis-le à nouveau"
+    if [[ "$place" == beside ]]; then
+        uefi || die "le PC a démarré en mode BIOS : redémarre la clé USB en mode UEFI pour installer à côté d'un autre système"
+        [[ -n "$(free_space "$disk")" ]] || die "$disk n'a pas assez d'espace libre (22 Gio au minimum, en un seul morceau)"
+    fi
 fi
 [[ "$mode" != check ]] || exit 0
 
@@ -152,7 +208,7 @@ desktop() {
     local try
     step 45 "Installation du bureau NEXORA ($edition)"
     for try in 1 2 3; do
-        if "$lib/apply-target" "$target" "$edition"; then break; fi
+        if "$lib/apply-target" "$target" "$edition" "$software"; then break; fi
         if (( try == 3 )); then
             echo "Le bureau n'a pas pu être installé. Vérifie la connexion internet." >&2
             # Stays mounted: the installer offers to continue from here.
@@ -189,8 +245,12 @@ if mountpoint -q "$target"; then die "$target est déjà utilisé"; fi
 # On exit rather than on error: this also covers functions and signals.
 failed() {
     trap - EXIT
-    echo "L'installation s'est arrêtée. Le disque $disk n'est pas utilisable tel quel." >&2
-    close_target || true
+    if [[ "$place" == erase ]]; then
+        echo "L'installation s'est arrêtée. Le disque $disk n'est pas utilisable tel quel." >&2
+    else
+        echo "L'installation s'est arrêtée. L'autre système et tes fichiers n'ont pas été touchés." >&2
+    fi
+    give_up || true
     exit 1
 }
 trap failed EXIT
@@ -198,17 +258,41 @@ trap 'exit 1' INT TERM HUP
 : >"$active"
 
 step 2 "Préparation du disque $disk"
-# Both old and new computers can start from this layout: a BIOS boot partition,
-# a boot partition that UEFI can read, and the system.
-wipefs -aq -- "$disk"
-sfdisk --quiet --wipe always --wipe-partitions always "$disk" <<'TABLE'
+# The kernels live in the boot partition. With Btrfs, those of the last snapshots too.
+boot_size=1; [[ "$filesystem" != btrfs ]] || boot_size=2
+if [[ "$place" == erase ]]; then
+    # Both old and new computers can start from this layout: a BIOS boot partition,
+    # a boot partition that UEFI can read, and the system.
+    wipefs -aq -- "$disk"
+    sfdisk --quiet --wipe always --wipe-partitions always "$disk" <<TABLE
 label: gpt
 size=1MiB, type=21686148-6449-6E6F-744E-656564454649
-size=1GiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B
+size=${boot_size}GiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B
 type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709
 TABLE
-udevadm settle 2>/dev/null || true
-boot="$(part 2)" system="$(part 3)"
+    udevadm settle 2>/dev/null || true
+    boot="$(part 2)" system="$(part 3)"
+else
+    # Two new partitions in the hole. The one that starts Windows stays its own: a
+    # mistake of ours could not stop Windows from starting.
+    table="$(sfdisk --dump "$disk")"
+    read -r first count < <(free_space "$disk")
+    unit=$((mib / $(blockdev --getss "$disk"))) boot_id="$(uuidgen | tr a-z A-Z)" system_id="$(uuidgen | tr a-z A-Z)"
+    echo "$disk $boot_id $system_id" >"$active"
+    sfdisk --quiet --append --wipe never --wipe-partitions always "$disk" <<TABLE
+start=$first, size=$((boot_size * 1024 * unit)), type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=$boot_id, name="NEXORA boot"
+start=$((first + boot_size * 1024 * unit)), size=$((count - boot_size * 1024 * unit)), type=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709, uuid=$system_id, name="NEXORA"
+TABLE
+    udevadm settle 2>/dev/null || true
+    now="$(sfdisk --dump "$disk")"
+    # Every partition that was there must still be there, to the last sector.
+    while IFS= read -r line; do
+        [[ "$line" != /dev/* ]] || grep -Fxq -- "$line" <<<"$now" \
+            || { sfdisk --quiet --force --wipe never "$disk" <<<"$table"; echo "Le partage du disque ne s'est pas passé comme prévu : il est remis comme avant." >&2; false; }
+    done <<<"$table"
+    boot="$(awk -v id="uuid=$boot_id" 'index($0, id) { print $1 }' <<<"$now")" system="$(awk -v id="uuid=$system_id" 'index($0, id) { print $1 }' <<<"$now")"
+    [[ "$boot" == "$disk"* && "$system" == "$disk"* && "$boot" != "$system" ]]
+fi
 for _ in {1..40}; do [[ ! -b "$boot" || ! -b "$system" ]] || break; sleep 0.25; done
 [[ -b "$boot" && -b "$system" ]] || { echo "Les partitions n'apparaissent pas." >&2; false; }
 
@@ -222,8 +306,20 @@ if (( encrypt )); then
 fi
 disk_password=''
 mkfs.fat -F 32 -n BOOT "$boot" >/dev/null
-mkfs.ext4 -qF -L nexora "$root_device"
-mount "$root_device" "$target"
+if [[ "$filesystem" == btrfs ]]; then
+    # The system is apart from the personal files, the logs and the downloads: going
+    # back to yesterday's system must not take yesterday's documents with it.
+    mkfs.btrfs -qf -L nexora "$root_device"
+    mount "$root_device" "$target"
+    for volume in @ @home @log @cache; do btrfs -q subvolume create "$target/$volume"; done
+    umount "$target"
+    for volume in @: @home:home @log:var/log @cache:var/cache; do
+        mount --mkdir -o "noatime,compress=zstd:1,subvol=/${volume%%:*}" "$root_device" "$target/${volume#*:}"
+    done
+else
+    mkfs.ext4 -qF -L nexora "$root_device"
+    mount "$root_device" "$target"
+fi
 mount --mkdir -o umask=0077 "$boot" "$target/boot"
 
 step 7 "Système de base (téléchargement)"
@@ -235,6 +331,7 @@ echo "KEYMAP=$keymap" >"$target/etc/vconsole.conf"
 echo 'HOOKS=(base systemd keyboard autodetect microcode modconf kms sd-vconsole block sd-encrypt filesystems fsck)' \
     >"$target/etc/mkinitcpio.conf.d/nexora.conf"
 packages=(base linux linux-firmware sudo grub efibootmgr networkmanager cryptsetup nano)
+[[ "$filesystem" != btrfs ]] || packages+=(btrfs-progs)
 # To start the PC from the boot menu when an update breaks the main kernel.
 [[ "$edition" == lite ]] || packages+=(linux-lts)
 case "$(sed -n 's/^vendor_id[[:space:]]*: //p' /proc/cpuinfo | head -n1)" in
@@ -245,9 +342,14 @@ pacstrap -K "$target" "${packages[@]}" 9>&-
 
 step 32 "Langue, clavier et heure"
 # Without the swap of the live system: NEXORA uses compressed memory instead.
-genfstab -U "$target" | awk '$3 != "swap"' >>"$target/etc/fstab"
+# On Btrfs, the boot menu says which copy of the system starts: the line of "/" must
+# not name one. The number of a volume changes when the PC goes back to a snapshot.
+genfstab -U "$target" | awk '$3 != "swap"' | sed -E '/\sbtrfs\s/ s/,?subvolid=[0-9]+//; /\s\/\s+btrfs\s/ s/,?subvol=\/@(,|\s)/\1/' >>"$target/etc/fstab"
 bash "$language_tool" --root "$target" "$language" "$keyboard"
 ln -sfn "/usr/share/zoneinfo/$timezone" "$target/etc/localtime"
+# Windows writes the local time in the clock of the PC. Without this, each system
+# would find the clock wrong after the other one.
+if [[ "$(others "$disk")" == *windows* ]]; then printf '0.0 0 0.0\n0\nLOCAL\n' >"$target/etc/adjtime"; fi
 printf '%s\n' "$hostname" >"$target/etc/hostname"
 if [[ "$edition" == full ]]; then
     mkdir -p "$target/etc/xdg"
@@ -273,7 +375,7 @@ if (( encrypt )); then
     sed -i "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"rd.luks.name=$uuid=$mapper root=/dev/mapper/$mapper\"|" "$grub"
     grep -q "rd.luks.name=$uuid" "$grub"
 fi
-arch-chroot "$target" grub-install --target=i386-pc "$disk"
+[[ "$place" == beside ]] || arch-chroot "$target" grub-install --target=i386-pc "$disk"
 # The fallback path starts even when the firmware forgets its boot entries.
 arch-chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot --removable
 if [[ -d /sys/firmware/efi/efivars && "${NEXORA_TEST:-0}" != 1 ]]; then

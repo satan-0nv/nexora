@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA night mode
+Name[fr]=Mode nuit NEXORA
+Comment=Warmer colours in the evening, when it is on in the settings
+Comment[fr]=Couleurs plus chaudes le soir, s'il est allumé dans les paramètres
+Exec=nexora-night
+OnlyShowIn=XFCE;
+NoDisplay=true

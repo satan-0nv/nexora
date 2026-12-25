@@ -1,0 +1,14 @@
+# Started by the drive that is plugged in, or by the clock. nexora-backup makes the
+# links when the person asks for it: until then, this file does nothing.
+[Unit]
+Description=NEXORA backup of my documents
+Documentation=https://github.com/satanbruleur2juif/nexora
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nexora-backup run --auto
+Nice=10
+IOSchedulingClass=idle
+# A big first backup takes hours. restic stops cleanly when the session ends.
+TimeoutStartSec=infinity
+TimeoutStopSec=60

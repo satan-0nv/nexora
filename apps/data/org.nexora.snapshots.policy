@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>NEXORA Linux</vendor>
+  <action id="org.nexora.snapshots.manage">
+    <description>Change the restore points of the system</description>
+    <description xml:lang="fr">Changer les points de retour du système</description>
+    <message>Authentication is required to change the restore points of this PC</message>
+    <message xml:lang="fr">Il faut s'identifier pour changer les points de retour de ce PC</message>
+    <icon_name>org.nexora.snapshots</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/nexora-snapshots</annotate>
+  </action>
+</policyconfig>

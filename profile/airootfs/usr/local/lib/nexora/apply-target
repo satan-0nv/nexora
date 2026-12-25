@@ -1,11 +1,14 @@
 # Turns a freshly installed Arch system into a NEXORA edition.
-#   apply-target TARGET EDITION
+#   apply-target TARGET EDITION [PROGRAMS]
 # TARGET is the mounted root of the new system. Packages come from the signed
-# Arch repositories; the two NEXORA packages come from the live image.
+# Arch repositories; the NEXORA packages come from the live image.
+# PROGRAMS: the groups of software.list that were ticked, with commas in between.
+# Without it, the edition gets what it always had.
 set -euo pipefail
 
 target="${1:?target}"
 edition="${2:?edition}"
+programs="${3-default}"
 data="${NEXORA_DATA:-/usr/share/nexora}"
 
 case "$edition" in
@@ -27,6 +30,19 @@ in_target() { arch-chroot "$target" "$@"; }
 
 echo "==> Desktop and applications ($edition)"
 mapfile -t names <"$list"
+leave_out() { mapfile -t names < <(printf '%s\n' "${names[@]}" | grep -Fxv -f <(printf '%s\n' "$@")); }
+if [[ "$programs" != default ]]; then
+    ticked=() others=()
+    while IFS='|' read -r code _ _ _ _ text; do
+        read -ra group <<<"$text"
+        if [[ ",$programs," == *",$code,"* ]]; then ticked+=("${group[@]}"); else others+=("${group[@]}"); fi
+    done < <(grep -v '^#' "$data/software.list")
+    leave_out "${others[@]}"
+    names+=("${ticked[@]}")
+fi
+# Timeshift would put back an old system without the kernel that goes with it: on
+# Btrfs, nexora-snapshots keeps both together.
+[[ "$(findmnt -nro FSTYPE "$target" || true)" != btrfs ]] || leave_out timeshift
 in_target pacman -Syu --needed --noconfirm "${names[@]}"
 
 # Applications in the language of the system. Missing translations are not fatal.
@@ -42,9 +58,11 @@ case "$(sed -n 's/^LANG=\([A-Za-z_]*\).*/\1/p' "$target/etc/locale.conf" 2>/dev/
 esac
 if [[ -n "$firefox" ]]; then
     translations=("firefox-i18n-$firefox")
-    if in_target pacman -Q libreoffice-fresh >/dev/null 2>&1; then translations+=("libreoffice-fresh-$office"); fi
-    # Lite does not come with spelling.
-    if in_target pacman -Q hunspell-en_us >/dev/null 2>&1; then translations+=("${spelling[@]}"); fi
+    present() { in_target pacman -Q "$1" >/dev/null 2>&1; }
+    if present thunderbird; then translations+=("thunderbird-i18n-$firefox"); fi
+    if present libreoffice-fresh; then translations+=("libreoffice-fresh-$office"); fi
+    # Lite does not come with spelling, except for somebody who wants to write.
+    if present hunspell-en_us || present libreoffice-fresh; then translations+=("${spelling[@]}"); fi
     in_target pacman -S --needed --noconfirm "${translations[@]}" \
         || echo "Translations not installed: ${translations[*]}" >&2
 fi
@@ -57,6 +75,10 @@ cp -- "${packages[@]}" "$staging/"
 inner=()
 for package in "${packages[@]}"; do inner+=("${staging#"$target"}/${package##*/}"); done
 in_target pacman -U --needed --noconfirm "${inner[@]}"
+if [[ ",$programs," == *,games,* ]]; then
+    echo "==> Steam"
+    in_target /usr/local/bin/nexora-gaming --yes || echo "!! Steam n'a pas été installé. Réessaie plus tard avec nexora-gaming."
+fi
 in_target gtk-update-icon-cache --quiet --force --ignore-theme-index /usr/share/icons/hicolor || echo "The icon index was not refreshed." >&2
 
 # archinstall writes its own zram settings when swap is enabled there.

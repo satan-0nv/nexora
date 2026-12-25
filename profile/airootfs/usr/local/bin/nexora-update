@@ -1,7 +1,7 @@
-# Updates NEXORA, with a Timeshift snapshot first so it can be undone.
-#   nexora-update              snapshot, then update
-#   nexora-update --rollback   choose a snapshot and restore it
-#   nexora-update --list       show the snapshots
+# Updates NEXORA, and keeps the system as it was first, so it can be undone.
+#   nexora-update              restore point, then update
+#   nexora-update --rollback   choose a restore point and go back to it
+#   nexora-update --list       show the restore points
 #   nexora-update --check      list the waiting updates, change nothing
 #   nexora-update --notify     same, as a notification (started at login)
 set -euo pipefail
@@ -11,6 +11,8 @@ live=/run/archiso
 [[ "${1:-}" != --notify || ! -d "$live" ]] || exit 0
 [[ ! -d "$live" ]] || { echo "Le live ne se met pas à jour. Installe d'abord NEXORA." >&2; exit 1; }
 run=(); (( EUID == 0 )) || run=(sudo)
+# Where the PC can go back from its boot menu, pacman asks for the restore point itself.
+points() { command -v nexora-snapshots >/dev/null 2>&1 && nexora-snapshots status >/dev/null 2>&1; }
 
 # Prints the waiting updates. checkupdates works on a copy of the package lists,
 # without root: an update never starts halfway because of it.
@@ -31,7 +33,7 @@ notify() {
     [[ -n "$list" ]] || return 0
     count="$(wc -l <<<"$list")"
     answer="$(notify-send --app-name=NEXORA --icon=nexora-logo --action=update='Mettre à jour' \
-        'Mises à jour disponibles' "$count paquet(s) à mettre à jour. Une sauvegarde est faite avant.")" || return 0
+        'Mises à jour disponibles' "$count paquet(s) à mettre à jour. Un point de retour est créé avant.")" || return 0
     [[ "$answer" != update ]] || exec /usr/local/lib/nexora/run-in-terminal nexora-update
 }
 
@@ -41,17 +43,28 @@ case "${1:-}" in
         list="$(waiting)" || { echo "Impossible de vérifier les mises à jour. Es-tu connecté à Internet ?" >&2; exit 1; }
         if [[ -n "$list" ]]; then printf '%s\n' "$list"; else echo "Tout est à jour."; fi
         exit 0 ;;
-    --rollback) exec "${run[@]}" timeshift --restore ;;
-    --list) exec "${run[@]}" timeshift --list ;;
+    --rollback)
+        points || exec "${run[@]}" timeshift --restore
+        nexora-snapshots list
+        read -rp "Copie ici le numéro au début de la ligne choisie (rien pour annuler) : " answer
+        [[ -n "$answer" ]] || exit 0
+        exec "${run[@]}" nexora-snapshots back "$answer" ;;
+    --list)
+        if points; then exec nexora-snapshots list; fi
+        exec "${run[@]}" timeshift --list ;;
     '') ;;
     *) echo "Usage: nexora-update [--check | --rollback | --list]" >&2; exit 2 ;;
 esac
 
-echo "==> Sauvegarde du système (tes fichiers personnels n'en font pas partie)"
-if ! "${run[@]}" timeshift --create --scripted --comments "NEXORA avant mise à jour"; then
-    echo "La sauvegarde a échoué : tu ne pourras pas revenir en arrière." >&2
-    read -rp "Mettre à jour quand même ? [o/N] " answer
-    [[ "$answer" == [oOyY]* ]] || { echo "Mise à jour annulée."; exit 1; }
+if points; then
+    echo "==> Un point de retour est créé juste avant la mise à jour"
+else
+    echo "==> Sauvegarde du système (tes fichiers personnels n'en font pas partie)"
+    if ! "${run[@]}" timeshift --create --scripted --comments "NEXORA avant mise à jour"; then
+        echo "La sauvegarde a échoué : tu ne pourras pas revenir en arrière." >&2
+        read -rp "Mettre à jour quand même ? [o/N] " answer
+        [[ "$answer" == [oOyY]* ]] || { echo "Mise à jour annulée."; exit 1; }
+    fi
 fi
 
 echo "==> Mise à jour"

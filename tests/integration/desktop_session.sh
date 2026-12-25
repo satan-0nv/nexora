@@ -97,6 +97,13 @@ as_user nexora-antivirus-center >/dev/null 2>&1 &
 sleep 5; shot antivirus
 check 'the antivirus window opens' 'as_user xdotool search --onlyvisible --class "nexora-antivirus-center" >/dev/null'
 pkill -u tester -f nexora-antivirus-center || true
+windows=(backup snapshots); [[ "$edition" == full ]] || windows+=(bluetooth)
+for name in "${windows[@]}"; do
+    as_user "nexora-$name-center" >/dev/null 2>&1 &
+    sleep 4; shot "$name"
+    check "the window opens: $name" 'as_user xdotool search --onlyvisible --class "nexora-$name-center" >/dev/null'
+    pkill -u tester -f "nexora-$name-center" || true
+done
 as_user nexora-customize >/dev/null 2>&1 &
 sleep 4; shot customize
 check 'the customization menu opens' 'running yad'

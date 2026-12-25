@@ -8,15 +8,33 @@
    - **Clavier** : il est activé tout de suite, avec une case pour l'essayer. Les mots de passe sont donc tapés avec lui ;
    - **Réseau** : l'écran ne s'affiche que sans connexion internet, car les logiciels sont téléchargés ;
    - **Nom du PC**, **Compte** administrateur et **Fuseau horaire** ;
-   - **Disque** : le disque choisi est effacé en entier, avec ou sans chiffrement. Le disque de l'ISO, les disques utilisés et ceux de moins de 20 Gio ne sont pas proposés ;
-   - **Résumé** : rien n'est effacé avant d'avoir coché la case de confirmation.
+   - **Logiciels** : bureautique, mail, photo, vidéo, jeux... Ce qui n'est pas coché n'est ni téléchargé ni installé ;
+   - **Disque** : effacé en entier, ou seulement son **espace libre**, à côté de Windows (plus bas). Le disque de l'ISO, les disques utilisés et ceux de moins de 20 Gio ne sont pas proposés ;
+   - **Options** : chiffrement, et retour en arrière au démarrage (Standard et Full) ;
+   - **Résumé** : rien ne change sur le disque avant d'avoir coché la case de confirmation.
 3. Attendre la fin, puis redémarrer sans l'ISO.
 
-Le disque reçoit une partition de démarrage de 1 Gio et une partition système ext4. Il démarre sur les PC BIOS et UEFI. Secure Boot doit être désactivé. **Sans le mot de passe d'un disque chiffré, ses données sont perdues** : note-le en lieu sûr.
+Le disque reçoit une partition de démarrage de 1 Gio et une partition système ext4, ou bien 2 Gio et Btrfs avec le retour en arrière. Il démarre sur les PC BIOS et UEFI. Secure Boot doit être désactivé. **Sans le mot de passe d'un disque chiffré, ses données sont perdues** : note-le en lieu sûr.
 
 Si la connexion coupe pendant l'installation du bureau, l'assistant propose de réessayer sans tout recommencer.
 
-### Garder un autre système ou choisir les partitions
+### À côté de Windows
+
+NEXORA ne prend que l'espace qui n'appartient à personne : c'est à Windows de le libérer, l'installateur ne réduit jamais ses partitions.
+
+1. **Sauvegarde tes documents** sur un autre disque. Un changement de partitions n'est jamais sans risque.
+2. Si BitLocker est actif, note ta clé de récupération (compte Microsoft, page « Clés de récupération BitLocker ») : Windows peut la demander une fois.
+3. Dans Windows : clic droit sur **Démarrer** > **Gestion des disques** > clic droit sur **C:** > **Réduire le volume**. Laisse au moins 22 Gio non alloués, 60 Gio pour être à l'aise.
+4. Désactive le **démarrage rapide** de Windows (Options d'alimentation), pour qu'il ferme vraiment ses disques.
+5. Démarre la clé USB en mode **UEFI** et choisis « À côté de l'autre système ».
+
+L'installateur ajoute deux partitions dans cet espace, la sienne pour démarrer comprise, et vérifie que toutes les autres sont restées à leur place. Si l'installation échoue, il retire ces deux-là et rend l'espace libre. Au démarrage, le menu propose NEXORA et Windows ; NEXORA règle son horloge comme Windows, pour que les deux donnent la même heure.
+
+Si le PC démarre directement sur Windows, par exemple après une grosse mise à jour : choisis **NEXORA** dans le menu de démarrage du PC (F9, F12, Échap... selon la marque).
+
+Testé en CI avec un faux Windows : partitions identiques à l'octet près, échec et abandon, démarrage des deux systèmes. **Pas encore testé avec un vrai Windows.**
+
+### Choisir les partitions soi-même
 
 `nexora-install --text`, dans un terminal, demande le clavier puis lance `archinstall`. Choisir un utilisateur administrateur (sudo) et laisser **Profile** vide : NEXORA installe son bureau ensuite. Après une coupure : `nexora-install --resume`.
 
@@ -28,9 +46,11 @@ Si la connexion coupe pendant l'installation du bureau, l'assistant propose de r
 | `nexora-settings-center` | Paramètres : tous les réglages dans une fenêtre |
 | `nexora-customize` | Barres, couleurs, effets (éditions XFCE) |
 | `nexora-language fr` | Langue et clavier (`--list` pour les choix) |
-| `nexora-update` | Sauvegarde Timeshift, puis mise à jour |
+| `nexora-update` | Point de retour, puis mise à jour |
 | `nexora-update --check` | Lister les mises à jour, sans rien changer |
-| `nexora-update --rollback` | Restaurer une sauvegarde |
+| `nexora-update --rollback` | Revenir à un point de retour |
+| `nexora-snapshots-center` | Points de retour du système |
+| `nexora-backup-center` | Copie des documents sur un autre disque |
 | `nexora-splash on\|off` | Écran de démarrage |
 | `nexora-drivers` | Pilote NVIDIA (GTX 16xx / RTX 20xx et plus récent) |
 | `nexora-gaming` | Steam, Proton, GameMode, MangoHud, Gamescope (facultatif) |
@@ -43,7 +63,7 @@ Imprimantes : **Bienvenue dans NEXORA > Imprimantes**. Sur Lite et Standard, la 
 
 Les éditions Standard et Full installent aussi le noyau de secours `linux-lts`. Si le PC ne démarre plus après une mise à jour : **Advanced options** dans le menu de démarrage, puis l'entrée **linux-lts**. Sur un NEXORA Standard installé avant cet ajout : `sudo pacman -S linux-lts`, puis `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
 
-Les sauvegardes prennent de la place : supprimer les anciennes dans Timeshift. Elles ne contiennent pas les fichiers personnels et ne remplacent pas une sauvegarde sur un autre disque.
+Points de retour et copie des documents sont deux choses différentes : voir [docs/BACKUP.md](BACKUP.md).
 
 ## Mises à jour à distance
 

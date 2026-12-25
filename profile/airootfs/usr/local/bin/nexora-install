@@ -1,12 +1,12 @@
 # NEXORA installer, one question per screen: language, keyboard, network, name,
-# account, time zone, disk, summary, then the installation itself.
+# account, time zone, programs, disk, summary, then the installation itself.
 #   nexora-install            graphical assistant
 #   nexora-install --text     archinstall in the terminal (custom partitions)
 #   nexora-install --resume   continues an interrupted --text installation
 set -euo pipefail
 
-lib=/usr/local/lib/nexora live=/run/archiso conf=/etc/nexora/edition.conf
-if [[ "${NEXORA_TEST:-0}" == 1 ]]; then lib="$NEXORA_LIB" live="$NEXORA_LIVE_MARKER" conf="$NEXORA_EDITION_CONF"; fi
+lib=/usr/local/lib/nexora live=/run/archiso conf=/etc/nexora/edition.conf groups=/usr/share/nexora/software.list
+if [[ "${NEXORA_TEST:-0}" == 1 ]]; then lib="$NEXORA_LIB" live="$NEXORA_LIVE_MARKER" conf="$NEXORA_EDITION_CONF" groups="$NEXORA_SOFTWARE_LIST"; fi
 [[ -d "$live" ]] || { echo "L'installateur ne fonctionne que depuis l'ISO live NEXORA." >&2; exit 1; }
 case "${1:-}" in
     --text|--resume) exec "$lib/install-text" "$@" ;;
@@ -27,7 +27,7 @@ work="$(mktemp -d)"; chmod 700 "$work"
 trap 'rm -rf -- "$work"' EXIT
 
 # --- windows
-titles=("Langue" "Clavier" "Réseau" "Nom du PC" "Compte" "Fuseau horaire" "Disque" "Résumé" "Installation")
+titles=("Langue" "Clavier" "Réseau" "Nom du PC" "Compte" "Fuseau horaire" "Logiciels" "Disque" "Résumé" "Installation")
 escape() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<<"$1"; }
 # The list of steps, with the current one in bold.
 steps() {
@@ -58,6 +58,8 @@ notice() { yad --class=nexora-install --name=nexora-install --title="Installer N
 
 # --- answers
 language=fr keyboard='' hostname=nexora username='' password='' timezone='' disk='' disk_id='' disk_label='' encrypt=0 disk_password='' nvidia=0
+software=default place='' free=0 others='' filesystem=ext4
+[[ "$edition" == lite ]] || filesystem=btrfs
 table="$(nexora-language --table)"
 field() { awk -F'|' -v code="$1" -v n="$2" '$1 == code { print $n }' <<<"$table"; }
 # A list of the languages; the current choice comes first and is selected.
@@ -132,8 +134,61 @@ ask_timezone() {
     window "Où es-tu ? Clique dans la liste et tape le nom d'une ville pour chercher." --list --no-headers --column=zone --search-column=1 --regex-search --print-column=1 --separator= "${zones[@]}" || return
     timezone="${reply:-$default}"
 }
+# Full starts with everything it always had, the others with nothing.
+ask_software() {
+    local items=() code on name what size
+    while IFS='|' read -r code on name what size _; do
+        if [[ "$software" == default ]]; then
+            if [[ ",$on," == *",$edition,"* ]]; then on=TRUE; else on=FALSE; fi
+        elif [[ ",$software," == *",$code,"* ]]; then on=TRUE; else on=FALSE; fi
+        items+=("$on" "$code" "$(escape "$name")" "$(escape "$what")" "$size")
+    done < <(grep -v '^#' "$groups")
+    window "Le navigateur, les fichiers, la musique et les réglages sont toujours là. Coche ce que tu veux en plus ;
+tu pourras en ajouter ou en enlever plus tard." \
+        --list --checklist --column=:CHK --column=code:HD --column="Logiciels" --column="Contenu" --column="Taille" --print-column=2 --separator= "${items[@]}" || return
+    software="$(paste -sd, - <<<"$reply")"
+}
+# Next to what the disk already has, or instead of it.
+ask_place() {
+    local beside="Garder ce qu'il contient, et installer NEXORA à côté" erase="Effacer tout le disque, et n'y mettre que NEXORA" order
+    case "$free" in
+        0) beside+=" (pas assez d'espace libre : je t'explique)" ;;
+        bios) beside+=" (pas possible tout de suite : je t'explique)" ;;
+        *) beside+=" ($free Gio libres)" ;;
+    esac
+    if [[ "$place" == erase ]]; then order=(erase "$erase" beside "$beside"); else order=(beside "$beside" erase "$erase"); fi
+    window "$(escape "$disk_label") contient déjà quelque chose$([[ "$others" != windows* ]] || echo " : <b>Windows</b>").
+Dans les deux cas, <b>copie d'abord tes fichiers importants ailleurs</b>." "${list[@]}" "${order[@]}" || return
+    place="${reply:-${order[0]}}"
+    [[ "$place" == beside ]] || return 0
+    if [[ "$free" == bios ]]; then
+        notice "Le PC a démarré la clé USB à l'ancienne (BIOS). Pour installer à côté d'un autre système, redémarre et choisis, dans le menu de démarrage du PC, la ligne de la clé qui commence par « UEFI »."
+        return 4
+    fi
+    if [[ "$free" == 0 && "$others" == windows* ]]; then
+        notice "Windows occupe tout le disque. Pour lui garder sa place et en faire une à NEXORA, démarre Windows, puis :
+
+1. Clic droit sur le bouton Démarrer, « Gestion des disques ».
+2. Clic droit sur C:, « Réduire le volume », et écris <b>60000</b> (60 Go) ou plus.
+3. Laisse vide l'espace « Non alloué » qui apparaît : NEXORA ira dedans.
+4. Éteins en gardant la touche <b>Maj</b> enfoncée : Windows s'arrête alors vraiment.
+
+Reviens ensuite ici, avec la clé USB."
+        return 4
+    fi
+    if [[ "$free" == 0 ]]; then
+        notice "Il faut au moins 22 Gio libres, en un seul morceau, qui ne soient dans aucune partition. Réduis une partition depuis l'autre système, puis reviens ici."
+        return 4
+    fi
+    if [[ "$others" == *bitlocker* ]]; then
+        question "<b>Windows est chiffré avec BitLocker.</b>
+
+Il peut demander sa <b>clé de récupération</b> au prochain démarrage. Sans elle, tes fichiers de Windows seraient perdus.
+Elle est dans ton compte Microsoft : account.microsoft.com/devices/recoverykey" "J'ai ma clé" "Retour" || return 4
+    fi
+}
 ask_disk() {
-    local items=() path size model content method
+    local items=() path size model content id line back
     while IFS=$'\t' read -r path size model content _; do
         items+=("$path" "$(escape "$model")" "$size" "$path" "$(escape "$content")")
     done < <(sudo "$lib/install-disk" --list)
@@ -141,24 +196,26 @@ ask_disk() {
         notice "Aucun disque utilisable. Il faut au moins 20 Gio, et aucune de ses partitions ne doit être ouverte.\n\nSi ton SSD n'apparaît pas, le BIOS est peut-être en mode RAID ou Intel RST : passe-le en AHCI. Attention, un Windows déjà installé peut alors ne plus démarrer."
         return 2
     fi
-    window "Sur quel disque installer NEXORA ? <b>Tout ce qu'il contient sera effacé.</b>
-Pour garder un autre système ou choisir les partitions : quitte, puis lance « nexora-install --text » dans un terminal." \
+    window "Sur quel disque installer NEXORA ? S'il contient déjà un système, tu pourras le garder.
+Pour choisir les partitions toi-même : quitte, puis lance « nexora-install --text » dans un terminal." \
         --list --column=path:HD --column="Disque" --column="Taille" --column="Nom" --column="Contenu actuel" --print-column=1 --separator= \
         none "Choisis un disque :" "" "" "" "${items[@]}" || return
     if [[ -z "$reply" || "$reply" == none ]]; then notice "Choisis un disque dans la liste."; return 4; fi
-    disk="$reply"
-    disk_label="$(sudo "$lib/install-disk" --list | awk -F'\t' -v d="$disk" '$1 == d { print $3 ", " $2 " (" $4 ")" }')"
-    disk_id="$(sudo "$lib/install-disk" --list | awk -F'\t' -v d="$disk" '$1 == d { print $5 }')"
-    local plain="Effacer le disque" secret="Effacer le disque et le chiffrer (conseillé sur un portable)"
-    if (( encrypt )) || [[ "$(nexora-laptop --status 2>/dev/null)" == laptop-* ]]; then
-        method=(1 "$secret" 0 "$plain")
-    else
-        method=(0 "$plain" 1 "$secret")
+    line="$(sudo "$lib/install-disk" --list | awk -F'\t' -v d="$reply" '$1 == d')"
+    IFS=$'\t' read -r disk size model content id free others <<<"$line"
+    # Another disk: what was said about the last one does not hold.
+    [[ "$id" == "$disk_id" ]] || place=''
+    disk_id="$id" disk_label="$model, $size ($content)"
+    if [[ "$content" == vide ]]; then place=erase; else ask_place || return 4; fi
+    line=FALSE; if (( encrypt )) || [[ "$(nexora-laptop --status 2>/dev/null)" == laptop-* ]]; then line=TRUE; fi
+    back=(); [[ "$edition" == lite ]] || back=(--field="Pouvoir revenir en arrière au démarrage, si une mise à jour se passe mal (conseillé):CHK" "$([[ "$filesystem" == btrfs ]] && echo TRUE || echo FALSE)")
+    window "Chiffré, NEXORA est illisible si le PC est volé. Un mot de passe est demandé à chaque démarrage :
+<b>sans lui, personne ne peut récupérer tes fichiers</b>." \
+        --form --separator=' ' --field="Chiffrer NEXORA (conseillé sur un portable):CHK" "$line" "${back[@]}" || return 4
+    encrypt=0; [[ "$reply" != TRUE* ]] || encrypt=1
+    if [[ "$edition" != lite ]]; then
+        filesystem=ext4; [[ "$reply" != *" TRUE"* ]] || filesystem=btrfs
     fi
-    window "Comment utiliser $(escape "$disk_label") ?
-Chiffré, son contenu est illisible en cas de vol, mais <b>sans le mot de passe, personne ne peut le récupérer</b>." \
-        "${list[@]}" "${method[@]}" || return 4
-    encrypt="${reply:-${method[0]}}"
     disk_password=''
     if (( encrypt )); then
         while true; do
@@ -170,11 +227,12 @@ Chiffré, son contenu est illisible en cas de vol, mais <b>sans le mot de passe,
     fi
 }
 write_config() {
-    printf '%s\n' "DISK=$disk" "DISK_ID=$disk_id" "ENCRYPT=$encrypt" "HOSTNAME=$hostname" "USERNAME=$username" "LANGUAGE=$language" \
+    printf '%s\n' "DISK=$disk" "DISK_ID=$disk_id" "MODE=$place" "FILESYSTEM=$filesystem" "SOFTWARE=$software" \
+        "ENCRYPT=$encrypt" "HOSTNAME=$hostname" "USERNAME=$username" "LANGUAGE=$language" \
         "KEYBOARD=$keyboard" "TIMEZONE=$timezone" "EDITION=$edition" "NVIDIA=$nvidia" >"$work/config"
 }
 ask_summary() {
-    local warning='' problem
+    local warning='' problem where confirm chosen
     nvidia=0; [[ "$(nexora-drivers --status 2>/dev/null)" != nvidia-supported ]] || nvidia=1
     write_config
     if ! problem="$(sudo "$lib/install-disk" --check "$work/config" 2>&1)"; then
@@ -182,16 +240,24 @@ ask_summary() {
     fi
     [[ "$(nexora-laptop --status 2>/dev/null)" != laptop-battery ]] || warning="
 <b>Branche le chargeur avant de continuer.</b>"
-    window "Vérifie bien : c'est la dernière étape avant l'effacement.
+    if [[ "$place" == beside ]]; then
+        where="<b>à côté</b> de ce qu'il contient, dans $free Gio libres" confirm="Installer NEXORA dans l'espace libre de $disk"
+    else
+        where="<b>entièrement effacé</b>" confirm="Effacer tout le contenu de $disk"
+    fi
+    chosen="$(awk -F'|' -v all=",$software," '!/^#/ && index(all, "," $1 ",") { printf "%s%s", sep, $3; sep = ", " }' "$groups")"
+    window "Vérifie bien : après cette étape, l'installation commence.
 
   Édition : <b>$edition</b>
   Langue : $(field "$language" 7 | sed 's/ (AZERTY)$//')        Clavier : <b>$(field "$keyboard" 7)</b>
   Fuseau horaire : $timezone
   Nom du PC : $hostname        Compte : $username
+  Logiciels en plus : $(escape "${chosen:-aucun}")
   Pilote NVIDIA : $( (( nvidia )) && echo oui || echo "pas nécessaire")
-  Disque : <b>$disk</b>, $(escape "$disk_label")$( (( encrypt )) && echo ", chiffré")
-$warning" --form --separator= --field="Effacer tout le contenu de $disk:CHK" FALSE || return
-    if [[ "$reply" != TRUE ]]; then notice "Coche la case pour confirmer l'effacement de $disk."; return 4; fi
+  Disque : <b>$disk</b>, $(escape "$disk_label")
+  Il sera : $where$( (( encrypt )) && echo ", chiffré")$([[ "$filesystem" != btrfs ]] || echo ", avec retour en arrière")
+$warning" --form --separator= --field="$confirm:CHK" FALSE || return
+    if [[ "$reply" != TRUE ]]; then notice "Coche la case pour confirmer."; return 4; fi
 }
 
 # --- installation
@@ -246,7 +312,7 @@ $(escape "$remarks")}
 Retire l'ISO ou la clé USB, puis redémarre." "Redémarrer" "Plus tard"; then sudo systemctl reboot; fi
 }
 
-screens=(ask_language ask_keyboard ask_network ask_hostname ask_account ask_timezone ask_disk ask_summary)
+screens=(ask_language ask_keyboard ask_network ask_hostname ask_account ask_timezone ask_software ask_disk ask_summary)
 step=0
 while (( step < ${#screens[@]} )); do
     code=0; "${screens[step]}" || code=$?

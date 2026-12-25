@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NEXORA Restore Points
+Name[fr]=Points de retour
+Comment=After a start on an older state, asks whether to keep it. Stops at once on other days
+Comment[fr]=Après un démarrage sur un ancien état, demande s'il faut le garder. S'arrête aussitôt les autres jours
+Exec=nexora-snapshots-center --if-trial
+Icon=org.nexora.snapshots
+NoDisplay=true
